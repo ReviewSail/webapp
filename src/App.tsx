@@ -77,6 +77,7 @@ function AppRoutes() {
   return (
     <Suspense fallback={<RouteLoader />}>
     <Routes>
+      <Route path="/help/:slug" element={<StayHelp mode="property" />} />
       <Route path="/help/stay/:code" element={<StayHelp mode="request" />} />
       <Route path="/help/property/:code" element={<StayHelp mode="property" />} />
       <Route path="/opt-out" element={<Unsubscribe />} />
