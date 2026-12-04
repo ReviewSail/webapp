@@ -252,8 +252,9 @@ export default function SettingsPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Location Name</label>
+                <label htmlFor="new-location-name" className="block text-xs font-bold text-ink mb-1">Location Name</label>
                 <input
+                  id="new-location-name"
                   type="text"
                   required
                   value={newLocationName}
@@ -263,8 +264,9 @@ export default function SettingsPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Google Place URL (optional)</label>
+                <label htmlFor="new-location-google-url" className="block text-xs font-bold text-ink mb-1">Google Place URL (optional)</label>
                 <input
+                  id="new-location-google-url"
                   type="text"
                   value={newLocationUrl}
                   onChange={(e) => setNewLocationUrl(e.target.value)}
@@ -323,6 +325,7 @@ export default function SettingsPage() {
                       {loc.id !== activeLocationId && (
                         <button
                           onClick={() => setActiveLocationId(loc.id)}
+                          aria-label={"Switch active property to " + loc.name}
                           className="text-xs text-brand-600 hover:text-brand-800 font-semibold"
                         >
                           Switch
@@ -330,6 +333,7 @@ export default function SettingsPage() {
                       )}
                       <button
                         onClick={() => handleDeleteLocation(loc.id)}
+                        aria-label={"Delete " + loc.name}
                         className="p-1.5 hover:bg-critical-soft rounded-lg text-ink-faint hover:text-critical transition-colors"
                         title="Delete location"
                       >
@@ -364,8 +368,9 @@ export default function SettingsPage() {
                 </div>
               </div>
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">Google Review Link</label>
+              <label htmlFor="google-review-link" className="block text-xs font-bold text-ink mb-1">Google Review Link</label>
               <input
+                id="google-review-link"
                 type="text"
                 value={googleUrl}
                 onChange={(e) => setGoogleUrl(e.target.value)}
@@ -419,10 +424,11 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">
+              <label htmlFor="preferred-send-hour" className="block text-xs font-bold text-ink mb-1">
                 Preferred Send Hour – {formatHourInZone(sendHour)} local
               </label>
               <input
+                id="preferred-send-hour"
                 type="range"
                 min={0}
                 max={23}
@@ -441,9 +447,13 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between p-3 bg-canvas rounded-xl border border-line">
                 <div className="flex items-center space-x-2">
                   {enableEmail ? <Send className="h-4 w-4 text-brand-500" /> : <BellOff className="h-4 w-4 text-ink-faint" />}
-                  <span className="text-sm font-semibold text-ink">Email</span>
+                  <span id="email-channel-label" className="text-sm font-semibold text-ink">Email</span>
                 </div>
                 <button
+                  type="button"
+                  role="switch"
+                  aria-labelledby="email-channel-label"
+                  aria-checked={enableEmail}
                   onClick={() => setEnableEmail(!enableEmail)}
                   className={`relative w-9 h-5 rounded-full transition-colors ${
                     enableEmail ? 'bg-brand-600' : 'bg-line'
@@ -457,9 +467,13 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between p-3 bg-canvas rounded-xl border border-line">
                 <div className="flex items-center space-x-2">
                   {enableSms ? <MessageCircle className="h-4 w-4 text-brand-500" /> : <BellOff className="h-4 w-4 text-ink-faint" />}
-                  <span className="text-sm font-semibold text-ink">SMS</span>
+                  <span id="sms-channel-label" className="text-sm font-semibold text-ink">SMS</span>
                 </div>
                 <button
+                  type="button"
+                  role="switch"
+                  aria-labelledby="sms-channel-label"
+                  aria-checked={enableSms}
                   onClick={() => setEnableSms(!enableSms)}
                   className={`relative w-9 h-5 rounded-full transition-colors ${
                     enableSms ? 'bg-brand-600' : 'bg-line'
@@ -473,8 +487,9 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">Host contact email</label>
+              <label htmlFor="host-contact-email" className="block text-xs font-bold text-ink mb-1">Host contact email</label>
               <input
+                id="host-contact-email"
                 type="email"
                 value={recoveryEmail}
                 onChange={(e) => setRecoveryEmail(e.target.value)}
@@ -541,8 +556,9 @@ export default function SettingsPage() {
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">Email Template</label>
+                  <label htmlFor="email-template" className="block text-xs font-bold text-ink mb-1">Email Template</label>
                   <textarea
+                    id="email-template"
                     rows={4}
                     value={templateText}
                     onChange={(e) => setTemplateText(e.target.value)}
@@ -553,8 +569,9 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">SMS Template</label>
+                  <label htmlFor="sms-template" className="block text-xs font-bold text-ink mb-1">SMS Template</label>
                   <textarea
+                    id="sms-template"
                     rows={3}
                     value={smsTemplateText}
                     onChange={(e) => setSmsTemplateText(e.target.value)}
@@ -566,8 +583,9 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">SMS Reminder Template</label>
+                  <label htmlFor="sms-reminder-template" className="block text-xs font-bold text-ink mb-1">SMS Reminder Template</label>
                   <textarea
+                    id="sms-reminder-template"
                     rows={3}
                     value={smsReminderText}
                     onChange={(e) => setSmsReminderText(e.target.value)}
@@ -607,12 +625,16 @@ export default function SettingsPage() {
 
           <div className="flex items-center justify-between p-4 bg-canvas rounded-xl border border-line">
             <div>
-              <span className="text-sm font-semibold text-ink">Digest Enabled</span>
+              <span id="digest-enabled-label" className="text-sm font-semibold text-ink">Digest Enabled</span>
               <p className="text-xs text-ink-faint mt-0.5">
                 {digestEnabled ? 'You will receive digest emails.' : 'Digest emails are disabled.'}
               </p>
             </div>
             <button
+              type="button"
+              role="switch"
+              aria-labelledby="digest-enabled-label"
+              aria-checked={digestEnabled}
               onClick={() => handleDigestChange(!digestEnabled)}
               className={`relative w-9 h-5 rounded-full transition-colors ${
                 digestEnabled ? 'bg-brand-600' : 'bg-line'
@@ -629,6 +651,8 @@ export default function SettingsPage() {
               {(['weekly', 'monthly'] as const).map((freq) => (
                 <button
                   key={freq}
+                  type="button"
+                  aria-pressed={digestFrequency === freq}
                   onClick={() => handleDigestChange(true, freq)}
                   className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold border transition-colors ${
                     digestFrequency === freq

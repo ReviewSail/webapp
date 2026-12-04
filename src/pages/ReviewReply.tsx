@@ -169,8 +169,9 @@ export default function ReviewReply() {
 
         {/* Review text */}
         <div>
-          <label className="block text-xs font-bold text-ink mb-1">Review Text</label>
+          <label htmlFor="review-text" className="block text-xs font-bold text-ink mb-1">Review Text</label>
           <textarea
+            id="review-text"
             rows={4}
             value={reviewText}
             onChange={(e) => setReviewText(e.target.value)}
@@ -181,8 +182,9 @@ export default function ReviewReply() {
 
         {/* Topic dropdown */}
         <div>
-          <label className="block text-xs font-bold text-ink mb-1">Review Topic</label>
+          <label htmlFor="review-topic" className="block text-xs font-bold text-ink mb-1">Review Topic</label>
           <select
+            id="review-topic"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
@@ -195,12 +197,13 @@ export default function ReviewReply() {
 
         {/* Tone dropdown */}
         <div>
-          <label className="block text-xs font-bold text-ink mb-1">Tone</label>
-          <div className="flex space-x-2">
+          <p id="tone-label" className="block text-xs font-bold text-ink mb-1">Tone</p>
+          <div className="flex space-x-2" role="group" aria-labelledby="tone-label">
             {TONES.map((t) => (
               <button
                 key={t.value}
                 onClick={() => setTone(t.value)}
+                aria-pressed={tone === t.value}
                 className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${
                   tone === t.value
                     ? 'bg-brand-600 text-white border-brand-600'
@@ -225,7 +228,7 @@ export default function ReviewReply() {
         </div>
 
         {error && (
-          <div className="bg-critical-soft text-critical p-3.5 rounded-xl text-xs border border-critical/20 flex items-start space-x-2">
+          <div role="alert" className="bg-critical-soft text-critical p-3.5 rounded-xl text-xs border border-critical/20 flex items-start space-x-2">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
@@ -259,6 +262,7 @@ export default function ReviewReply() {
                 disabled={generating}
                 className="p-2 hover:bg-muted rounded-lg text-ink-muted hover:text-ink transition-colors"
                 title="Regenerate"
+                aria-label="Regenerate draft"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
@@ -266,6 +270,7 @@ export default function ReviewReply() {
                 onClick={handleCopy}
                 className="p-2 hover:bg-muted rounded-lg text-ink-muted hover:text-ink transition-colors relative"
                 title="Copy reply"
+                aria-label="Copy reply"
               >
                 {copied ? (
                   <CheckCircle className="h-4 w-4 text-positive" />
@@ -277,6 +282,7 @@ export default function ReviewReply() {
                 onClick={handleReset}
                 className="p-2 hover:bg-muted rounded-lg text-ink-muted hover:text-ink transition-colors"
                 title="Reset"
+                aria-label="Reset reply"
               >
                 <RefreshCw className="h-4 w-4" />
               </button>
@@ -285,6 +291,7 @@ export default function ReviewReply() {
 
           <textarea
             ref={draftRef}
+            aria-label="Generated reply draft"
             rows={6}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

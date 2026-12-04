@@ -90,9 +90,11 @@ export default function Guests() {
       {contactFilter && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-caution-soft px-4 py-3 text-sm text-caution"><span>Queued invites missing contact details for an enabled channel</span><button className="font-medium underline" onClick={() => setSearchParams({})}>Show all guests</button></div>}
       {/* Search */}
       <div className="relative">
+        <label htmlFor="guest-search" className="sr-only">Search guests</label>
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-faint" />
         <input
-          type="text"
+          id="guest-search"
+          type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by name, email, or phone..."
@@ -236,7 +238,7 @@ export default function Guests() {
                           <button
                             onClick={() => handleOpenDrawer(latestRequest.id)}
                             className="p-1.5 hover:bg-muted rounded-lg text-ink-faint hover:text-ink-muted transition-colors"
-                            title="View details"
+                            aria-label={"View details for " + customer.firstName + " " + customer.lastName + (customer.email ? ", " + customer.email : "")}
                           >
                             <Eye className="h-4 w-4" />
                           </button>

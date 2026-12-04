@@ -130,16 +130,16 @@ describe('inbox freshness through real React and TanStack Query', () => {
     const view=await mount(); view.client.setQueryData(['reviewsail','guest_feedback','user-a'],[{id:'first',isRead:false}]);
     mocks.update.mockResolvedValue({data:{id:'first',is_read:true},error:null});
     mocks.rpc.mockResolvedValue(page('v2',[row({isRead:true})]));
-    fireEvent.click(screen.getByRole('button',{name:'Mark as read'})); await flush();
+    fireEvent.click(screen.getByRole('button',{name:/Mark feedback from .* as read/})); await flush();
     expect(mocks.update).toHaveBeenCalledWith('guest_feedback',{is_read:true},'first');
-    expect(screen.queryByRole('button',{name:'Mark as read'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:/Mark feedback from .* as read/})).not.toBeInTheDocument();
     expect(view.client.getQueryData(['reviewsail','guest_feedback','user-a'])).toEqual([{id:'first',isRead:true}]);
     expect(mocks.rpc).toHaveBeenCalledTimes(2);
   });
   it('does not report a zero-row read mutation as success', async () => {
     await mount(); mocks.update.mockResolvedValue({data:null,error:null});
-    fireEvent.click(screen.getByRole('button',{name:'Mark as read'})); await flush();
+    fireEvent.click(screen.getByRole('button',{name:/Mark feedback from .* as read/})); await flush();
     expect(screen.getByRole('alert')).toHaveTextContent('Could not mark');
-    expect(screen.getByRole('button',{name:'Mark as read'})).toBeInTheDocument(); expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button',{name:/Mark feedback from .* as read/})).toBeInTheDocument(); expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
 });

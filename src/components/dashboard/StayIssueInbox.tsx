@@ -87,7 +87,7 @@ function ReportList({ user }: { user: string }) {
               Loading reports…
             </p>
           ) : list.data.length === 0 ? (
-            <p className="p-5 text-sm text-ink-muted">No {filter.toLowerCase()} reports.</p>
+            <p role="status" className="p-5 text-sm text-ink-muted">No {filter.toLowerCase()} reports.</p>
           ) : (
             list.data.slice(0, 50).map((report) => (
               <button
@@ -131,7 +131,7 @@ function ReportList({ user }: { user: string }) {
             {detail.isError ? (
               <button onClick={() => void detail.refetch()}>Load report again</button>
             ) : detail.isPending ? (
-              <p>Opening report…</p>
+              <p role="status">Opening report…</p>
             ) : item ? (
               <ReportDetail
                 key={item.id}
