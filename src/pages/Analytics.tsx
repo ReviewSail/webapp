@@ -372,7 +372,7 @@ export default function Analytics() {
                     ) : (
                       <>
                         <CheckCircle className="h-3 w-3 mr-1 text-positive" />
-                        {event.type === 'follow_up' ? 'Follow-up message received' : 'Guest feedback received'}
+                        {event.type === 'follow_up' ? 'Private guest message received' : 'Guest feedback received'}
                       </>
                     )}
                   </p>
