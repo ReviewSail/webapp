@@ -107,7 +107,44 @@ export default function ReviewReply() {
 
       setDraft(data.draft || '');
     } catch (err: any) {
-      setError(err.message || 'Failed to generate draft. Please try again.');
+      const response = err?.context;
+      const status = typeof response?.status === 'number' ? response.status : undefined;
+      let responseMessage = '';
+      let retryAfterSeconds: number | undefined;
+
+      if (response && typeof response.clone === 'function') {
+        try {
+          const body = await response.clone().json();
+          if (typeof body?.error === 'string') responseMessage = body.error;
+          if (Number.isFinite(body?.retry_after_seconds)) {
+            retryAfterSeconds = Number(body.retry_after_seconds);
+          }
+        } catch {
+          // Keep the status-specific or generic fallback if the response has no JSON body.
+        }
+      }
+
+      if (status === 429) {
+        const headerRetryAfter = Number(response?.headers?.get?.('Retry-After'));
+        if (Number.isFinite(headerRetryAfter) && headerRetryAfter > 0) {
+          retryAfterSeconds = headerRetryAfter;
+        }
+        const totalMinutes = retryAfterSeconds && retryAfterSeconds > 0
+          ? Math.ceil(retryAfterSeconds / 60)
+          : undefined;
+        const wait = totalMinutes === undefined
+          ? 'once the limit resets'
+          : totalMinutes < 60
+            ? `in about ${totalMinutes} minute${totalMinutes === 1 ? '' : 's'}`
+            : (() => {
+                const hours = Math.floor(totalMinutes / 60);
+                const minutes = totalMinutes % 60;
+                return `in about ${hours} hour${hours === 1 ? '' : 's'}${minutes ? ` and ${minutes} minute${minutes === 1 ? '' : 's'}` : ''}`;
+              })();
+        setError(`You’ve reached this account’s draft limit. You can generate another draft ${wait}. The limit resets automatically.`);
+      } else {
+        setError(responseMessage || err.message || 'Failed to generate draft. Please try again.');
+      }
     } finally {
       setGenerating(false);
     }
