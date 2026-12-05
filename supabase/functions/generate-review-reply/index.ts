@@ -182,8 +182,22 @@ serve(async (req) => {
     const retryAfter = Number.isFinite(quota.retry_after_seconds)
       ? Math.max(1, Math.ceil(quota.retry_after_seconds))
       : 60
+    const retryMinutes = Math.ceil(retryAfter / 60)
+    const retryHours = Math.floor(retryMinutes / 60)
+    const remainingMinutes = retryMinutes % 60
+    const waitTime = retryMinutes < 1
+      ? 'less than a minute'
+      : retryMinutes < 60
+        ? `about ${retryMinutes} ${retryMinutes === 1 ? 'minute' : 'minutes'}`
+        : remainingMinutes === 0
+          ? `about ${retryHours} ${retryHours === 1 ? 'hour' : 'hours'}`
+          : `about ${retryHours} ${retryHours === 1 ? 'hour' : 'hours'} and ${remainingMinutes} minutes`
+    const isHourlyLimit = quota.limit_window === 'hour'
+    const limitMessage = isHourlyLimit
+      ? `You've used all 5 Preview draft attempts allowed per hour. You can try again in ${waitTime}; the limit resets automatically.`
+      : `You've used all 20 Preview draft attempts allowed per day. You can try again in ${waitTime}; the limit resets automatically.`
     return json(
-      { error: 'This account has reached its draft limit. Please try again later.' },
+      { error: limitMessage },
       429,
       origin,
       { 'Retry-After': String(retryAfter) },
