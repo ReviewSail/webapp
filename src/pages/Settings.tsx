@@ -1,3 +1,4 @@
+import { CheckinSettings, type ScheduleMode } from '../components/settings/CheckinSettings';
 import { useState, useEffect, useMemo } from 'react';
 import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
 import { TIMEZONES, browserTimezone, formatHourInZone } from '../lib/timezones';
@@ -42,6 +43,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { isStaff, isAdmin } from '../lib/roles';
 import { TabNav } from '../components/ui/TabNav';
 import { useToast } from '../components/ui/Toast';
+import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { BillingSettings } from '../components/settings/BillingSettings';
 import { TeamSettings } from '../components/settings/TeamSettings';
 import { AppearanceSettings } from '../components/settings/AppearanceSettings';
@@ -84,8 +86,11 @@ export default function SettingsPage() {
   const [enableEmail, setEnableEmail] = useState(activeLoc?.enableEmail ?? true);
   const [enableSms, setEnableSms] = useState(activeLoc?.enableSms ?? true);
   const [midstayEnabled, setMidstayEnabled] = useState(activeLoc?.midstayEnabled ?? true);
+  const [mode, setMode] = useState<ScheduleMode>(activeLoc?.checkinSchedule ?? 'legacy');
+  const [arrival, setArrival] = useState(activeLoc?.usualArrival || '16:00');
   const [midstayDay, setMidstayDay] = useState(activeLoc?.midstayDay ?? 2);
   const [recoveryEmail, setRecoveryEmail] = useState(activeLoc?.recoveryEmail ?? '');
+  const [whatsappPhone, setWhatsappPhone] = useState(activeLoc?.whatsappPhone ?? '');
 
   // Assessed live so the manager sees where guests will land before saving.
   const googleAssessment = useMemo(() => assessGoogleReviewUrl(googleUrl), [googleUrl]);
@@ -106,8 +111,11 @@ export default function SettingsPage() {
       setEnableEmail(activeLoc.enableEmail ?? true);
       setEnableSms(activeLoc.enableSms ?? true);
       setMidstayEnabled(activeLoc.midstayEnabled ?? true);
+      setMode(activeLoc.checkinSchedule ?? 'legacy');
+      setArrival(activeLoc.usualArrival || '16:00');
       setMidstayDay(activeLoc.midstayDay ?? 2);
       setRecoveryEmail(activeLoc.recoveryEmail ?? '');
+      setWhatsappPhone(activeLoc.whatsappPhone ?? '');
     }
   }, [activeLoc]);
 
@@ -152,6 +160,11 @@ export default function SettingsPage() {
 
   const handleSaveGeneral = async () => {
     if (!activeLocationId) return;
+    const normalizedWhatsApp = whatsappPhone.trim() ? normalizeWhatsAppNumber(whatsappPhone) : null;
+    if (whatsappPhone.trim() && !normalizedWhatsApp) {
+      toast.error('Enter the WhatsApp number with a + and country code, for example +46 70 123 4567.');
+      return;
+    }
     try {
       await updateLocationSettings(activeLocationId, {
         // Normalized so a pasted Place ID is stored as a usable review link.
@@ -160,9 +173,12 @@ export default function SettingsPage() {
         timezone,
         enableEmail,
         enableSms,
+        checkinSchedule: mode === 'legacy' ? null : mode,
+        usualArrival: arrival,
         midstayEnabled,
         midstayDay,
         recoveryEmail,
+        whatsappPhone: normalizedWhatsApp || '',
       });
       toast.success('Location settings saved.');
     } catch (err: any) {
@@ -245,8 +261,9 @@ export default function SettingsPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Location Name</label>
+                <label htmlFor="new-location-name" className="block text-xs font-bold text-ink mb-1">Location Name</label>
                 <input
+                  id="new-location-name"
                   type="text"
                   required
                   value={newLocationName}
@@ -256,8 +273,9 @@ export default function SettingsPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Google Place URL (optional)</label>
+                <label htmlFor="new-location-google-url" className="block text-xs font-bold text-ink mb-1">Google Place URL (optional)</label>
                 <input
+                  id="new-location-google-url"
                   type="text"
                   value={newLocationUrl}
                   onChange={(e) => setNewLocationUrl(e.target.value)}
@@ -316,6 +334,7 @@ export default function SettingsPage() {
                       {loc.id !== activeLocationId && (
                         <button
                           onClick={() => setActiveLocationId(loc.id)}
+                          aria-label={`Switch active property to ${loc.name}`}
                           className="text-xs text-brand-600 hover:text-brand-800 font-semibold"
                         >
                           Switch
@@ -324,7 +343,7 @@ export default function SettingsPage() {
                       <button
                         onClick={() => handleDeleteLocation(loc.id)}
                         className="p-1.5 hover:bg-critical-soft rounded-lg text-ink-faint hover:text-critical transition-colors"
-                        title="Delete location"
+                        aria-label={`Delete ${loc.name}`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -357,8 +376,9 @@ export default function SettingsPage() {
                 </div>
               </div>
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">Google Review Link</label>
+              <label htmlFor="google-review-link" className="block text-xs font-bold text-ink mb-1">Google Review Link</label>
               <input
+                id="google-review-link"
                 type="text"
                 value={googleUrl}
                 onChange={(e) => setGoogleUrl(e.target.value)}
@@ -412,10 +432,11 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">
+              <label htmlFor="preferred-send-hour" className="block text-xs font-bold text-ink mb-1">
                 Preferred Send Hour – {formatHourInZone(sendHour)} local
               </label>
               <input
+                id="preferred-send-hour"
                 type="range"
                 min={0}
                 max={23}
@@ -434,9 +455,13 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between p-3 bg-canvas rounded-xl border border-line">
                 <div className="flex items-center space-x-2">
                   {enableEmail ? <Send className="h-4 w-4 text-brand-500" /> : <BellOff className="h-4 w-4 text-ink-faint" />}
-                  <span className="text-sm font-semibold text-ink">Email</span>
+                  <span id="email-channel-label" className="text-sm font-semibold text-ink">Email</span>
                 </div>
                 <button
+                  type="button"
+                  role="switch"
+                  aria-labelledby="email-channel-label"
+                  aria-checked={enableEmail}
                   onClick={() => setEnableEmail(!enableEmail)}
                   className={`relative w-9 h-5 rounded-full transition-colors ${
                     enableEmail ? 'bg-brand-600' : 'bg-line'
@@ -450,9 +475,13 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between p-3 bg-canvas rounded-xl border border-line">
                 <div className="flex items-center space-x-2">
                   {enableSms ? <MessageCircle className="h-4 w-4 text-brand-500" /> : <BellOff className="h-4 w-4 text-ink-faint" />}
-                  <span className="text-sm font-semibold text-ink">SMS</span>
+                  <span id="sms-channel-label" className="text-sm font-semibold text-ink">SMS</span>
                 </div>
                 <button
+                  type="button"
+                  role="switch"
+                  aria-labelledby="sms-channel-label"
+                  aria-checked={enableSms}
                   onClick={() => setEnableSms(!enableSms)}
                   className={`relative w-9 h-5 rounded-full transition-colors ${
                     enableSms ? 'bg-brand-600' : 'bg-line'
@@ -466,62 +495,36 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">Recovery Email (for unhappy guests)</label>
+              <label htmlFor="host-contact-email" className="block text-xs font-bold text-ink mb-1">Host contact email</label>
               <input
+                id="host-contact-email"
                 type="email"
                 value={recoveryEmail}
                 onChange={(e) => setRecoveryEmail(e.target.value)}
                 placeholder="manager@myhotel.com"
                 className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
               />
-              <p className="text-[11px] text-ink-faint mt-1">Shown to unhappy guests as a direct contact option.</p>
+              <p className="text-[11px] text-ink-faint mt-1">Guests see this address when they need to reach you directly.</p>
             </div>
 
-            <div className="p-3 bg-canvas rounded-xl border border-line space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-sm font-semibold text-ink">Mid-stay Check-in</span>
-                  <p className="text-xs text-ink-faint mt-0.5">Catch problems while there is still time to fix them</p>
-                </div>
-                <button
-                  onClick={() => setMidstayEnabled(!midstayEnabled)}
-                  className={`relative w-9 h-5 rounded-full transition-colors shrink-0 ${
-                    midstayEnabled ? 'bg-brand-600' : 'bg-line'
-                  }`}
-                >
-                  <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-card rounded-full shadow-sm transition-transform ${
-                    midstayEnabled ? 'translate-x-4' : ''
-                  }`} />
-                </button>
-              </div>
-
-              {/* The hour is deliberately not a second control — it reuses the
-                  send hour set above, so there is only one number to choose. */}
-              {midstayEnabled && (
-                <div className="pt-3 border-t border-line">
-                  <div className="flex flex-wrap items-center gap-2 text-sm text-ink">
-                    <span>Send on</span>
-                    <select
-                      value={midstayDay}
-                      onChange={(e) => setMidstayDay(Number(e.target.value))}
-                      className="rounded-lg border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-1.5 px-2 border bg-card font-semibold"
-                    >
-                      {[2, 3, 4, 5, 6, 7].map((day) => (
-                        <option key={day} value={day}>Day {day}</option>
-                      ))}
-                    </select>
-                    <span>of the stay, at {formatHourInZone(sendHour)} local</span>
-                  </div>
-                  <p className="text-[11px] text-ink-faint mt-1.5">
-                    {midstayDay === 2
-                      ? 'Day 1 is the arrival day, so Day 2 is the morning after they arrive.'
-                      : `Day 1 is the arrival day, so Day ${midstayDay} is ${midstayDay - 1} days after they arrive.`}
-                    {' '}Skipped for guests who check out on or before that day.
-                  </p>
-                </div>
-              )}
+            <div>
+              <label htmlFor="host-whatsapp-phone" className="block text-xs font-bold text-ink mb-1">Host WhatsApp number (optional)</label>
+              <input
+                id="host-whatsapp-phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={whatsappPhone}
+                onChange={(e) => setWhatsappPhone(e.target.value)}
+                placeholder="+46 70 123 4567"
+                className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
+              />
+              <p className="text-[11px] text-ink-faint mt-1">Guests can open a WhatsApp chat with this number. Include + and the country code. Saving it does not send messages.</p>
             </div>
 
+            <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}
+              mode={mode} setMode={setMode} arrival={arrival} setArrival={setArrival}
+              timezone={timezone} legacyDay={midstayDay} legacyHour={sendHour} />
             <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={handleSaveGeneral}
@@ -576,8 +579,9 @@ export default function SettingsPage() {
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">Email Template</label>
+                  <label htmlFor="email-template" className="block text-xs font-bold text-ink mb-1">Email Template</label>
                   <textarea
+                    id="email-template"
                     rows={4}
                     value={templateText}
                     onChange={(e) => setTemplateText(e.target.value)}
@@ -588,8 +592,9 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">SMS Template</label>
+                  <label htmlFor="sms-template" className="block text-xs font-bold text-ink mb-1">SMS Template</label>
                   <textarea
+                    id="sms-template"
                     rows={3}
                     value={smsTemplateText}
                     onChange={(e) => setSmsTemplateText(e.target.value)}
@@ -601,8 +606,9 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">SMS Reminder Template</label>
+                  <label htmlFor="sms-reminder-template" className="block text-xs font-bold text-ink mb-1">SMS Reminder Template</label>
                   <textarea
+                    id="sms-reminder-template"
                     rows={3}
                     value={smsReminderText}
                     onChange={(e) => setSmsReminderText(e.target.value)}
@@ -642,12 +648,16 @@ export default function SettingsPage() {
 
           <div className="flex items-center justify-between p-4 bg-canvas rounded-xl border border-line">
             <div>
-              <span className="text-sm font-semibold text-ink">Digest Enabled</span>
+              <span id="digest-enabled-label" className="text-sm font-semibold text-ink">Digest Enabled</span>
               <p className="text-xs text-ink-faint mt-0.5">
                 {digestEnabled ? 'You will receive digest emails.' : 'Digest emails are disabled.'}
               </p>
             </div>
             <button
+              type="button"
+              role="switch"
+              aria-labelledby="digest-enabled-label"
+              aria-checked={digestEnabled}
               onClick={() => handleDigestChange(!digestEnabled)}
               className={`relative w-9 h-5 rounded-full transition-colors ${
                 digestEnabled ? 'bg-brand-600' : 'bg-line'
@@ -664,6 +674,8 @@ export default function SettingsPage() {
               {(['weekly', 'monthly'] as const).map((freq) => (
                 <button
                   key={freq}
+                  type="button"
+                  aria-pressed={digestFrequency === freq}
                   onClick={() => handleDigestChange(true, freq)}
                   className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold border transition-colors ${
                     digestFrequency === freq

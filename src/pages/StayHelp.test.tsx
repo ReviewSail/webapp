@@ -1,0 +1,99 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import StayHelp from './StayHelp';
+import { encodeShortId } from '../lib/shortLink';
+const fixture = vi.hoisted(() => ({ rpc: vi.fn(), data: null as any }));
+vi.mock('../integrations/supabase/client', () => ({ supabase: { rpc: fixture.rpc } }));
+const id = '4e3dbda1-1dff-4980-984b-6a7918fae18b';
+beforeEach(() => {
+  fixture.data = { location_id: id, location_name: 'Gransäng Loft House', recovery_email: 'host@example.invalid' };
+  fixture.rpc.mockReset().mockImplementation((name, args) => name === 'report_stay_issue'
+    ? Promise.resolve({ data: { status: 'accepted', submission_id: args.p_submission_id }, error: null })
+    : { maybeSingle: () => Promise.resolve({ data: fixture.data, error: null }) });
+});
+function open(path: string) {
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={[path]}><Routes>
+      <Route path="/help/:slug" element={<StayHelp mode="property" />} />
+      <Route path="/help/property/:code" element={<StayHelp mode="property" />} />
+      <Route path="/help/stay/:code" element={<StayHelp mode="request" />} />
+    </Routes></MemoryRouter>
+  </QueryClientProvider>);
+}
+it('resolves a readable address and submits to its returned property ID', async () => {
+  open('/help/gransang-loft-house');
+  fireEvent.change(await screen.findByLabelText('Your message'), { target: { value: 'Please help with the heater.' } });
+  fireEvent.change(screen.getByLabelText('Email where your host can reach you'), { target: { value: 'guest@example.invalid' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to host' }));
+  await waitFor(() => expect(fixture.rpc).toHaveBeenCalledWith('report_stay_issue', expect.objectContaining({ p_mode: 'property', p_target_id: id })));
+  expect(fixture.rpc).toHaveBeenCalledWith('get_property_help_context', { p_slug: 'gransang-loft-house' });
+  expect(await screen.findByRole('heading', { name: 'Your report was received' })).toBeVisible();
+});
+it('adds multiple specific symptoms to editable text and submits the complete message', async () => {
+  open('/help/gransang-loft-house');
+  const message = await screen.findByLabelText('Your message');
+  const category = screen.getByLabelText('Quick start');
+  fireEvent.change(category, { target: { value: 'bathroom' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Toilet flush is weak or slow' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Low water pressure' }));
+  fireEvent.change(category, { target: { value: 'wifi_tv' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Wi-Fi is slow or keeps dropping' }));
+  fireEvent.change(message, { target: { value: `${(message as HTMLTextAreaElement).value}\nThe shower pressure is especially low.` } });
+  expect((message as HTMLTextAreaElement).value).toContain('The toilet flush is weak and slow');
+  expect((message as HTMLTextAreaElement).value).toContain('The water pressure is low');
+  expect((message as HTMLTextAreaElement).value).toContain('The Wi-Fi is slow or keeps disconnecting');
+  expect((message as HTMLTextAreaElement).value).toContain('The shower pressure is especially low');
+  fireEvent.change(screen.getByLabelText('Email where your host can reach you'), { target: { value: 'guest@example.invalid' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to host' }));
+  await waitFor(() => expect(fixture.rpc).toHaveBeenCalledWith('report_stay_issue', expect.objectContaining({
+    p_message: expect.stringContaining('The shower pressure is especially low.'),
+  })));
+});
+it('keeps an open text path and shows emergency guidance', async () => {
+  open('/help/gransang-loft-house');
+  await screen.findByLabelText('Your message');
+  expect(screen.queryByText(/If anyone is in immediate danger/i)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Quick start'), { target: { value: 'other' } });
+  fireEvent.click(screen.getByRole('button', { name: 'I have a different question or request' }));
+  expect(screen.getByLabelText('Your message')).toHaveValue('I need help with: ');
+  fireEvent.change(screen.getByLabelText('Quick start'), { target: { value: 'safety' } });
+  expect(screen.getByText(/If anyone is in immediate danger/i)).toBeVisible();
+});
+it('adds a contextual write-in choice to specific categories', async () => {
+  open('/help/gransang-loft-house');
+  const message = await screen.findByLabelText('Your message');
+  fireEvent.change(screen.getByLabelText('Quick start'), { target: { value: 'bathroom' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Something else in this category' }));
+  expect((message as HTMLTextAreaElement).value).toBe('I need help with a different issue related to the bathroom or plumbing: ');
+  fireEvent.change(screen.getByLabelText('Quick start'), { target: { value: 'other' } });
+  expect(screen.getByRole('button', { name: 'I have a different question or request' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Something else in this category' })).not.toBeInTheDocument();
+});
+it('preserves old property links', async () => {
+  open('/help/property/' + encodeShortId(id));
+  await screen.findByLabelText('Your message');
+  expect(fixture.rpc).toHaveBeenCalledWith('get_guest_feedback_context_v2', { p_mode: 'property', p_target_id: id });
+});
+it('preserves stay-specific links', async () => {
+  open('/help/stay/' + encodeShortId(id));
+  await screen.findByLabelText('Your message');
+  expect(fixture.rpc).toHaveBeenCalledWith('get_guest_feedback_context_v2', { p_mode: 'request', p_target_id: id });
+  expect(screen.queryByLabelText('Email where your host can reach you')).not.toBeInTheDocument();
+});
+it('does not write a guest report in preview mode', async () => {
+  open('/help/gransang-loft-house?preview=1');
+  fireEvent.change(await screen.findByLabelText('Your message'), { target: { value: 'Simulated help request' } });
+  fireEvent.change(screen.getByLabelText('Email where your host can reach you'), { target: { value: 'guest@example.invalid' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to host' }));
+  expect(await screen.findByRole('heading', { name: 'Preview complete' })).toBeVisible();
+  expect(fixture.rpc).not.toHaveBeenCalledWith('report_stay_issue', expect.anything());
+});
+it('handles a missing address without rendering a form', async () => {
+  fixture.data = null;
+  open('/help/missing-house');
+  expect(await screen.findByRole('status')).toHaveTextContent('Loading property');
+  await screen.findByText('This help link is unavailable.');
+  expect(screen.queryByRole('button', { name: 'Send to host' })).not.toBeInTheDocument();
+});

@@ -35,7 +35,7 @@ describe('Analytics truthful reporting', () => {
     expect(metric('Rated responses')).toHaveTextContent('1');
     expect(metric('Average Rating')).toHaveTextContent('5.0');
     expect(screen.queryByText('Older Guest')).not.toBeInTheDocument();
-    expect(screen.getByText('Follow-up message received')).toBeVisible();
+    expect(screen.getByText('Private guest message received')).toBeVisible();
     expect(screen.queryByText('Review completed')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Last 90 days' }));
     expect(metric('Rated responses')).toHaveTextContent('2');
@@ -59,7 +59,7 @@ describe('Analytics truthful reporting', () => {
     fixture.state.reviewRequests = []; fixture.state.feedbacks = [fixture.state.feedbacks[2]]; show();
     expect(metric('Rated responses')).toHaveTextContent('0');
     expect(metric('Average Rating')).toHaveTextContent('—');
-    expect(screen.getByText('Follow-up message received')).toBeVisible();
+    expect(screen.getByText('Private guest message received')).toBeVisible();
   });
   it('recalculates when the active property changes', () => {
     const view = show(); fixture.state.activeLocationId = 'other';

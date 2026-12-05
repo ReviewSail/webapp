@@ -109,7 +109,7 @@ function InboxContents() {
             <table className="min-w-full divide-y divide-line">
               <thead className="bg-canvas">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider w-8"></th>
+                  <th scope="col" aria-label="Read status" className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider w-8"></th>
                   <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider">Guest</th>
                   <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider">Location</th>
                   <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider">Rating</th>
@@ -123,6 +123,7 @@ function InboxContents() {
                   const isUnread = !fb.isRead;
                   const guestName = fb.guestName;
                   const locationName = fb.locationName || 'Unknown Location';
+                  const feedbackActionName = `${guestName || 'Guest'} at ${locationName}, received ${format(new Date(fb.createdAt), 'MMM d, h:mm a')}`;
                   // Recovery messages carry no rating at all, hence the 0.
                   const starRating = fb.starRating ?? 0;
                   const feedbackText = fb.feedbackText ?? '';
@@ -130,8 +131,9 @@ function InboxContents() {
                   return (
                     <tr key={fb.id} className={`hover:bg-canvas/50 transition-colors ${isUnread ? 'bg-brand-50/30' : ''}`}>
                       <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="sr-only">{isUnread ? 'Unread feedback' : 'Read feedback'}</span>
                         {isUnread && (
-                          <div className="h-2 w-2 rounded-full bg-brand-600" title="Unread" />
+                          <div aria-hidden="true" className="h-2 w-2 rounded-full bg-brand-600" title="Unread" />
                         )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -169,6 +171,7 @@ function InboxContents() {
                         {feedbackText.length > 100 && (
                           <button
                             onClick={() => setExpandedId(expandedId === fb.id ? null : fb.id)}
+                            aria-expanded={expandedId === fb.id}
                             className="text-[10px] text-brand-600 hover:text-brand-800 font-semibold mt-1"
                           >
                             {expandedId === fb.id ? 'Show less' : 'Read more'}
@@ -189,7 +192,7 @@ function InboxContents() {
                             onClick={() => handleView(fb)}
                             disabled={readingId !== null}
                             className="p-1.5 hover:bg-muted rounded-lg text-ink-faint hover:text-ink-muted transition-colors"
-                            title="View details"
+                            aria-label={`View feedback from ${feedbackActionName}`}
                           >
                             <Eye className="h-4 w-4" />
                           </button>
@@ -198,7 +201,7 @@ function InboxContents() {
                               onClick={() => handleMarkRead(fb.id)}
                               disabled={readingId !== null}
                               className="p-1.5 hover:bg-positive-soft rounded-lg text-ink-faint hover:text-positive transition-colors"
-                              title="Mark as read"
+                              aria-label={`Mark feedback from ${feedbackActionName} as read`}
                             >
                               <Check className="h-4 w-4" />
                             </button>
