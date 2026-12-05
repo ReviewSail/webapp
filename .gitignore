@@ -6,3 +6,12 @@ dist/
 node_modules/
 .DS_Store
 supabase/.temp/
+
+# Private audit/release work, local agent setup, and the separate marketing-site
+# repository are maintained outside this public app repository.
+/AUDIT_REPORT.md
+/audit/
+/docs/
+/marketing-site/
+/.agents/
+/skills-lock.json
