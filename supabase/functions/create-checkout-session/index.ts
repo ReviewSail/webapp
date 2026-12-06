@@ -45,7 +45,7 @@ serve(async (req) => {
     // Fetch existing subscription/customer status
     const { data: account, error: fetchAccountError } = await supabase
       .from('accounts')
-      .select('name, stripe_customer_id, subscription_status')
+      .select('name, stripe_customer_id, stripe_subscription_id, subscription_status')
       .eq('id', accountId)
       .single()
 
@@ -89,7 +89,7 @@ serve(async (req) => {
     }
 
     // Call real Stripe API
-    // Construct the pricing plan (e.g. $49/mo)
+    // Construct the pricing plan ($15/mo, must match the marketing site)
     // Create checkout session
     const stripeUrl = 'https://api.stripe.com/v1/checkout/sessions'
     const bodyParams = new URLSearchParams()
@@ -134,7 +134,7 @@ serve(async (req) => {
     bodyParams.append('line_items[0][price_data][currency]', 'usd')
     bodyParams.append('line_items[0][price_data][product_data][name]', 'ReviewSail Premium Pro Plan')
     bodyParams.append('line_items[0][price_data][product_data][description]', 'Unlimited guest feedback review requests, automated multi-channel emails/texts, and full reporting.')
-    bodyParams.append('line_items[0][price_data][unit_amount]', '4900') // $49.00
+    bodyParams.append('line_items[0][price_data][unit_amount]', '1500') // $15.00
     bodyParams.append('line_items[0][price_data][recurring][interval]', 'month')
     // Stripe's parameter is `quantity`. This said `qty`, which Stripe ignores,
     // and quantity is required for a price_data line item — so every checkout
@@ -146,6 +146,20 @@ serve(async (req) => {
     bodyParams.append('success_url', `${origin}/dashboard?checkout_success=true`)
     bodyParams.append('cancel_url', `${origin}/settings`)
     bodyParams.append('subscription_data[metadata][account_id]', accountId)
+
+    // 14-day free trial, no card up front: the marketing site promises it. One
+    // per account — an account that has ever had a subscription (active,
+    // cancelled or otherwise) is not offered another. An abandoned checkout
+    // leaves no subscription behind, so those accounts stay eligible. If no
+    // card is added by day 14 Stripe cancels the subscription and the webhook
+    // marks the account canceled.
+    const trialEligible = !account.stripe_subscription_id &&
+      (!account.subscription_status || account.subscription_status === 'inactive')
+    if (trialEligible) {
+      bodyParams.append('subscription_data[trial_period_days]', '14')
+      bodyParams.append('subscription_data[trial_settings][end_behavior][missing_payment_method]', 'cancel')
+      bodyParams.append('payment_method_collection', 'if_required')
+    }
 
     const stripeRes = await fetch(stripeUrl, {
       method: 'POST',
