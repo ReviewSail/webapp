@@ -4,7 +4,7 @@ import { CheckCircle, Sparkles, RefreshCw, Zap, AlertTriangle, CreditCard, Exter
 import { useReviewSail } from '../../context/ReviewSailContext';
 import { useToast } from '../ui/Toast';
 
-const PLAN_PRICE = '$49/mo';
+const PLAN_PRICE = '$15/mo';
 const DEFAULT_PLAN_NAME = 'Premium Pro';
 
 const INCLUDED = [
