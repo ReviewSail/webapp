@@ -45,7 +45,7 @@ Create an interactive visual component in Figma modeling a real customer experie
 
 ### E. Transparent Pricing Tier
 Showcase a single, compelling tier to drive conversions:
-*   **Premium Pro Plan — $49/mo**
+*   **Premium Pro Plan — $15/mo**
 *   **Key Offerings Included:**
     *   Unlimited property locations.
     *   Automated multi-channel Email & SMS invitations.
