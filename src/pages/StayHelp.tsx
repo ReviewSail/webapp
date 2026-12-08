@@ -10,39 +10,48 @@ import { PropertyHero } from '../components/guest/PropertyHero';
 import { propertyPhotoUrl } from '../lib/propertyPhoto';
 
 type Mode = 'property' | 'request';
+// Urgent problems come first. Keep choice labels to one line on a phone (38 characters).
 const ISSUE_CATEGORIES = [
   {
-    id: 'access', label: 'Getting in',
+    id: 'safety', label: 'Urgent or safety problem',
     options: [
-      ['Keypad or door code isn’t working', 'The keypad or door code isn’t working. Could you help me get in?'],
-      ['Key or lock is sticking', 'The key or lock is sticking and I’m having trouble opening the door.'],
-      ['I’m locked out', 'I’m locked out and need help getting into the property.'],
-      ['I can’t find the entrance', 'I’m having trouble finding the right entrance. Could you guide me?'],
-      ['Gate, fob, or building access', 'I’m having trouble with the gate, fob, or building access.'],
-      ['Stairs, elevator, or access route', 'I’m having trouble with the stairs, elevator, or access route.'],
+      ['Fire, smoke, or burning smell', 'I noticed smoke, fire, or a burning smell. Please contact me urgently.'],
+      ['Smoke or carbon monoxide alarm', 'A smoke or carbon monoxide alarm is sounding. Please contact me urgently.'],
+      ['Gas smell or fumes', 'I smell gas or fumes at the property. Please contact me urgently.'],
+      ['Electrical sparks or bare wires', 'I noticed electrical sparks or exposed wiring. Please contact me urgently.'],
+      ['Water is flooding', 'Water is flooding or pouring out. Please contact me urgently.'],
+      ['Someone is hurt or unwell', 'Someone is hurt or unwell. Please contact me urgently.'],
+      ['Door, window, or security worry', 'I have a concern about a door, window, or the property’s security.'],
+      ['Privacy worry', 'I have a privacy concern at the property. Please contact me promptly.'],
     ],
   },
   {
-    id: 'bathroom', label: 'Bathroom & plumbing',
+    id: 'access', label: 'Getting in',
     options: [
-      ['Toilet flush is weak or slow', 'The toilet flush is weak and slow. Could you please advise or help?'],
-      ['Toilet won’t flush or seems blocked', 'The toilet won’t flush or seems blocked. Could you please help?'],
-      ['Toilet keeps running after flushing', 'The toilet keeps running after flushing. Could you please help?'],
-      ['Toilet or pipe is leaking', 'I noticed a leak around the toilet or a pipe. Could you help?'],
-      ['Low water pressure', 'The water pressure is low at the shower or taps.'],
-      ['Shower has little or no water', 'The shower has very little water or no water.'],
-      ['No hot water', 'There is no hot water at the shower or taps.'],
-      ['Water is too hot or temperature changes', 'The water temperature is too hot or changes unexpectedly.'],
-      ['Hot water runs out quickly', 'The hot water runs out quickly. Could you let me know what to do?'],
-      ['Sink or shower drains slowly', 'The sink or shower is draining slowly. Could you please help?'],
-      ['Tap won’t turn off or is leaking', 'A tap won’t turn off fully or is leaking.'],
-      ['No running water', 'There is no running water at the property.'],
-      ['Water is leaking or pooling', 'I noticed water leaking or pooling. Please contact me as soon as possible.'],
+      ['Door code isn’t working', 'The keypad or door code isn’t working. Could you help me get in?'],
+      ['Key or lock is sticking', 'The key or lock is sticking and I’m having trouble opening the door.'],
+      ['I’m locked out', 'I’m locked out and need help getting into the property.'],
+      ['I can’t find the entrance', 'I’m having trouble finding the right entrance. Could you guide me?'],
+      ['Gate or building door won’t open', 'I’m having trouble with the gate, fob, or building door.'],
+      ['Stairs or elevator problem', 'I’m having trouble with the stairs, elevator, or access route.'],
+    ],
+  },
+  {
+    id: 'stay', label: 'Check-in, checkout & booking',
+    options: [
+      ['Can I check in early?', 'Is it possible to check in earlier?'],
+      ['Can I check out late?', 'Is it possible to check out later?'],
+      ['Can I stay longer?', 'Is it possible to stay an extra night?'],
+      ['What do I do at checkout?', 'Could you tell me what to do when we check out?'],
+      ['Question about house rules', 'I have a question about the house rules: '],
+      ['Question about booking or payment', 'I have a question about my booking or payment: '],
+      ['I left something behind', 'I think I left something behind: '],
     ],
   },
   {
     id: 'wifi_tv', label: 'Wi-Fi, TV & devices',
     options: [
+      ['I need the Wi-Fi password', 'Could you send me the Wi-Fi name and password?'],
       ['Can’t connect to Wi-Fi', 'I can’t connect to the Wi-Fi. Could you check the network details?'],
       ['Wi-Fi is slow or keeps dropping', 'The Wi-Fi is slow or keeps disconnecting.'],
       ['TV won’t turn on or has no signal', 'The TV won’t turn on or isn’t receiving a signal.'],
@@ -52,60 +61,65 @@ const ISSUE_CATEGORIES = [
     ],
   },
   {
+    id: 'bathroom', label: 'Bathroom & water',
+    options: [
+      ['No water at all', 'There is no running water at the property.'],
+      ['Low water pressure', 'The water pressure is low at the shower or taps.'],
+      ['No hot water', 'There is no hot water at the shower or taps.'],
+      ['Hot water runs out quickly', 'The hot water runs out quickly. Could you let me know what to do?'],
+      ['Water temperature keeps changing', 'The water gets too hot or the temperature keeps changing.'],
+      ['Toilet won’t flush or is blocked', 'The toilet won’t flush or seems blocked. Could you please help?'],
+      ['Toilet flushes weakly or keeps running', 'The toilet flushes weakly or keeps running. Could you please help?'],
+      ['Sink or shower drains slowly', 'The sink or shower is draining slowly. Could you please help?'],
+      ['Something is leaking', 'I noticed a leak from a tap, toilet, or pipe. Could you help?'],
+    ],
+  },
+  {
     id: 'temperature', label: 'Heating & cooling',
     options: [
-      ['Room is too cold', 'The room is too cold and I can’t get the heating to warm it up.'],
-      ['Room is too warm', 'The room is too warm and I can’t cool it down.'],
+      ['It’s too cold', 'The room is too cold and I can’t get the heating to warm it up.'],
+      ['It’s too warm', 'The room is too warm and I can’t cool it down.'],
       ['Heating won’t turn on', 'The heating won’t turn on. Could you help me check it?'],
       ['Air conditioning won’t turn on', 'The air conditioning won’t turn on. Could you help me check it?'],
-      ['Thermostat or controls are unclear', 'I’m not sure how to use the heating or air-conditioning controls.'],
-      ['Temperature changes unexpectedly', 'The temperature keeps changing unexpectedly.'],
+      ['Help with the fireplace or stove', 'I need help with the fireplace or wood stove.'],
+      ['How do the controls work?', 'I’m not sure how to use the heating or cooling controls.'],
       ['Fan or ventilation isn’t working', 'The fan or ventilation isn’t working as expected.'],
     ],
   },
   {
-    id: 'cleanliness', label: 'Cleanliness & supplies',
+    id: 'kitchen', label: 'Kitchen & laundry',
     options: [
-      ['Room or bathroom needs attention', 'The room or bathroom needs additional cleaning.'],
-      ['Sheets or towels are missing or unclean', 'Some sheets or towels are missing or need replacing.'],
-      ['I need an extra towel, pillow, or blanket', 'Could I please get an extra towel, pillow, or blanket?'],
-      ['Toilet paper, soap, or essentials are missing', 'I’m missing basic supplies such as toilet paper, soap, or toiletries.'],
-      ['Kitchen or dishes need attention', 'The kitchen or dishes need additional cleaning.'],
-      ['Bin or rubbish needs attention', 'The rubbish bin is full or needs attention.'],
-      ['Unpleasant smell or pest concern', 'I noticed an unpleasant smell or a pest and would appreciate help.'],
-      ['Something else needs cleaning', 'I noticed a cleanliness issue: '],
-    ],
-  },
-  {
-    id: 'kitchen', label: 'Kitchen & appliances',
-    options: [
-      ['Fridge or freezer isn’t cooling', 'The fridge or freezer doesn’t seem to be cooling properly.'],
-      ['Oven, hob, or stove isn’t working', 'I’m having trouble with the oven, hob, or stove.'],
+      ['Fridge or freezer isn’t cold', 'The fridge or freezer doesn’t seem to be cooling properly.'],
+      ['Oven or stove isn’t working', 'I’m having trouble with the oven, hob, or stove.'],
       ['Dishwasher isn’t working', 'The dishwasher isn’t working as expected.'],
-      ['Coffee maker or kettle isn’t working', 'The coffee maker or kettle isn’t working as expected.'],
       ['Microwave isn’t working', 'The microwave isn’t working as expected.'],
-      ['Washer or dryer isn’t working', 'I’m having trouble with the washer or dryer.'],
-      ['Kitchen item or utensil is missing', 'I can’t find a kitchen item or utensil I need.'],
+      ['Coffee maker or kettle problem', 'The coffee maker or kettle isn’t working as expected.'],
+      ['Washer or dryer problem', 'I’m having trouble with the washer or dryer.'],
+      ['A kitchen or laundry item is missing', 'I can’t find a kitchen or laundry item I need: '],
     ],
   },
   {
-    id: 'power', label: 'Power, lights & utilities',
+    id: 'cleanliness', label: 'Cleaning & supplies',
     options: [
-      ['Power is out', 'The power appears to be out in the property.'],
-      ['Lights aren’t working', 'One or more lights aren’t working.'],
-      ['An outlet or switch isn’t working', 'An outlet or switch doesn’t seem to be working.'],
-      ['Breaker or fuse may have tripped', 'Some power or an appliance stopped working; a breaker or fuse may have tripped.'],
-      ['Smoke or carbon monoxide alarm is sounding', 'A smoke or carbon monoxide alarm is sounding. Please contact me urgently.'],
-      ['I need help with another utility', 'I need help with another utility at the property.'],
+      ['Rooms need more cleaning', 'The room or bathroom needs additional cleaning.'],
+      ['Kitchen or dishes aren’t clean', 'The kitchen or dishes need additional cleaning.'],
+      ['Sheets or towels need replacing', 'Some sheets or towels are missing or need replacing.'],
+      ['Extra towel, pillow, or blanket', 'Could I please get an extra towel, pillow, or blanket?'],
+      ['Toilet paper or soap is missing', 'I’m missing basic supplies such as toilet paper, soap, or toiletries.'],
+      ['Trash or recycling', 'I need help with the trash or recycling: '],
+      ['Bad smell', 'There is an unpleasant smell at the property.'],
+      ['Insects or other pests', 'I noticed insects or another pest and would appreciate help.'],
     ],
   },
   {
-    id: 'comfort', label: 'Bed & furniture',
+    id: 'comfort', label: 'Bedroom & furniture',
     options: [
       ['Bed or mattress is uncomfortable', 'The bed or mattress is uncomfortable. Could you advise if there is another option?'],
-      ['Furniture is damaged or unstable', 'A piece of furniture is damaged or unstable.'],
-      ['Window, curtain, or blind isn’t working', 'A window, curtain, or blind isn’t working as expected.'],
-      ['I can’t find an item in the property', 'I can’t find an item I need in the property: '],
+      ['I need a crib or extra bed', 'Could I get a crib or an extra bed?'],
+      ['Furniture is damaged or wobbly', 'A piece of furniture is damaged or unstable.'],
+      ['Window, curtain, or blind problem', 'A window, curtain, or blind isn’t working as expected.'],
+      ['I damaged something by accident', 'I accidentally damaged something and wanted to let you know: '],
+      ['I can’t find something', 'I can’t find an item I need in the property: '],
     ],
   },
   {
@@ -115,52 +129,51 @@ const ISSUE_CATEGORIES = [
       ['Hot tub isn’t warm or bubbling', 'The hot tub isn’t warm or the jets aren’t working. Could you please help?'],
       ['Pool is closed, cold, or unclean', 'The pool is closed, too cold, or needs cleaning.'],
       ['Gym equipment isn’t working', 'Some of the gym equipment isn’t working as expected.'],
-      ['BBQ or outdoor area needs attention', 'The BBQ or outdoor area needs attention.'],
-      ['I don’t know how to use something', 'Could you explain how to use this: '],
-      ['An advertised amenity is missing or not working', 'An amenity I expected to use is missing or not working.'],
+      ['BBQ or outdoor furniture problem', 'The BBQ or outdoor furniture needs attention.'],
+      ['How do I use this?', 'Could you explain how to use this: '],
+      ['An amenity is missing', 'An amenity I expected to use is missing or not working.'],
     ],
   },
   {
-    id: 'noise', label: 'Noise, parking & surroundings',
+    id: 'power', label: 'Power & lights',
     options: [
-      ['Noise from neighbors or nearby', 'There is disruptive noise from nearby. Could you advise or help?'],
-      ['Traffic or construction noise', 'There is disruptive traffic or construction noise nearby.'],
-      ['Noise from equipment or the building', 'There is unusual noise from equipment or the building.'],
-      ['Parking space is missing or blocked', 'I’m having trouble finding or accessing the parking space.'],
-      ['Directions or local access are unclear', 'I’m having trouble with directions or local access.'],
+      ['Power is out', 'The power appears to be out in the property.'],
+      ['Lights aren’t working', 'One or more lights aren’t working.'],
+      ['Outlet or switch isn’t working', 'An outlet or switch doesn’t seem to be working.'],
+      ['A fuse or breaker may have tripped', 'Some power or an appliance stopped working; a breaker or fuse may have tripped.'],
+    ],
+  },
+  {
+    id: 'noise', label: 'Noise, parking & outdoors',
+    options: [
+      ['Noisy neighbors or street', 'There is disruptive noise from nearby. Could you advise or help?'],
+      ['Strange noise in the building', 'There is unusual noise from equipment or the building.'],
+      ['Parking problem', 'I’m having trouble finding or using the parking space.'],
+      ['Charging an electric car', 'I need help charging an electric car.'],
+      ['Directions or local tips', 'Could you help with directions or local recommendations?'],
       ['Something outside needs attention', 'I noticed an issue outside the property that needs attention.'],
-    ],
-  },
-  {
-    id: 'safety', label: 'Safety or urgent concern',
-    options: [
-      ['Smoke, fire, or burning smell', 'I noticed smoke, fire, or a burning smell. Please contact me urgently.'],
-      ['Gas smell or fumes', 'I smell gas or fumes at the property. Please contact me urgently.'],
-      ['Electrical sparks or exposed wiring', 'I noticed electrical sparks or exposed wiring. Please contact me urgently.'],
-      ['Door, window, or property security concern', 'I have a concern about a door, window, or the property’s security.'],
-      ['Privacy concern', 'I have a privacy concern at the property. Please contact me promptly.'],
-      ['Other immediate safety concern', 'I have an immediate safety concern: '],
     ],
   },
   {
     id: 'other', label: 'Something else',
     options: [
-      ['I have a different question or request', 'I need help with: '],
+      ['I have a different question', 'I need help with: '],
     ],
   },
 ] as const;
 const ISSUE_CATEGORY_TOPICS: Record<string, string> = {
-  access: 'getting into the property',
-  bathroom: 'the bathroom or plumbing',
-  wifi_tv: 'Wi-Fi, TV, or devices',
-  temperature: 'heating or cooling',
-  cleanliness: 'cleanliness or supplies',
-  kitchen: 'the kitchen or an appliance',
-  power: 'power, lighting, or utilities',
-  comfort: 'the bed or furniture',
-  amenities: 'the sauna, pool, gym, or other amenities',
-  noise: 'noise, parking, or the surroundings',
   safety: 'safety or security',
+  access: 'getting into the property',
+  stay: 'my check-in, checkout, or booking',
+  wifi_tv: 'Wi-Fi, TV, or devices',
+  bathroom: 'the bathroom or water',
+  temperature: 'heating or cooling',
+  kitchen: 'the kitchen or laundry',
+  cleanliness: 'cleaning or supplies',
+  comfort: 'the bedroom or furniture',
+  amenities: 'the sauna, pool, gym, or other amenities',
+  power: 'power or lighting',
+  noise: 'noise, parking, or the outdoors',
 };
 
 export default function StayHelp({ mode }: { mode: Mode }) {
@@ -303,14 +316,14 @@ function ReportForm({
     }
   }
   return (
-    <section className="space-y-5 rounded-2xl border border-line bg-card p-6 shadow-sm sm:p-8">
+    <section className="space-y-5 rounded-2xl border border-line bg-card p-4 shadow-sm sm:p-8">
       {preview && (
         <p className="text-sm text-ink-muted">Guest preview · reports here are simulated.</p>
       )}
       {saved ? (
         <div role="status">
           <CheckCircle2 className="mb-3 text-positive" />
-          <h2 className="text-2xl font-semibold">
+          <h2 className="text-xl font-semibold">
             {preview ? 'Preview complete' : 'Your report was received'}
           </h2>
           <p className="mt-2 text-sm text-ink-muted">
@@ -330,12 +343,15 @@ function ReportForm({
                 <option value="">Choose a category…</option>
                 {ISSUE_CATEGORIES.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
               </select>
-              <p className="text-xs text-ink-muted">Choose a symptom to add editable text. You can select more than one, including from different categories.</p>
+              <p className="text-xs text-ink-muted">Tap what fits to add it to your message. You can pick more than one.</p>
             </div>
             {selectedIssueCategory && (
-              <div className="rounded-xl border border-line bg-canvas p-3">
-                <h2 className="mb-2 text-sm font-semibold">What’s happening with {selectedIssueCategory.label.toLowerCase()}?</h2>
-                <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label={`${selectedIssueCategory.label} issue choices`}>
+              <div className="rounded-xl border border-line bg-canvas p-2 sm:p-3">
+                <h2 className="mb-2 text-sm font-semibold">What’s happening?</h2>
+                {openIssueCategory === 'safety' && (
+                  <p role="note" className="mb-3 rounded-lg bg-critical-soft p-3 text-sm font-medium text-critical">If anyone is in immediate danger, contact local emergency services now.</p>
+                )}
+                <div className="grid gap-2" role="group" aria-label={`${selectedIssueCategory.label} issue choices`}>
                   {selectedIssueCategory.options.map(([label, starter]) => (
                     <button key={label} type="button" disabled={busy || uncertain}
                       onClick={() => addStarter(starter)}
@@ -351,9 +367,6 @@ function ReportForm({
                     </button>
                   )}
                 </div>
-                {openIssueCategory === 'safety' && (
-                  <p role="note" className="mt-3 rounded-lg border border-line p-3 text-xs text-ink-muted">If anyone is in immediate danger, contact local emergency services now.</p>
-                )}
               </div>
             )}
           </div>

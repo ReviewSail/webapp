@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import StayHelp from './StayHelp';
@@ -39,12 +39,12 @@ it('adds multiple specific symptoms to editable text and submits the complete me
   const message = await screen.findByLabelText('Your message');
   const category = screen.getByLabelText('Quick start');
   fireEvent.change(category, { target: { value: 'bathroom' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Toilet flush is weak or slow' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Toilet flushes weakly or keeps running' }));
   fireEvent.click(screen.getByRole('button', { name: 'Low water pressure' }));
   fireEvent.change(category, { target: { value: 'wifi_tv' } });
   fireEvent.click(screen.getByRole('button', { name: 'Wi-Fi is slow or keeps dropping' }));
   fireEvent.change(message, { target: { value: `${(message as HTMLTextAreaElement).value}\nThe shower pressure is especially low.` } });
-  expect((message as HTMLTextAreaElement).value).toContain('The toilet flush is weak and slow');
+  expect((message as HTMLTextAreaElement).value).toContain('The toilet flushes weakly or keeps running');
   expect((message as HTMLTextAreaElement).value).toContain('The water pressure is low');
   expect((message as HTMLTextAreaElement).value).toContain('The Wi-Fi is slow or keeps disconnecting');
   expect((message as HTMLTextAreaElement).value).toContain('The shower pressure is especially low');
@@ -59,7 +59,7 @@ it('keeps an open text path and shows emergency guidance', async () => {
   await screen.findByLabelText('Your message');
   expect(screen.queryByText(/If anyone is in immediate danger/i)).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Quick start'), { target: { value: 'other' } });
-  fireEvent.click(screen.getByRole('button', { name: 'I have a different question or request' }));
+  fireEvent.click(screen.getByRole('button', { name: 'I have a different question' }));
   expect(screen.getByLabelText('Your message')).toHaveValue('I need help with: ');
   fireEvent.change(screen.getByLabelText('Quick start'), { target: { value: 'safety' } });
   expect(screen.getByText(/If anyone is in immediate danger/i)).toBeVisible();
@@ -69,9 +69,9 @@ it('adds a contextual write-in choice to specific categories', async () => {
   const message = await screen.findByLabelText('Your message');
   fireEvent.change(screen.getByLabelText('Quick start'), { target: { value: 'bathroom' } });
   fireEvent.click(screen.getByRole('button', { name: 'Something else in this category' }));
-  expect((message as HTMLTextAreaElement).value).toBe('I need help with a different issue related to the bathroom or plumbing: ');
+  expect((message as HTMLTextAreaElement).value).toBe('I need help with a different issue related to the bathroom or water: ');
   fireEvent.change(screen.getByLabelText('Quick start'), { target: { value: 'other' } });
-  expect(screen.getByRole('button', { name: 'I have a different question or request' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'I have a different question' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Something else in this category' })).not.toBeInTheDocument();
 });
 it('preserves old property links', async () => {
@@ -123,4 +123,60 @@ it('has its own amenities category for things like a sauna or pool', async () =>
   expect(message).toHaveValue('The sauna isn’t heating up. Could you help me check it?');
   fireEvent.click(screen.getByRole('button', { name: 'Something else in this category' }));
   expect((message as HTMLTextAreaElement).value).toContain('related to the sauna, pool, gym, or other amenities: ');
+});
+
+const ELSE = 'Something else in this category';
+const openCategories = async () => {
+  open('/help/gransang-loft-house');
+  await screen.findByLabelText('Your message');
+  const select = screen.getByLabelText('Quick start') as HTMLSelectElement;
+  const show = (value: string) => {
+    fireEvent.change(select, { target: { value } });
+    const name = select.selectedOptions[0].text;
+    return within(screen.getByRole('group', { name: `${name} issue choices` })).getAllByRole('button');
+  };
+  return { select, show, values: Array.from(select.options).slice(1).map(option => option.value) };
+};
+
+it('lists clear categories, urgent problems first', async () => {
+  const { select } = await openCategories();
+  expect(Array.from(select.options, option => option.text)).toEqual([
+    'Choose a category…', 'Urgent or safety problem', 'Getting in', 'Check-in, checkout & booking',
+    'Wi-Fi, TV & devices', 'Bathroom & water', 'Heating & cooling', 'Kitchen & laundry', 'Cleaning & supplies',
+    'Bedroom & furniture', 'Sauna, pool, gym & amenities', 'Power & lights', 'Noise, parking & outdoors', 'Something else',
+  ]);
+});
+
+it('gives every category its own short choices, each adding a complete sentence', async () => {
+  const { show, values } = await openCategories();
+  const message = screen.getByLabelText('Your message') as HTMLTextAreaElement;
+  const labels: string[] = [];
+  for (const value of values) {
+    const buttons = show(value);
+    if (value !== 'other') expect(buttons.at(-1)).toHaveTextContent(ELSE);
+    for (const button of buttons) {
+      fireEvent.change(message, { target: { value: '' } });
+      fireEvent.click(button);
+      expect(message.value).toMatch(/(\.|\?|: )$/);
+      if (button.textContent !== ELSE) labels.push(button.textContent!);
+    }
+  }
+  expect(labels.filter((label, i) => labels.indexOf(label) !== i)).toEqual([]);
+  // Longer than this wraps onto a second line on an ordinary phone.
+  expect(labels.filter(label => label.length > 38)).toEqual([]);
+});
+
+it('puts alarms under urgent problems, with the emergency advice above the choices', async () => {
+  const { show } = await openCategories();
+  const buttons = show('safety');
+  expect(buttons.map(button => button.textContent)).toContain('Smoke or carbon monoxide alarm');
+  const advice = screen.getByText(/If anyone is in immediate danger/i);
+  expect(advice.compareDocumentPosition(buttons[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('covers questions about arriving, leaving and the booking', async () => {
+  const { show } = await openCategories();
+  expect(show('stay').map(button => button.textContent)).toEqual(expect.arrayContaining([
+    'Can I check in early?', 'Can I check out late?', 'Can I stay longer?', 'I left something behind',
+  ]));
 });
