@@ -14,8 +14,9 @@ export const HELP_TITLE = 'How to get this link';
 
 const NewTabLink = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} target="_blank" rel="noopener noreferrer"
-    className="inline-flex items-center gap-1 font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700">
-    {children}<ExternalLink className="h-3 w-3" aria-hidden="true" />
+    className="font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700">
+    {/* Inline, so a wrapped name keeps its arrow beside the last word. */}
+    {children}<ExternalLink className="ml-1 inline h-3 w-3 align-[-1px]" aria-hidden="true" />
   </a>
 );
 
@@ -64,9 +65,11 @@ export function ReviewLinkField({ htmlFor, children }: { htmlFor: string; childr
         <label htmlFor={htmlFor} className="text-xs font-bold text-ink">Google Review Link</label>
         <button ref={button} type="button" onClick={() => setOpen(value => !value)}
           aria-expanded={open} aria-controls={panelId}
-          className={`inline-flex items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
-            open ? 'bg-brand-600 text-white' : 'text-brand-600 hover:bg-brand-50'}`}>
-          <Info className="h-4 w-4" aria-hidden="true" />
+          // The app's chip pair (bg-brand-50 + text-brand-700) reads in light and
+          // dark. The focus ring hugs the pill rather than floating around it.
+          className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-xs font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+            open ? 'border-brand-600 bg-brand-600 text-white' : 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'}`}>
+          <Info className="h-3.5 w-3.5" aria-hidden="true" />
           {HELP_TITLE}
         </button>
       </div>
@@ -76,7 +79,7 @@ export function ReviewLinkField({ htmlFor, children }: { htmlFor: string; childr
           onKeyDown={event => { if (event.key === 'Escape') close(); }}
           className="relative mt-2 rounded-xl border border-line bg-canvas p-4 pr-10 text-sm leading-relaxed">
           <button type="button" onClick={close} aria-label="Close"
-            className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-line/50 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600">
+            className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-line/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
           <p className="mb-3 font-semibold text-ink">Get the link that opens Google’s review box</p>
