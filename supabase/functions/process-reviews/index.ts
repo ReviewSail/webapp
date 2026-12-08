@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
+import { composeInviteEmail, inviteSender } from './inviteEmail.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -302,7 +303,7 @@ serve(async (req) => {
     const sendChannels = async (
       orderId: string, requestId: string, phase: 'initial' | 'reminder' | 'midstay' | 'arrival',
       location: any, customer: any, subject: string, emailText: string, smsText: string,
-      emailFrom: string = resendFromEmail,
+      emailFrom: string = resendFromEmail, emailHtml?: string,
     ): Promise<{ email: ChannelOutcome; sms: ChannelOutcome }> => {
       const sendChannel = async (channel: 'email' | 'sms'): Promise<ChannelOutcome> => {
         const enabled = channel === 'email' ? location.enable_email !== false : location.enable_sms !== false;
@@ -352,7 +353,7 @@ serve(async (req) => {
                 'Idempotency-Key': `reviewsail/${orderId}/${phase}/${channel}`,
               },
               signal: AbortSignal.timeout(15000),
-              body: JSON.stringify({ from: emailFrom, to: destination, subject, text: emailText }),
+              body: JSON.stringify({ from: emailFrom, to: destination, subject, text: emailText, html: emailHtml }),
             });
           } else {
             response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid}/Messages.json`, {
@@ -559,18 +560,20 @@ serve(async (req) => {
         // the query string, which meant anyone could unsubscribe anyone simply
         // by editing the link.
         const unsubUrl = `${appUrl}/unsubscribe?request_id=${request.id}`;
-        const feedbackUrl = `${appUrl}/feedback?request_id=${request.id}`;
         const alreadyReviewedUrl = `${appUrl}/already-reviewed?request_id=${request.id}`;
         const feedbackGateUrl = `${appUrl}/feedback-gate?request_id=${request.id}`;
         const code = shortCode(request.id);
         const smsReviewLink = code ? `${appUrl}/r/${code}` : feedbackGateUrl;
 
-        // Email can afford the extra links; SMS cannot. Previously both shared
-        // one body, so every text carried four URLs and billed five segments.
-        let emailMessage = fillTemplate(templateFor(location, 'email'), customer, location, feedbackGateUrl);
-        emailMessage += `\n\nAlternatively, you can share private feedback with us directly here: ${feedbackUrl}`;
-        emailMessage += `\n\nAlready left us a review? Click here and we won't contact you again: ${alreadyReviewedUrl}`;
-        emailMessage += `\n\nTo unsubscribe from future requests, please click here: ${unsubUrl}`;
+        // One button: the gate offers both the public review and private
+        // feedback, so the email needs no second link to either.
+        const invite = composeInviteEmail({
+          template: templateFor(location, 'email'),
+          firstName: customer.first_name || '', lastName: customer.last_name || '',
+          locationName: location.name || '',
+          reviewUrl: feedbackGateUrl, alreadyReviewedUrl, unsubscribeUrl: unsubUrl,
+        });
+        const emailMessage = invite.text;
 
         // The gate already offers the private-feedback path, so one link is
         // enough. STOP is the SMS-native opt-out and what A2P 10DLC expects.
@@ -582,7 +585,8 @@ serve(async (req) => {
 
         const channels = await sendChannels(
           order.id, request.id, 'initial',
-          location, customer, `Help us improve! Review your stay at ${location.name}`, emailMessage, smsMessage,
+          location, customer, invite.subject, emailMessage, smsMessage,
+          inviteSender(location.name, resendFromEmail), invite.html,
         );
         if (!hasAcceptance(channels) || Object.values(channels).some(channel => channel.recordingFailed)) {
           processedResults.push({ id: request.id, type: 'pending', status: unsuccessfulStatus(channels), channels });
@@ -707,18 +711,18 @@ serve(async (req) => {
               }
 
               const unsubUrl = `${appUrl}/unsubscribe?request_id=${request.id}`;
-              const feedbackUrl = `${appUrl}/feedback?request_id=${request.id}`;
               const alreadyReviewedUrl = `${appUrl}/already-reviewed?request_id=${request.id}`;
               const feedbackGateUrl = `${appUrl}/feedback-gate?request_id=${request.id}`;
               const code = shortCode(request.id);
               const smsReviewLink = code ? `${appUrl}/r/${code}` : feedbackGateUrl;
 
-              let emailMessage = `[Reminder] ` + fillTemplate(
-                templateFor(location, 'email'), customer, location, feedbackGateUrl,
-              );
-              emailMessage += `\n\nAlternatively, you can share private feedback with us directly here: ${feedbackUrl}`;
-              emailMessage += `\n\nAlready left us a review? Click here and we won't contact you again: ${alreadyReviewedUrl}`;
-              emailMessage += `\n\nTo unsubscribe from future requests, please click here: ${unsubUrl}`;
+              const reminder = composeInviteEmail({
+                template: templateFor(location, 'email'),
+                firstName: customer.first_name || '', lastName: customer.last_name || '',
+                locationName: location.name || '',
+                reviewUrl: feedbackGateUrl, alreadyReviewedUrl, unsubscribeUrl: unsubUrl,
+                reminder: true,
+              });
 
               // No "[Reminder]" prefix on SMS — it wastes 11 of 160 characters
               // and reads oddly in a text. The reminder template says it in prose.
@@ -728,7 +732,8 @@ serve(async (req) => {
 
               const channels = await sendChannels(
                 order.id, request.id, 'reminder',
-                location, customer, `Reminder: Help us improve! Review your stay at ${location.name}`, emailMessage, smsMessage,
+                location, customer, reminder.subject, reminder.text, smsMessage,
+                inviteSender(location.name, resendFromEmail), reminder.html,
               );
               if (!hasAcceptance(channels) || Object.values(channels).some(channel => channel.recordingFailed)) {
                 processedResults.push({ id: request.id, type: 'reminder', status: unsuccessfulStatus(channels), channels });

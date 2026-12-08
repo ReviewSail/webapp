@@ -1,0 +1,88 @@
+/**
+ * The review invite and its reminder: one button, the property's name, and two
+ * quiet footer links. The words above the button stay the owner's own template.
+ */
+
+const BUTTON_LABEL = 'Tell us about your stay';
+const LINK_SLOT = '{reviewLink}';
+
+type InviteEmail = {
+  template: string;
+  firstName: string;
+  lastName: string;
+  locationName: string;
+  reviewUrl: string;
+  alreadyReviewedUrl: string;
+  unsubscribeUrl: string;
+  reminder?: boolean;
+};
+
+const escapeHtml = (value: string): string =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** `"Property" <address>`, so the inbox shows the property rather than "hello". */
+export const inviteSender = (locationName: string, fromEmail: string): string => {
+  const address = fromEmail.match(/<([^>]+)>/)?.[1] ?? fromEmail;
+  const name = (locationName || '').replace(/["\\<>]/g, '').replace(/\s+/g, ' ').trim();
+  return name ? `"${name}" <${address}>` : address;
+};
+
+export const composeInviteEmail = (email: InviteEmail): { subject: string; text: string; html: string } => {
+  const { locationName, reviewUrl, alreadyReviewedUrl, unsubscribeUrl } = email;
+
+  // Function replacements, so a "$" in a name is not read as a pattern.
+  const fill = (part: string) => part
+    .replace(/{firstName}/g, () => email.firstName)
+    .replace(/{lastName}/g, () => email.lastName)
+    .replace(/{locationName}/g, () => locationName);
+
+  const [rawBefore, ...rest] = email.template.split(LINK_SLOT);
+  const rawAfter = rest.join('');
+  const sameLine = rawAfter.split('\n')[0];
+  const midSentence = /[\p{L}\p{N}]/u.test(sameLine);
+
+  // What reads before the button, and anything the owner wrote after the link.
+  let intro: string;
+  let outro = '';
+  if (midSentence) {
+    intro = `${fill(rawBefore)}${LINK_SLOT}${fill(rawAfter)}`.trim();
+  } else {
+    // "...how it went: {reviewLink}" would otherwise end on a bare colon.
+    intro = fill(rawBefore).trim().replace(/\s*[:\-–—]$/, '.');
+    outro = fill(rawAfter.slice(sameLine.length)).trim();
+  }
+
+  // An owner who wrote something after the link has already signed off.
+  const signOff = outro || `Thank you,\n${locationName}`;
+
+  const subject = `${email.reminder ? 'Reminder: ' : ''}How was your stay at ${locationName}?`;
+
+  const text = [
+    intro.replace(LINK_SLOT, () => reviewUrl),
+    `${BUTTON_LABEL}: ${reviewUrl}`,
+    signOff,
+    `Already left a review? ${alreadyReviewedUrl}\nUnsubscribe: ${unsubscribeUrl}`,
+  ].filter(Boolean).join('\n\n');
+
+  const paragraphs = (value: string) => value
+    .split(/\n{2,}/)
+    .filter(Boolean)
+    .map(block => `<p style="margin:0 0 16px">${escapeHtml(block).replace(/\n/g, '<br>')}</p>`)
+    .join('')
+    .replace(LINK_SLOT, () => `<a href="${escapeHtml(reviewUrl)}" style="color:#0071c2">this link</a>`);
+
+  const footerLink = (url: string, label: string) =>
+    `<a href="${escapeHtml(url)}" style="color:#6b7280;text-decoration:underline">${label}</a>`;
+
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>`
+    + `<body style="margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#111827">`
+    + `<div style="max-width:480px;margin:0 auto">`
+    + paragraphs(intro)
+    + `<p style="margin:24px 0"><a href="${escapeHtml(reviewUrl)}" style="display:inline-block;background:#0071c2;color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:10px">${BUTTON_LABEL}</a></p>`
+    + paragraphs(signOff)
+    + `<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;font-size:13px;color:#6b7280">`
+    + `${footerLink(alreadyReviewedUrl, 'Already left a review?')} &nbsp;·&nbsp; ${footerLink(unsubscribeUrl, 'Unsubscribe')}</p>`
+    + `</div></body></html>`;
+
+  return { subject, text, html };
+};
