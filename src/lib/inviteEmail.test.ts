@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeInviteEmail, inviteSender } from '../../supabase/functions/process-reviews/inviteEmail';
+import { composeInviteEmail, guestEmail, inviteSender, replyToAddress } from '../../supabase/functions/process-reviews/inviteEmail';
 
 const DEFAULT_TEMPLATE =
   "Hi {firstName}, thanks for staying at {locationName}! If you have a moment, we'd love to hear how it went: {reviewLink}";
@@ -88,16 +88,45 @@ describe('the review invite email', () => {
 });
 
 describe('the sender name', () => {
-  it('is the property, on the configured address', () => {
-    expect(inviteSender('Gransäng Loft House', 'hello@example.com')).toBe('"Gransäng Loft House" <hello@example.com>');
+  it('is the property, via ReviewSail, on the configured address', () => {
+    expect(inviteSender('Gransäng Loft House', 'hello@example.com'))
+      .toBe('"Gransäng Loft House via ReviewSail" <hello@example.com>');
   });
 
   it('cannot be used to change the address', () => {
     expect(inviteSender('Inn" <other@example.com>,\r\nBcc: x', 'ReviewSail <hello@example.com>'))
-      .toBe('"Inn other@example.com, Bcc: x" <hello@example.com>');
+      .toBe('"Inn other@example.com, Bcc: x via ReviewSail" <hello@example.com>');
   });
 
   it('falls back to the bare address without a property name', () => {
     expect(inviteSender('  ', 'hello@example.com')).toBe('hello@example.com');
+  });
+});
+
+describe('where a guest reply goes', () => {
+  it('is the host contact email', () => {
+    expect(replyToAddress('  host.name+stay@example.co.uk ')).toBe('host.name+stay@example.co.uk');
+  });
+
+  // The email provider rejects the whole message for a bad reply address, and a
+  // rejected invite is never retried, so anything doubtful is left out.
+  it.each([null, undefined, '', 'not an email', 'host@localhost', 'a@example.com, b@example.com',
+    'Host <host@example.com>', 'host..name@example.com', '.host@example.com', 'host@example..com',
+    'host@example.com\r\nBcc: x@example.com'])('is left out for %j', value => {
+    expect(replyToAddress(value)).toBeUndefined();
+  });
+
+  const message = { locationName: 'Gransäng Loft House', fromEmail: 'hello@example.com',
+    to: 'guest@example.com', subject: 'Hello', text: 'Hi' };
+
+  it('is on the message handed to the email provider', () => {
+    expect(JSON.parse(JSON.stringify(guestEmail({ ...message, contactEmail: 'host@example.com', html: '<p>Hi</p>' })))).toEqual({
+      from: '"Gransäng Loft House via ReviewSail" <hello@example.com>',
+      to: 'guest@example.com', subject: 'Hello', text: 'Hi', html: '<p>Hi</p>', reply_to: 'host@example.com',
+    });
+  });
+
+  it('is not sent at all when the host has no contact email', () => {
+    expect(JSON.parse(JSON.stringify(guestEmail({ ...message, contactEmail: '' })))).not.toHaveProperty('reply_to');
   });
 });

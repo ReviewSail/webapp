@@ -24,12 +24,42 @@ type InviteEmail = {
 const escapeHtml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** `"Property" <address>`, so the inbox shows the property rather than "hello". */
+/** `"Property via ReviewSail" <address>`: whose stay it is, and who really sent it. */
 export const inviteSender = (locationName: string, fromEmail: string): string => {
   const address = fromEmail.match(/<([^>]+)>/)?.[1] ?? fromEmail;
   const name = (locationName || '').replace(/["\\<>]/g, '').replace(/\s+/g, ' ').trim();
-  return name ? `"${name}" <${address}>` : address;
+  return name ? `"${name} via ReviewSail" <${address}>` : address;
 };
+
+// One plain address: no display name, list, line break or doubled dot.
+const PLAIN_ADDRESS = /^(?!\.)(?!.*\.\.)[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+(?<!\.)@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
+
+/**
+ * The host's contact address, or nothing. The email provider rejects the whole
+ * message for a bad reply address, and a rejected invite is never retried.
+ */
+export const replyToAddress = (contactEmail?: string | null): string | undefined => {
+  const address = (contactEmail || '').trim();
+  return PLAIN_ADDRESS.test(address) ? address : undefined;
+};
+
+/** The body of every guest email: replies go to the host, not to ReviewSail. */
+export const guestEmail = (message: {
+  locationName: string;
+  fromEmail: string;
+  contactEmail?: string | null;
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+}) => ({
+  from: inviteSender(message.locationName, message.fromEmail),
+  to: message.to,
+  subject: message.subject,
+  text: message.text,
+  html: message.html,
+  reply_to: replyToAddress(message.contactEmail),
+});
 
 export const composeInviteEmail = (email: InviteEmail): { subject: string; text: string; html: string } => {
   const { locationName, reviewUrl, alreadyReviewedUrl, unsubscribeUrl } = email;

@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
-import { composeInviteEmail, inviteSender } from './inviteEmail.ts'
+import { composeInviteEmail, guestEmail } from './inviteEmail.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -303,7 +303,7 @@ serve(async (req) => {
     const sendChannels = async (
       orderId: string, requestId: string, phase: 'initial' | 'reminder' | 'midstay' | 'arrival',
       location: any, customer: any, subject: string, emailText: string, smsText: string,
-      emailFrom: string = resendFromEmail, emailHtml?: string,
+      emailHtml?: string,
     ): Promise<{ email: ChannelOutcome; sms: ChannelOutcome }> => {
       const sendChannel = async (channel: 'email' | 'sms'): Promise<ChannelOutcome> => {
         const enabled = channel === 'email' ? location.enable_email !== false : location.enable_sms !== false;
@@ -353,7 +353,10 @@ serve(async (req) => {
                 'Idempotency-Key': `reviewsail/${orderId}/${phase}/${channel}`,
               },
               signal: AbortSignal.timeout(15000),
-              body: JSON.stringify({ from: emailFrom, to: destination, subject, text: emailText, html: emailHtml }),
+              body: JSON.stringify(guestEmail({
+                locationName: location.name, fromEmail: resendFromEmail, contactEmail: location.recovery_email,
+                to: destination, subject, text: emailText, html: emailHtml,
+              })),
             });
           } else {
             response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid}/Messages.json`, {
@@ -439,6 +442,7 @@ serve(async (req) => {
             enable_sms,
             preferred_send_hour,
             timezone,
+            recovery_email,
             message_templates ( type, template_text )
           ),
           customers (
@@ -586,7 +590,7 @@ serve(async (req) => {
         const channels = await sendChannels(
           order.id, request.id, 'initial',
           location, customer, invite.subject, emailMessage, smsMessage,
-          inviteSender(location.name, resendFromEmail), invite.html,
+          invite.html,
         );
         if (!hasAcceptance(channels) || Object.values(channels).some(channel => channel.recordingFailed)) {
           processedResults.push({ id: request.id, type: 'pending', status: unsuccessfulStatus(channels), channels });
@@ -638,6 +642,7 @@ serve(async (req) => {
               enable_sms,
               preferred_send_hour,
               timezone,
+              recovery_email,
               message_templates ( type, template_text )
             ),
             customers (
@@ -733,7 +738,7 @@ serve(async (req) => {
               const channels = await sendChannels(
                 order.id, request.id, 'reminder',
                 location, customer, reminder.subject, reminder.text, smsMessage,
-                inviteSender(location.name, resendFromEmail), reminder.html,
+                reminder.html,
               );
               if (!hasAcceptance(channels) || Object.values(channels).some(channel => channel.recordingFailed)) {
                 processedResults.push({ id: request.id, type: 'reminder', status: unsuccessfulStatus(channels), channels });
@@ -782,6 +787,7 @@ serve(async (req) => {
               checkin_schedule,
               preferred_send_hour,
               timezone,
+              recovery_email,
               enable_email,
               enable_sms
             ),
@@ -847,7 +853,6 @@ serve(async (req) => {
             const channels = await sendChannels(
               order.id, reviewRequest.id, phase,
               checkinChannels, customer, `How's your stay at ${location.name}? 😊`, midstayEmailText, midstaySmsText,
-              `${location.name} <${resendFromEmail}>`,
             );
             if (!hasAcceptance(channels) || Object.values(channels).some(channel => channel.recordingFailed)) {
               processedResults.push({ id: order.id, type: phase, status: unsuccessfulStatus(channels), channels });
