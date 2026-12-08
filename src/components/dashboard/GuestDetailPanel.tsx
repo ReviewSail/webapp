@@ -151,12 +151,12 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
           <button
             onClick={handleResend}
             disabled={sending || resendSuccess}
-            className="w-full bg-ink text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-ink transition-colors disabled:opacity-50 flex items-center justify-center space-x-2"
+            className="w-full bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50 flex items-center justify-center space-x-2"
           >
             {sending ? (
               <><RefreshCw className="h-4 w-4 animate-spin" /><span>Sending…</span></>
             ) : resendSuccess ? (
-              <span className="text-positive">✓ Accepted</span>
+              <span>✓ Accepted</span>
             ) : (
               <>
                 <RefreshCw className="h-4 w-4" />
