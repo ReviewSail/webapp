@@ -5,6 +5,10 @@
 
 const BUTTON_LABEL = 'Tell us about your stay';
 const LINK_SLOT = '{reviewLink}';
+// The reviewsail.com button blues. Mail apps without gradients get the solid one.
+const BUTTON_COLOURS = 'background-color:#0071c2;'
+  + 'background-image:linear-gradient(105deg,#65baf2 0%,#0071c2 65%,#004aa4 100%);'
+  + 'text-shadow:0 1px 2px rgba(0,40,100,0.35)';
 
 type InviteEmail = {
   template: string;
@@ -78,7 +82,7 @@ export const composeInviteEmail = (email: InviteEmail): { subject: string; text:
     + `<body style="margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#111827">`
     + `<div style="max-width:480px;margin:0 auto">`
     + paragraphs(intro)
-    + `<p style="margin:24px 0"><a href="${escapeHtml(reviewUrl)}" style="display:inline-block;background:#0071c2;color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:10px">${BUTTON_LABEL}</a></p>`
+    + `<p style="margin:24px 0"><a href="${escapeHtml(reviewUrl)}" style="display:inline-block;${BUTTON_COLOURS};color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:10px">${BUTTON_LABEL}</a></p>`
     + paragraphs(signOff)
     + `<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;font-size:13px;color:#6b7280">`
     + `${footerLink(alreadyReviewedUrl, 'Already left a review?')} &nbsp;·&nbsp; ${footerLink(unsubscribeUrl, 'Unsubscribe')}</p>`

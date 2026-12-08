@@ -29,6 +29,13 @@ describe('the review invite email', () => {
     expect(parse(html).body.textContent).not.toContain('https://');
   });
 
+  it('uses the ReviewSail blues, with a solid blue where a mail app drops gradients', () => {
+    const button = parse(composeInviteEmail(base).html).querySelector('a')!.getAttribute('style');
+
+    expect(button).toContain('background-color:#0071c2');
+    expect(button).toContain('background-image:linear-gradient(105deg,#65baf2 0%,#0071c2 65%,#004aa4 100%)');
+  });
+
   it('reads as a letter from the property', () => {
     const { subject, text, html } = composeInviteEmail(base);
 
