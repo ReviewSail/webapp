@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import FeedbackGate from './FeedbackGate';
 import Feedback from './Feedback';
@@ -317,7 +317,9 @@ describe('after a low rating', () => {
 });
 
 describe('one-tap choices', () => {
-  const chip = (name: string) => screen.getByRole('button', { name });
+  const inGroup = (legend: string) => within(screen.getByRole('group', { name: legend }));
+  const well = (name: string) => inGroup('What went well?').getByRole('button', { name });
+  const better = (name: string) => inGroup('What could be better?').getByRole('button', { name });
   const legends = () => screen.getAllByRole('group').map(group => group.querySelector('legend')?.textContent)
     .filter(text => text === 'What went well?' || text === 'What could be better?');
   const open = async () => { const view = renderGate(); await screen.findByText('Sea View House'); return view; };
@@ -325,10 +327,22 @@ describe('one-tap choices', () => {
 
   it('appear once a rating is picked', async () => {
     await open();
-    expect(screen.queryByRole('button', { name: 'Very clean' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'What went well?' })).not.toBeInTheDocument();
     choose(4);
-    expect(chip('Very clean')).toHaveAttribute('aria-pressed', 'false');
+    expect(well('Very clean')).toHaveAttribute('aria-pressed', 'false');
     expect(legends()).toEqual(['What went well?', 'What could be better?']);
+  });
+
+  // An even count in each set means the two columns never leave a gap.
+  it('fill both columns, each choice with a picture', async () => {
+    await open(); choose(4);
+    for (const [legend, count] of [['What went well?', 8], ['What could be better?', 10]] as const) {
+      const tiles = inGroup(legend).getAllByRole('button');
+      expect(tiles).toHaveLength(count);
+      for (const tile of tiles) expect(tile.querySelector('svg')).not.toBeNull();
+    }
+    expect(well('Great value')).toBeVisible();
+    expect(better('Parking')).toBeVisible();
   });
 
   it('lead with what could be better after a low rating', async () => {
@@ -338,7 +352,7 @@ describe('one-tap choices', () => {
 
   it('reach the host as the first lines of the note', async () => {
     await open(); choose(4);
-    fireEvent.click(chip('Very clean')); fireEvent.click(chip('Great location')); fireEvent.click(chip('Bed'));
+    fireEvent.click(well('Very clean')); fireEvent.click(well('Great location')); fireEvent.click(better('Bed'));
     fireEvent.change(screen.getByLabelText('Your message (optional)'), { target: { value: 'Lovely garden' } });
     submit(); await screen.findByText('Sent to your host');
     expect(sentText()).toBe('Went well: Very clean, Great location.\nCould be better: Bed.\n\nLovely garden');
@@ -346,19 +360,19 @@ describe('one-tap choices', () => {
 
   it('are enough on their own, and a second tap takes one back', async () => {
     await open(); choose(5);
-    fireEvent.click(chip('Very clean')); fireEvent.click(chip('Comfy bed'));
-    expect(chip('Comfy bed')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(chip('Comfy bed'));
+    fireEvent.click(well('Very clean')); fireEvent.click(well('Comfy bed'));
+    expect(well('Comfy bed')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(well('Comfy bed'));
     submit(); await screen.findByText('Sent to your host');
     expect(sentText()).toBe('Went well: Very clean.');
   });
 
   it('keeps both when two are tapped almost at once', async () => {
     await open(); choose(2);
-    const bed = chip('Bed'), noise = chip('Noise');
+    const bed = better('Bed'), noise = better('Noise');
     act(() => { bed.click(); noise.click(); });
-    expect(chip('Bed')).toHaveAttribute('aria-pressed', 'true');
-    expect(chip('Noise')).toHaveAttribute('aria-pressed', 'true');
+    expect(better('Bed')).toHaveAttribute('aria-pressed', 'true');
+    expect(better('Noise')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('leave room for themselves within the length limit', async () => {
@@ -367,16 +381,21 @@ describe('one-tap choices', () => {
   });
 
   it('are still selected after the phone reloads the page', async () => {
-    const view = await open(); choose(2); fireEvent.click(chip('Wi-Fi'));
+    const view = await open(); choose(2); fireEvent.click(better('Wi-Fi'));
     view.unmount();
     await open();
-    expect(chip('Wi-Fi')).toHaveAttribute('aria-pressed', 'true');
+    expect(better('Wi-Fi')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('cannot change while an unconfirmed note is waiting to be retried', async () => {
-    await open(); choose(4); fireEvent.click(chip('Very clean'));
+    await open(); choose(4); fireEvent.click(well('Very clean'));
     rpc.mockRejectedValueOnce(new Error('Offline'));
     submit(); await screen.findByRole('alert');
-    expect(chip('Very clean')).toBeDisabled();
+    expect(well('Very clean')).toBeDisabled();
   });
+});
+
+it('says only where the Google button goes', async () => {
+  renderGate(); await screen.findByText('Sea View House');
+  expect(screen.getByText('Opens Google Maps')).toBeVisible();
 });

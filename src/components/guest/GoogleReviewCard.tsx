@@ -11,7 +11,7 @@ export function GoogleReviewCard({ url }: { url: string }) {
         </span>
         Review us on Google Maps
       </a>
-      <p className="text-center text-xs text-ink-muted">Opens Google Maps. Your note stays here.</p>
+      <p className="text-center text-xs text-ink-muted">Opens Google Maps</p>
     </section>
   );
 }

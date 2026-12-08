@@ -1,6 +1,7 @@
 /** One tap instead of typing, on the private note only. The Google invitation never changes. */
-export const WENT_WELL = ['Very clean', 'Great location', 'Comfy bed', 'Nice and quiet', 'Easy check-in', 'Great amenities', 'Helpful host'];
-export const COULD_BE_BETTER = ['Cleanliness', 'Bed', 'Bathroom', 'Wi-Fi', 'Noise', 'Check-in', 'Temperature', 'Kitchen', 'Amenities'];
+// An even number in each, so the two columns always finish level. Keep them short enough for one line.
+export const WENT_WELL = ['Very clean', 'Great location', 'Comfy bed', 'Nice and quiet', 'Easy check-in', 'Great amenities', 'Helpful host', 'Great value'];
+export const COULD_BE_BETTER = ['Cleanliness', 'Bed', 'Bathroom', 'Wi-Fi', 'Noise', 'Check-in', 'Temperature', 'Kitchen', 'Amenities', 'Parking'];
 
 /** The choices become the first lines of the note, so the host reads them in the inbox as they are. */
 export function composeNote(good: string[], better: string[], typed: string): string {
