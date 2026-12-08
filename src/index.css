@@ -192,6 +192,10 @@
    * a given screen; a second use cancels the first.
    */
   /* Guest review page. The hero is the same evening blue in both themes. */
+  /* Used by the help page, guest import and "Try loading again". */
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50;
+  }
   /* Keeps the heading readable over any photo a host uploads. */
   .guest-scrim {
     background-image: linear-gradient(to top, rgb(4 10 26 / 0.86) 0%, rgb(4 10 26 / 0.5) 32%, transparent 60%);

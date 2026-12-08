@@ -18,7 +18,7 @@ export function PropertyHero({ name, title, photoUrl, compact }: Props) {
         : <StayScene />}
       <div className="guest-scrim absolute inset-0" aria-hidden="true" />
       <div className="absolute inset-x-0 bottom-0 p-6">
-        <h1 className="text-balance text-3xl font-semibold tracking-tight">{title}</h1>
+        <h1 className={`text-balance font-semibold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>{title}</h1>
         <p className="mt-1 break-words text-lg text-white/90">{name}</p>
       </div>
     </header>
@@ -60,9 +60,11 @@ function StayScene() {
       <ellipse cx="190" cy="252" rx="230" ry="120" fill="url(#scene-sun)" />
       <path d="M0 238C80 206 150 226 230 218S380 196 452 214s112 6 148-4v190H0Z" fill="#4a5684" />
       <g fill="#2d4069">{FAR.map(([x, y, s]) => <path key={x} d={PINE} transform={`translate(${x} ${y}) scale(${s})`} />)}</g>
-      <path d="M0 270c96-22 190-6 288-10s176-26 312-8v148H0Z" fill="url(#scene-ground)" />
+      <path d="M0 270c96-22 190-2 270-8s88-30 154-30 112 20 176 10v158H0Z" fill="url(#scene-ground)" />
       <g fill="#122844">{NEAR.map(([x, y, s]) => <path key={x} d={PINE} transform={`translate(${x} ${y}) scale(${s})`} />)}</g>
 
+      {/* Up on a rise, clear of the heading that sits along the bottom. */}
+      <g transform="translate(424 236) scale(0.78) translate(-424 -290)">
       <ellipse cx="424" cy="262" rx="150" ry="90" fill="url(#scene-lamp)" />
       <path d="M352 232 424 180l72 52v58H352Z" fill="#7a3f33" />
       <path d="M424 180l72 52v58h-72Z" fill="#000" opacity="0.14" />
@@ -76,6 +78,7 @@ function StayScene() {
       </g>
       <path d="M424 206v22M412 217h24M379 246v24M366 258h26M469 246v24M456 258h26" stroke="#7a3f33" strokeWidth="2" />
       <path d="M414 290h22l30 110h-92Z" fill="#ffd27a" opacity="0.13" />
+      </g>
     </svg>
   );
 }
