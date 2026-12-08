@@ -30,7 +30,8 @@ describe('guest list in plain words', () => {
   it('shows one plain status per guest, never a database word', () => {
     show();
     expect(screen.getAllByText('Asked').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Replied privately').length).toBeGreaterThan(0);
+    // The help-page guest left 2 stars, so they show as Unhappy, not just Replied.
+    expect(screen.getAllByText('Unhappy').length).toBeGreaterThan(0);
     expect(screen.queryByText('private_feedback')).not.toBeInTheDocument();
     expect(screen.queryByText('Sent')).not.toBeInTheDocument();
   });

@@ -9,15 +9,30 @@ describe('one plain status per guest', () => {
     expect(guestStatus(request('pending'), [], []).label).toBe('Waiting to send');
     expect(guestStatus(request('sent', { sentAt: '2026-12-08T09:00:00Z' }), [], []).label).toBe('Asked');
     expect(guestStatus(request('expired'), [], []).label).toBe('Asked');
-    expect(guestStatus(request('private_feedback'), [], [{ requestId: 'r', kind: 'complaint', createdAt: '2026-12-08T10:00:00Z' } as any]).label).toBe('Replied privately');
+    expect(guestStatus(request('private_feedback'), [], [{ requestId: 'r', kind: 'rating', starRating: 5, createdAt: '2026-12-08T10:00:00Z' } as any]).label).toBe('Replied privately');
     expect(guestStatus(request('clicked'), [], []).label).toBe('Replied privately');
     expect(guestStatus(request('private_feedback'), [tap], []).label).toBe('Tapped Google');
   });
   it('says when a guest asked for help rather than replied', () => {
     expect(guestStatus(request('private_feedback', { origin: 'qr' }), [], [{ requestId: 'r', kind: 'recovery', createdAt: '2026-12-08T10:00:00Z' } as any]).label).toBe('Asked for help');
   });
+  it('calls out a guest who rated the stay 1 to 3 stars', () => {
+    const low = { requestId: 'r', kind: 'complaint', starRating: 2, createdAt: '2026-12-08T10:00:00Z' } as any;
+    const status = guestStatus(request('private_feedback'), [], [low]);
+    expect(status).toMatchObject({ key: 'unhappy', label: 'Unhappy' });
+    // Still the thing to know, even after they asked for help or tapped Google.
+    const help = { requestId: 'r', kind: 'recovery', starRating: null, createdAt: '2026-12-08T11:00:00Z' } as any;
+    expect(guestStatus(request('private_feedback'), [tap], [help, low]).label).toBe('Unhappy');
+    expect(guestStatus(request('already_reviewed'), [], [low]).label).toBe('Unhappy');
+  });
+  it('does not call a 4 or 5 star guest unhappy', () => {
+    for (const starRating of [4, 5]) {
+      expect(guestStatus(request('private_feedback'), [], [{ requestId: 'r', kind: 'rating', starRating, createdAt: '2026-12-08T10:00:00Z' } as any]).label).toBe('Replied privately');
+    }
+  });
   it('puts unsubscribing above everything else', () => {
     expect(guestStatus(request('opted_out'), [tap], []).label).toBe('Unsubscribed');
+    expect(guestStatus(request('opted_out'), [], [{ requestId: 'r', kind: 'complaint', starRating: 1, createdAt: '2026-12-08T10:00:00Z' } as any]).label).toBe('Unsubscribed');
   });
   it('keeps already reviewed', () => {
     expect(guestStatus(request('already_reviewed'), [], []).label).toBe('Already reviewed');
