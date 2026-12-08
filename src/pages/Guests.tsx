@@ -142,7 +142,7 @@ export default function Guests() {
                     <span className="mt-1 block truncate text-xs text-ink-muted">{customer.email || customer.phone || 'No email or phone'}</span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
-                    {status && <GuestStatusPill status={status} />}
+                    {status ? <GuestStatusPill status={status} /> : <span className="text-xs text-ink-faint">Not asked yet</span>}
                     <span className="text-xs text-ink-faint">{formatInviteTime(status?.lastActivity, timezone)}</span>
                   </span>
                 </button>

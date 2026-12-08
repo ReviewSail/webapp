@@ -15,6 +15,8 @@ type Props = {
   contactFor?: (row: InboxRow) => string | null;
   /** A message to open, from the link in an owner alert email. */
   focusId?: string | null;
+  /** The guest's name as the guest list shows it. */
+  nameFor?: (row: InboxRow) => string;
 };
 
 /**
@@ -29,7 +31,7 @@ export function PrivateFeedbackInbox(props: Props) {
   return <InboxContents key={session?.user.id ?? 'signed-out'} {...props} />;
 }
 
-function InboxContents({ locationId, timezone, contactFor, focusId }: Props) {
+function InboxContents({ locationId, timezone, contactFor, focusId, nameFor }: Props) {
   const [cursor, setCursor] = useState<InboxCursor | null>(null);
   const feed = useInboxFeed(cursor);
   const [chosenTab, setChosenTab] = useState<'new' | 'all' | null>(null);
@@ -37,7 +39,8 @@ function InboxContents({ locationId, timezone, contactFor, focusId }: Props) {
   const [doneId, setDoneId] = useState<string | null>(null);
 
   const rows = (feed.data?.rows ?? [])
-    .filter(row => !locationId || row.locationId === locationId)
+    // An alert email can link to another property's message: show it anyway.
+    .filter(row => !locationId || row.locationId === locationId || row.id === focusId)
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const newRows = rows.filter(needsOwner);
   const focused = focusId ? rows.find(row => row.id === focusId) : undefined;
@@ -110,7 +113,8 @@ function InboxContents({ locationId, timezone, contactFor, focusId }: Props) {
                 className={`p-4 sm:p-5 ${row.id === focusId ? 'bg-brand-50/40 ring-2 ring-inset ring-brand-500' : ''}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   {isNew && <span className="h-2 w-2 rounded-full bg-brand-600" aria-label="New" />}
-                  <span className="font-medium text-ink">{row.guestName}</span>
+                  <span className="font-medium text-ink">{nameFor?.(row) ?? row.guestName}</span>
+                  {locationId && row.locationId !== locationId && <span className="text-xs text-ink-muted">{row.locationName}</span>}
                   {row.kind === 'recovery'
                     ? <span className="rounded-full bg-caution-soft px-2 py-0.5 text-xs font-medium text-caution">Asked for help</span>
                     : row.starRating ? <span role="img" aria-label={`${row.starRating} out of 5 stars`} className="flex gap-0.5">

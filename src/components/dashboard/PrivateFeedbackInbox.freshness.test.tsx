@@ -193,4 +193,18 @@ describe('one inbox for everything guests send privately', () => {
     expect(screen.getByRole('button',{name:/^All/})).toHaveAttribute('aria-pressed','true');
     expect(screen.getByText('Linked from the alert').closest('[aria-current]')).toHaveAttribute('aria-current','true');
   });
+  it('opens an alert-linked message from another property and says which property', async () => {
+    mocks.rpc.mockResolvedValue(page('v1',[row({id:'a',feedbackText:'Message for house A'}),
+      row({id:'b',locationId:'house-b',locationName:'Lake Cabin',feedbackText:'Message for house B'})]));
+    await mount({ locationId: 'house-a', focusId: 'b' });
+    const linked = screen.getByText('Message for house B').closest('li')!;
+    expect(linked).toHaveAttribute('aria-current','true');
+    expect(linked).toHaveTextContent('Lake Cabin');
+    expect(screen.getByText('Message for house A')).toBeInTheDocument();
+  });
+  it('uses the name the guest list uses', async () => {
+    mocks.rpc.mockResolvedValue(page('v1',[row({requestId:'qr-req',guestName:'Guest',feedbackText:'From the help page'})]));
+    await mount({ nameFor: r => r.requestId === 'qr-req' ? 'Guest (from help page)' : r.guestName });
+    expect(screen.getByText('From the help page').closest('li')).toHaveTextContent('Guest (from help page)');
+  });
 });

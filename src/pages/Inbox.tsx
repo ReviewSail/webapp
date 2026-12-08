@@ -3,6 +3,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { PrivateFeedbackInbox } from '../components/dashboard/PrivateFeedbackInbox';
 import { useReviewSail } from '../context/ReviewSailContext';
 import type { InboxRow } from '../lib/inboxFeed';
+import { guestDisplayName } from '../lib/guestStatus';
 
 /**
  * One inbox for everything guests send privately: help requests and private
@@ -22,10 +23,16 @@ export default function Inbox() {
     const customer = order && customers.find(item => item.id === order.customerId);
     return customer?.email || customer?.phone || null;
   };
+  // Help-page guests often leave no name; call them what the guest list does.
+  const nameFor = (row: InboxRow) => {
+    const origin = reviewRequests.find(item => item.id === row.requestId)?.origin;
+    const name = row.guestName === 'Anonymous' ? '' : row.guestName;
+    return guestDisplayName({ firstName: name, lastName: '' }, origin);
+  };
   return (
     <div className="space-y-6">
       <PageHeader title="Guest feedback" description="Messages guests sent you privately." />
-      <PrivateFeedbackInbox locationId={activeLocationId} timezone={timezone} contactFor={contactFor} focusId={params.get('issue')} />
+      <PrivateFeedbackInbox locationId={activeLocationId} timezone={timezone} contactFor={contactFor} nameFor={nameFor} focusId={params.get('issue')} />
     </div>
   );
 }
