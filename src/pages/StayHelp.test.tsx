@@ -5,7 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import StayHelp from './StayHelp';
 import { encodeShortId } from '../lib/shortLink';
 const fixture = vi.hoisted(() => ({ rpc: vi.fn(), data: null as any }));
-vi.mock('../integrations/supabase/client', () => ({ supabase: { rpc: fixture.rpc } }));
+vi.mock('../integrations/supabase/client', () => ({ supabase: {
+  rpc: fixture.rpc,
+  storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: 'https://files.example/' + path } }) }) },
+} }));
 const id = '4e3dbda1-1dff-4980-984b-6a7918fae18b';
 beforeEach(() => {
   fixture.data = { location_id: id, location_name: 'Gransäng Loft House', recovery_email: 'host@example.invalid' };
@@ -96,4 +99,14 @@ it('handles a missing address without rendering a form', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent('Loading property');
   await screen.findByText('This help link is unavailable.');
   expect(screen.queryByRole('button', { name: 'Send to host' })).not.toBeInTheDocument();
+});
+
+it.each([
+  ['/help/gransang-loft-house', 'get_property_help_photo', { p_slug: 'gransang-loft-house' }],
+  ['/help/stay/' + encodeShortId(id), 'get_guest_property_photo', { p_mode: 'request', p_target_id: id }],
+])('shows the property photo at %s', async (path, lookup, args) => {
+  fixture.data = { ...fixture.data, photo_path: 'abc/house.jpg' };
+  open(path);
+  expect(await screen.findByRole('img', { name: 'Photo of Gransäng Loft House' })).toHaveAttribute('src', 'https://files.example/abc/house.jpg');
+  expect(fixture.rpc).toHaveBeenCalledWith(lookup, args);
 });

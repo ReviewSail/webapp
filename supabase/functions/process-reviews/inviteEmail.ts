@@ -19,10 +19,52 @@ type InviteEmail = {
   alreadyReviewedUrl: string;
   unsubscribeUrl: string;
   reminder?: boolean;
+  photoUrl?: string;
 };
 
 const escapeHtml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The public address of a property's stored photo; nothing for an unexpected path. */
+export const storedPhotoUrl = (supabaseUrl: string, path?: string | null): string | undefined =>
+  /^[0-9a-f-]{36}\/[a-z0-9-]+\.jpg$/.test(path || '')
+    ? `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/property-photos/${path}`
+    : undefined;
+
+const htmlPage = (content: string): string =>
+  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>`
+  + `<body style="margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#111827">`
+  + `<div style="max-width:480px;margin:0 auto">${content}</div></body></html>`;
+
+// A width attribute as well as a style, for mail apps that ignore one of them.
+const photoBlock = (locationName: string, url?: string): string => url
+  ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(`Photo of ${locationName}`)}" width="480" style="display:block;width:100%;max-width:480px;height:auto;border-radius:14px;margin:0 0 24px">`
+  : '';
+
+const buttonBlock = (url: string, label: string): string =>
+  `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;${BUTTON_COLOURS};color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:10px">${label}</a></p>`;
+
+/** The check-in during a stay: one question, one way to reach the host. */
+export const composeCheckinEmail = (email: {
+  firstName: string;
+  locationName: string;
+  question: string;
+  helpUrl: string;
+  photoUrl?: string;
+}): { text: string; html: string } => {
+  const greeting = `Hi ${email.firstName || 'there'},`;
+  const offer = `If you need anything at ${email.locationName}, your host is a tap away.`;
+  return {
+    text: [greeting, email.question, offer, `Message your host: ${email.helpUrl}`].join('\n\n'),
+    html: htmlPage(
+      photoBlock(email.locationName, email.photoUrl)
+      + `<p style="margin:0 0 8px">${escapeHtml(greeting)}</p>`
+      + `<p style="margin:0 0 12px;font-size:22px;line-height:1.3;font-weight:700">${escapeHtml(email.question)}</p>`
+      + `<p style="margin:0">${escapeHtml(offer)}</p>`
+      + buttonBlock(email.helpUrl, 'Message your host'),
+    ),
+  };
+};
 
 /** `"Property via ReviewSail" <address>`: whose stay it is, and who really sent it. */
 export const inviteSender = (locationName: string, fromEmail: string): string => {
@@ -108,15 +150,14 @@ export const composeInviteEmail = (email: InviteEmail): { subject: string; text:
   const footerLink = (url: string, label: string) =>
     `<a href="${escapeHtml(url)}" style="color:#6b7280;text-decoration:underline">${label}</a>`;
 
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>`
-    + `<body style="margin:0;padding:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#111827">`
-    + `<div style="max-width:480px;margin:0 auto">`
+  const html = htmlPage(
+    photoBlock(locationName, email.photoUrl)
     + paragraphs(intro)
-    + `<p style="margin:24px 0"><a href="${escapeHtml(reviewUrl)}" style="display:inline-block;${BUTTON_COLOURS};color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:10px">${BUTTON_LABEL}</a></p>`
+    + buttonBlock(reviewUrl, BUTTON_LABEL)
     + paragraphs(signOff)
     + `<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;font-size:13px;color:#6b7280">`
-    + `${footerLink(alreadyReviewedUrl, 'Already left a review?')} &nbsp;·&nbsp; ${footerLink(unsubscribeUrl, 'Unsubscribe')}</p>`
-    + `</div></body></html>`;
+    + `${footerLink(alreadyReviewedUrl, 'Already left a review?')} &nbsp;·&nbsp; ${footerLink(unsubscribeUrl, 'Unsubscribe')}</p>`,
+  );
 
   return { subject, text, html };
 };

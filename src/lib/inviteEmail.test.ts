@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeInviteEmail, guestEmail, inviteSender, replyToAddress } from '../../supabase/functions/process-reviews/inviteEmail';
+import { composeCheckinEmail, composeInviteEmail, guestEmail, inviteSender, replyToAddress, storedPhotoUrl } from '../../supabase/functions/process-reviews/inviteEmail';
 
 const DEFAULT_TEMPLATE =
   "Hi {firstName}, thanks for staying at {locationName}! If you have a moment, we'd love to hear how it went: {reviewLink}";
@@ -128,5 +128,58 @@ describe('where a guest reply goes', () => {
 
   it('is not sent at all when the host has no contact email', () => {
     expect(JSON.parse(JSON.stringify(guestEmail({ ...message, contactEmail: '' })))).not.toHaveProperty('reply_to');
+  });
+});
+
+describe('the property photo in emails', () => {
+  const photoUrl = 'https://project.example/storage/v1/object/public/property-photos/abc/house.jpg';
+
+  it('opens the invite with the photo', () => {
+    const body = parse(composeInviteEmail({ ...base, photoUrl }).html).body;
+    const image = body.querySelector('img')!;
+    expect(image.getAttribute('src')).toBe(photoUrl);
+    expect(image.getAttribute('alt')).toBe('Photo of Gransäng Loft House');
+    expect(body.firstElementChild!.firstElementChild!.contains(image)).toBe(true);
+  });
+
+  it('has no picture when the property has none', () => {
+    expect(parse(composeInviteEmail(base).html).querySelector('img')).toBeNull();
+  });
+
+  it('builds the public address from the stored path, and ignores anything unexpected', () => {
+    const path = '11111111-2222-3333-4444-555555555555/abc-1.jpg';
+    expect(storedPhotoUrl('https://project.example/', path))
+      .toBe('https://project.example/storage/v1/object/public/property-photos/' + path);
+    expect(storedPhotoUrl('https://project.example', null)).toBeUndefined();
+    expect(storedPhotoUrl('https://project.example', '../secret.png')).toBeUndefined();
+  });
+});
+
+describe('the check-in email', () => {
+  const checkin = {
+    firstName: 'Test', locationName: 'Gransäng Loft House', question: 'How are you settling in?',
+    helpUrl: 'https://app.example/help/stay/abc',
+  };
+
+  it('asks one question and has one button to reach the host', () => {
+    const { html, text } = composeCheckinEmail(checkin);
+    expect(links(html)).toEqual([['Message your host', checkin.helpUrl]]);
+    expect(parse(html).body.textContent).toContain('How are you settling in?');
+    expect(parse(html).body.textContent).not.toContain('https://');
+    expect(text).toBe([
+      'Hi Test,',
+      'How are you settling in?',
+      'If you need anything at Gransäng Loft House, your host is a tap away.',
+      'Message your host: https://app.example/help/stay/abc',
+    ].join('\n\n'));
+  });
+
+  it('shows the photo, a friendly greeting without a name, and names as typed', () => {
+    const { html, text } = composeCheckinEmail({
+      ...checkin, firstName: '', locationName: '<b>Loft</b>', photoUrl: 'https://project.example/a.jpg',
+    });
+    expect(text.startsWith('Hi there,')).toBe(true);
+    expect(parse(html).querySelector('img')!.getAttribute('src')).toBe('https://project.example/a.jpg');
+    expect(parse(html).querySelector('b')).toBeNull();
   });
 });

@@ -1,13 +1,17 @@
 import { useState } from 'react';
 
-type Props = { name: string; title: string; photoUrl?: string };
+type Props = {
+  name: string; title: string; photoUrl?: string;
+  /** Shorter, for pages where the form matters more than the picture. */
+  compact?: boolean;
+};
 
 /** The top of a guest page: the property's photo, or a drawn evening when there is none. */
-export function PropertyHero({ name, title, photoUrl }: Props) {
+export function PropertyHero({ name, title, photoUrl, compact }: Props) {
   const [failed, setFailed] = useState('');
   const showPhoto = !!photoUrl && failed !== photoUrl;
   return (
-    <header className="relative aspect-[3/2] overflow-hidden rounded-2xl text-white shadow-lg">
+    <header className={`relative overflow-hidden rounded-2xl text-white shadow-lg ${compact ? 'aspect-[2/1]' : 'aspect-[3/2]'}`}>
       {showPhoto
         ? <img src={photoUrl} alt={`Photo of ${name}`} onError={() => setFailed(photoUrl)}
             className="absolute inset-0 h-full w-full object-cover" />

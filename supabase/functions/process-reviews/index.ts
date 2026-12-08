@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
-import { composeInviteEmail, guestEmail } from './inviteEmail.ts'
+import { composeCheckinEmail, composeInviteEmail, guestEmail, storedPhotoUrl } from './inviteEmail.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -443,6 +443,7 @@ serve(async (req) => {
             preferred_send_hour,
             timezone,
             recovery_email,
+            photo_path,
             message_templates ( type, template_text )
           ),
           customers (
@@ -576,6 +577,7 @@ serve(async (req) => {
           firstName: customer.first_name || '', lastName: customer.last_name || '',
           locationName: location.name || '',
           reviewUrl: feedbackGateUrl, alreadyReviewedUrl, unsubscribeUrl: unsubUrl,
+          photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
         });
         const emailMessage = invite.text;
 
@@ -643,6 +645,7 @@ serve(async (req) => {
               preferred_send_hour,
               timezone,
               recovery_email,
+              photo_path,
               message_templates ( type, template_text )
             ),
             customers (
@@ -727,6 +730,7 @@ serve(async (req) => {
                 locationName: location.name || '',
                 reviewUrl: feedbackGateUrl, alreadyReviewedUrl, unsubscribeUrl: unsubUrl,
                 reminder: true,
+                photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
               });
 
               // No "[Reminder]" prefix on SMS — it wastes 11 of 160 characters
@@ -788,6 +792,7 @@ serve(async (req) => {
               preferred_send_hour,
               timezone,
               recovery_email,
+              photo_path,
               enable_email,
               enable_sms
             ),
@@ -840,8 +845,12 @@ serve(async (req) => {
             const helpLink = `${appUrl}/help/stay/${shortCode(reviewRequest.id)}`;
             const prompt = phase === 'arrival' ? "How are you settling in?" : "How was your first night?";
             const wording = location.checkin_schedule ? prompt : "How is your stay going?";
-            const midstayEmailText = `Hi ${customer.first_name || 'there'}, ${wording} If you need anything at ${location.name}, you can reach your host here: ${helpLink}`;
-            const midstaySmsText = `${midstayEmailText} Reply STOP to opt out.`;
+            // A text message stays one short line; the email gets the photo and a button.
+            const midstaySmsText = `Hi ${customer.first_name || 'there'}, ${wording} If you need anything at ${location.name}, you can reach your host here: ${helpLink} Reply STOP to opt out.`;
+            const checkin = composeCheckinEmail({
+              firstName: customer.first_name || '', locationName: location.name || '', question: wording,
+              helpUrl: helpLink, photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
+            });
 
             // For the new schedules, pick one available channel per check-in.
             const canText = Boolean(location.enable_sms !== false && customer.phone?.trim()
@@ -852,7 +861,8 @@ serve(async (req) => {
               : location;
             const channels = await sendChannels(
               order.id, reviewRequest.id, phase,
-              checkinChannels, customer, `How's your stay at ${location.name}? 😊`, midstayEmailText, midstaySmsText,
+              checkinChannels, customer, `How's your stay at ${location.name}? 😊`, checkin.text, midstaySmsText,
+              checkin.html,
             );
             if (!hasAcceptance(channels) || Object.values(channels).some(channel => channel.recordingFailed)) {
               processedResults.push({ id: order.id, type: phase, status: unsuccessfulStatus(channels), channels });

@@ -1,11 +1,13 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, MessageSquare } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { decodeShortId } from '../lib/shortLink';
 import { readFeedbackOutcome } from '../lib/feedbackSubmission';
 import { supabase } from '../integrations/supabase/client';
 import { WhatsAppLink } from '../components/WhatsAppLink';
+import { PropertyHero } from '../components/guest/PropertyHero';
+import { propertyPhotoUrl } from '../lib/propertyPhoto';
 
 type Mode = 'property' | 'request';
 const ISSUE_CATEGORIES = [
@@ -169,16 +171,25 @@ export default function StayHelp({ mode }: { mode: Mode }) {
       const contactRequest = slug
         ? supabase.rpc('get_property_help_whatsapp', { p_slug: slug })
         : supabase.rpc('get_guest_help_whatsapp', { p_mode: mode, p_target_id: legacyId });
-      const { data: contactData } = await contactRequest.maybeSingle();
+      // So is the photo.
+      const photoRequest = slug
+        ? supabase.rpc('get_property_help_photo', { p_slug: slug })
+        : supabase.rpc('get_guest_property_photo', { p_mode: mode, p_target_id: legacyId });
+      const [{ data: contactData }, { data: photoData }] = await Promise.all([
+        contactRequest.maybeSingle(), photoRequest.maybeSingle(),
+      ]);
       const contact = contactData as { whatsapp_phone?: string | null } | null;
-      return { ...location, whatsapp_phone: contact?.whatsapp_phone ?? null };
+      const photo = photoData as { photo_path?: string | null } | null;
+      return { ...location, whatsapp_phone: contact?.whatsapp_phone ?? null, photo_url: propertyPhotoUrl(photo?.photo_path) };
     },
   });
   const id = slug ? context.data?.location_id : legacyId;
   return (
-    <main className="min-h-screen bg-canvas px-4 py-10 sm:py-20">
-      <div className="mx-auto max-w-md">
+    <main className="min-h-screen bg-canvas px-4 pb-10 pt-4 sm:pt-10">
+      <div className="mx-auto max-w-md space-y-4">
         {id && context.data ? (
+          <>
+          <PropertyHero compact title="What can we help with?" name={context.data.location_name} photoUrl={context.data.photo_url} />
           <ReportForm
             key={mode + id}
             mode={mode}
@@ -188,6 +199,7 @@ export default function StayHelp({ mode }: { mode: Mode }) {
             whatsappPhone={context.data.whatsapp_phone}
             preview={params.get('preview') === '1'}
           />
+          </>
         ) : (
           <p role="status">
             {context.isError ? (
@@ -280,19 +292,15 @@ function ReportForm({
   }
   return (
     <section className="space-y-5 rounded-2xl border border-line bg-card p-6 shadow-sm sm:p-8">
-      <p className="flex items-center gap-2 text-sm font-semibold text-brand-700">
-        <MessageSquare size={18} />
-        {name}
-      </p>
       {preview && (
         <p className="text-sm text-ink-muted">Guest preview · reports here are simulated.</p>
       )}
       {saved ? (
         <div role="status">
           <CheckCircle2 className="mb-3 text-positive" />
-          <h1 className="text-2xl font-semibold">
+          <h2 className="text-2xl font-semibold">
             {preview ? 'Preview complete' : 'Your report was received'}
-          </h1>
+          </h2>
           <p className="mt-2 text-sm text-ink-muted">
             {preview
               ? 'Guests will see a confirmation here.'
@@ -301,7 +309,6 @@ function ReportForm({
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">
-          <h1 className="text-2xl font-semibold">What can we help with?</h1>
           <div className="space-y-3">
             <div className="space-y-2">
               <label htmlFor="issue-category" className="block text-sm font-medium">Quick start</label>
