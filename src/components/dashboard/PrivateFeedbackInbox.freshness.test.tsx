@@ -4,10 +4,11 @@ import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@
 import { PrivateFeedbackInbox } from './PrivateFeedbackInbox';
 import type { InboxRow } from '../../lib/inboxFeed';
 
-const mocks = vi.hoisted(() => ({ user: 'user-a' as string | null, rpc: vi.fn(), update: vi.fn(), signals: [] as AbortSignal[] }));
+const mocks = vi.hoisted(() => ({ user: 'user-a' as string | null, rpc: vi.fn(), resolve: vi.fn(), update: vi.fn(), signals: [] as AbortSignal[] }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ session: mocks.user ? { user: { id: mocks.user } } : null }) }));
 vi.mock('../../integrations/supabase/client', () => ({ supabase: {
-  rpc: (...args: unknown[]) => ({ abortSignal: (signal: AbortSignal) => { mocks.signals.push(signal); return mocks.rpc(...args); } }),
+  rpc: (...args: unknown[]) => args[0] === 'set_stay_issue_status' ? mocks.resolve(...args)
+    : ({ abortSignal: (signal: AbortSignal) => { mocks.signals.push(signal); return mocks.rpc(...args); } }),
   from: (table: string) => ({ update: (patch: unknown) => ({ eq: (_field: string, id: string) => ({
     select: () => ({ maybeSingle: () => mocks.update(table,patch,id) }),
   }) }) }),
@@ -19,14 +20,14 @@ const page = (version = 'v1', rows: InboxRow[] | null = [row()], hasMore = false
   ({ data: { accountId, version, hasMore, rows }, error: null });
 const clients: QueryClient[] = [];
 async function flush(ms = 5) { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); }
-async function mount() {
+async function mount(props: Parameters<typeof PrivateFeedbackInbox>[0] = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry:false } } }); clients.push(client);
-  const view = render(<QueryClientProvider client={client}><PrivateFeedbackInbox /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}><PrivateFeedbackInbox {...props} /></QueryClientProvider>);
   await flush(); return { ...view, client };
 }
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-09-14T12:00:00Z'));
-  mocks.user = 'user-a'; mocks.rpc.mockReset().mockResolvedValue(page()); mocks.update.mockReset(); mocks.signals.length=0;
+  mocks.user = 'user-a'; mocks.rpc.mockReset().mockResolvedValue(page()); mocks.update.mockReset(); mocks.resolve.mockReset().mockResolvedValue({ data: true, error: null }); mocks.signals.length=0;
   focusManager.setFocused(true); onlineManager.setOnline(true);
 });
 afterEach(() => { cleanup(); clients.splice(0).forEach(c=>c.clear()); vi.useRealTimers(); focusManager.setFocused(undefined); });
@@ -35,7 +36,7 @@ describe('inbox freshness through real React and TanStack Query', () => {
   it('loads only the dedicated feed and shows the last successful check', async () => {
     await mount(); expect(screen.getByText('Original private message')).toBeInTheDocument();
     expect(mocks.rpc).toHaveBeenCalledWith('get_inbox_page_v1', {p_known_version:null,p_before_created:null,p_before_id:null});
-    expect(screen.getByRole('status')).toHaveTextContent('Last checked'); expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Checked'); expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
   it('shows a new submission in the already-open inbox at the next 30-second check', async () => {
     await mount(); mocks.rpc.mockResolvedValue(page('v2',[row({id:'new',feedbackText:'Newly saved guest message'}),row()]));
@@ -76,12 +77,12 @@ describe('inbox freshness through real React and TanStack Query', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('last successful check');
     expect(screen.getByText('Original private message')).toBeInTheDocument(); expect(screen.getByRole('status').textContent).toBe(before);
     mocks.rpc.mockResolvedValue(page('v2',[row({feedbackText:'Recovered message'})]));
-    fireEvent.click(screen.getByRole('button',{name:'Refresh inbox'})); await flush();
+    fireEvent.click(screen.getByRole('button',{name:'Try again'})); await flush();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument(); expect(screen.getByText('Recovered message')).toBeInTheDocument();
   });
   it('initial failure is not displayed as an empty successful inbox', async () => {
     mocks.rpc.mockResolvedValue({data:null,error:{code:'network'}}); await mount();
-    expect(screen.getByRole('alert')).toBeInTheDocument(); expect(screen.queryByText('No private feedback on this page')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument(); expect(screen.queryByText(/all caught up/)).not.toBeInTheDocument();
   });
   it('rejects an unmatched unchanged response instead of hiding existing rows', async () => {
     await mount(); mocks.rpc.mockResolvedValue(page('unknown',null)); await flush(30_000);
@@ -110,36 +111,86 @@ describe('inbox freshness through real React and TanStack Query', () => {
     mocks.rpc.mockResolvedValue(page('v2',[row({feedbackText:'Arrived off route'})])); await mount();
     expect(screen.getByText('Arrived off route')).toBeInTheDocument();
   });
-  it('shows high-rating private messages and explains page-local search', async () => {
+  it('keeps happy private notes under All, never hidden, and has no search box', async () => {
     mocks.rpc.mockResolvedValue(page('v1',[row({kind:'rating',starRating:5,feedbackText:'Positive private message'})])); await mount();
+    expect(screen.getByText(/all caught up/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:/^All/})); await flush();
     expect(screen.getByText('Positive private message')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Search this page of feedback'),{target:{value:'unmatched'}});
-    expect(screen.getByText('No matching feedback on this page')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
   it('uses a stable older cursor and resumes automatic checking on Newest', async () => {
     mocks.rpc.mockResolvedValue(page('v1',[row()],true)); await mount();
     mocks.rpc.mockResolvedValue(page('older',[row({id:'older',feedbackText:'Older message'})]));
-    fireEvent.click(screen.getByRole('button',{name:'Older feedback'})); await flush();
+    fireEvent.click(screen.getByRole('button',{name:'Show older messages'})); await flush();
     expect(mocks.rpc).toHaveBeenLastCalledWith('get_inbox_page_v1',expect.objectContaining({p_before_created:row().createdAt,p_before_id:'first'}));
     expect(screen.getByRole('status')).toHaveTextContent('Viewing older'); await flush(60_000); expect(mocks.rpc).toHaveBeenCalledTimes(2);
     mocks.rpc.mockResolvedValue(page('new',[row({feedbackText:'Latest message'})]));
-    fireEvent.click(screen.getByRole('button',{name:'Newest'})); await flush(); expect(screen.getByText('Latest message')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Back to newest'})); await flush(); expect(screen.getByText('Latest message')).toBeInTheDocument();
     await flush(30_000); expect(mocks.rpc).toHaveBeenCalledTimes(4);
   });
   it('verifies a read mutation and refreshes only the inbox', async () => {
     const view=await mount(); view.client.setQueryData(['reviewsail','guest_feedback','user-a'],[{id:'first',isRead:false}]);
     mocks.update.mockResolvedValue({data:{id:'first',is_read:true},error:null});
     mocks.rpc.mockResolvedValue(page('v2',[row({isRead:true})]));
-    fireEvent.click(screen.getByRole('button',{name:'Mark as read'})); await flush();
+    fireEvent.click(screen.getByRole('button',{name:'Mark as done'})); await flush();
     expect(mocks.update).toHaveBeenCalledWith('guest_feedback',{is_read:true},'first');
-    expect(screen.queryByRole('button',{name:'Mark as read'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Mark as done'})).not.toBeInTheDocument();
     expect(view.client.getQueryData(['reviewsail','guest_feedback','user-a'])).toEqual([{id:'first',isRead:true}]);
     expect(mocks.rpc).toHaveBeenCalledTimes(2);
   });
   it('does not report a zero-row read mutation as success', async () => {
     await mount(); mocks.update.mockResolvedValue({data:null,error:null});
-    fireEvent.click(screen.getByRole('button',{name:'Mark as read'})); await flush();
+    fireEvent.click(screen.getByRole('button',{name:'Mark as done'})); await flush();
     expect(screen.getByRole('alert')).toHaveTextContent('Could not mark');
-    expect(screen.getByRole('button',{name:'Mark as read'})).toBeInTheDocument(); expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button',{name:'Mark as done'})).toBeInTheDocument(); expect(mocks.rpc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('one inbox for everything guests send privately', () => {
+  it('opens on New with a count, and All shows everything with finished ones marked Done', async () => {
+    mocks.rpc.mockResolvedValue(page('v1',[
+      row({id:'help',kind:'recovery',starRating:null,feedbackText:'The key box is stuck'}),
+      row({id:'old',isRead:true,feedbackText:'Already handled message'}),
+    ])); await mount();
+    expect(screen.getByRole('button',{name:/^New/})).toHaveAttribute('aria-pressed','true');
+    expect(screen.getByRole('button',{name:/^New/})).toHaveTextContent('1');
+    expect(screen.getByText('The key box is stuck')).toBeInTheDocument();
+    expect(screen.queryByText('Already handled message')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:/^All/})); await flush();
+    expect(screen.getByText('Already handled message')).toBeInTheDocument();
+    expect(screen.getByText('Done')).toBeInTheDocument();
+  });
+  it('labels a help request and a private note in plain words', async () => {
+    mocks.rpc.mockResolvedValue(page('v1',[
+      row({id:'help',kind:'recovery',starRating:null,feedbackText:'The key box is stuck'}),
+      row({id:'note',kind:'complaint',starRating:2,feedbackText:'Wifi was slow'}),
+    ])); await mount();
+    expect(screen.getByText('Asked for help')).toBeInTheDocument();
+    expect(screen.getByLabelText('2 out of 5 stars')).toBeInTheDocument();
+  });
+  it('marking a help request done also closes the help report', async () => {
+    mocks.rpc.mockResolvedValue(page('v1',[row({id:'help',kind:'recovery',starRating:null})])); await mount();
+    mocks.update.mockResolvedValue({data:{id:'help',is_read:true},error:null});
+    mocks.rpc.mockResolvedValue(page('v2',[row({id:'help',kind:'recovery',starRating:null,isRead:true})]));
+    fireEvent.click(screen.getByRole('button',{name:'Mark as done'})); await flush();
+    expect(mocks.resolve).toHaveBeenCalledWith('set_stay_issue_status',{p_id:'help',p_status:'Resolved'});
+    expect(screen.getByText(/all caught up/)).toBeInTheDocument();
+  });
+  it('shows only the chosen property', async () => {
+    mocks.rpc.mockResolvedValue(page('v1',[row({id:'a',feedbackText:'Message for house A'}),row({id:'b',locationId:'house-b',feedbackText:'Message for house B'})]));
+    await mount({ locationId: 'house-a' });
+    expect(screen.getByText('Message for house A')).toBeInTheDocument();
+    expect(screen.queryByText('Message for house B')).not.toBeInTheDocument();
+  });
+  it('gives a way to reply when the guest left contact details', async () => {
+    mocks.rpc.mockResolvedValue(page('v1',[row({requestId:'req'})]));
+    await mount({ contactFor: r => r.requestId === 'req' ? 'guest@example.com' : null });
+    expect(screen.getByRole('link',{name:'guest@example.com'})).toHaveAttribute('href','mailto:guest@example.com');
+  });
+  it('opens the message an alert email linked to, even when it is done', async () => {
+    mocks.rpc.mockResolvedValue(page('v1',[row({id:'new-one'}),row({id:'linked',isRead:true,feedbackText:'Linked from the alert'})]));
+    await mount({ focusId: 'linked' });
+    expect(screen.getByRole('button',{name:/^All/})).toHaveAttribute('aria-pressed','true');
+    expect(screen.getByText('Linked from the alert').closest('[aria-current]')).toHaveAttribute('aria-current','true');
   });
 });

@@ -38,12 +38,20 @@ export function useInboxFeed(cursor: InboxCursor | null) {
     },
   });
 
-  async function markRead(id: string) {
+  /**
+   * Marks a message done. A help request also has a help-report status of its
+   * own; closing it too keeps the two from disagreeing. That second step is
+   * best effort: the inbox only reads is_read, so a failure there hides nothing.
+   */
+  async function markRead(id: string, { closeHelpReport = false } = {}) {
     if (!userId) throw new Error('Sign in to mark feedback as read');
     // EGRESS-COST: low — verify one affected row, never silently accept zero.
     const { data, error } = await supabase.from('guest_feedback').update({ is_read: true })
       .eq('id', id).select('id, is_read').maybeSingle();
     if (error || data?.id !== id || data?.is_read !== true) throw new Error('Could not mark feedback as read');
+    if (closeHelpReport) {
+      try { await supabase.rpc('set_stay_issue_status', { p_id: id, p_status: 'Resolved' }); } catch { /* best effort */ }
+    }
     // Keep the existing badge cache consistent without refetching its history.
     client.setQueryData<Array<{ id: string; isRead: boolean }>>(['reviewsail', 'guest_feedback', userId], rows =>
       rows?.map(row => row.id === id ? { ...row, isRead: true } : row));

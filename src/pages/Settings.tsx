@@ -1,4 +1,5 @@
 import { CheckinSettings, type ScheduleMode } from '../components/settings/CheckinSettings';
+import { OwnerFeedbackAlerts } from '../components/dashboard/OwnerFeedbackAlerts';
 import { ReviewLinkField } from '../components/settings/ReviewLinkHelp';
 import { useState, useEffect, useMemo } from 'react';
 import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
@@ -230,7 +231,7 @@ export default function SettingsPage() {
   const tabs = [
     { key: 'locations', label: 'Locations', icon: MapPin },
     { key: 'templates', label: 'Templates', icon: MessageSquare },
-    { key: 'digest', label: 'Digest', icon: BarChart3 },
+    { key: 'digest', label: 'Emails to you', icon: BarChart3 },
     { key: 'team', label: 'Team', icon: UserPlus },
     { key: 'billing', label: 'Billing', icon: Zap },
     { key: 'account', label: 'Account', icon: Shield },
@@ -692,6 +693,8 @@ export default function SettingsPage() {
           )}
         </div>
       )}
+      {/* Moved here from the Guest feedback page, which is now just the messages. */}
+      {activeTab === 'digest' && <OwnerFeedbackAlerts />}
 
       {/* Team Tab */}
       {activeTab === 'team' && <TeamSettings />}

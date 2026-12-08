@@ -1,28 +1,31 @@
-import { StayIssueInbox } from '../components/dashboard/StayIssueInbox';
-import { useAuth } from '../context/AuthContext';
+import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PrivateFeedbackInbox } from '../components/dashboard/PrivateFeedbackInbox';
-import { OwnerFeedbackAlerts } from '../components/dashboard/OwnerFeedbackAlerts';
+import { useReviewSail } from '../context/ReviewSailContext';
+import type { InboxRow } from '../lib/inboxFeed';
 
 /**
- * Private feedback used to live behind a tab on the Dashboard while also being
- * a sidebar item — the same content reachable two ways, with the sidebar unable
- * to tell the two apart. It is a place of its own now.
+ * One inbox for everything guests send privately: help requests and private
+ * notes used to sit in two lists here, with alert settings between them. The
+ * alert settings now live in Settings → Emails to you.
  */
 export default function Inbox() {
-  const {role}=useAuth();
+  const [params] = useSearchParams();
+  const { activeLocationId, locations, reviewRequests, orders, customers } = useReviewSail();
+  const timezone = locations.find(location => location.id === activeLocationId)?.timezone || undefined;
+  // A guest who asked for help may have left no email on the form; reach them
+  // through the booking's contact details instead.
+  const contactFor = (row: InboxRow) => {
+    if (row.guestEmail) return row.guestEmail;
+    const request = reviewRequests.find(item => item.id === row.requestId);
+    const order = request && orders.find(item => item.id === request.orderId);
+    const customer = order && customers.find(item => item.id === order.customerId);
+    return customer?.email || customer?.phone || null;
+  };
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Guest inbox"
-        description="Guest reports and private feedback for your property team."
-      />
-      <StayIssueInbox />
-      {role==='admin' && <OwnerFeedbackAlerts />}
-      <section aria-labelledby="private-feedback-heading" className="space-y-4">
-        <h2 id="private-feedback-heading" className="text-lg font-semibold">All private feedback</h2>
-        <PrivateFeedbackInbox />
-      </section>
+      <PageHeader title="Guest feedback" description="Messages guests sent you privately." />
+      <PrivateFeedbackInbox locationId={activeLocationId} timezone={timezone} contactFor={contactFor} focusId={params.get('issue')} />
     </div>
   );
 }
