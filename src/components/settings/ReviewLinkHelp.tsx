@@ -31,7 +31,9 @@ const Route = ({ title, note, children }: { title: string; note: string; childre
 /** The two routes and the check, shared by Settings and the setup steps. */
 export const ReviewLinkSteps = () => (
   <>
-    <div className="grid gap-5 sm:grid-cols-2">
+    {/* Side by side only from lg: below that the sidebar and card padding
+        leave each column too narrow to read comfortably (176px on a tablet). */}
+    <div className="grid gap-5 lg:grid-cols-2">
       <Route title="I manage the property on Google" note="Use a computer; this doesn’t work on a phone.">
         <li>Open <NewTabLink href={BUSINESS_PROFILE_URL}>Google Business Profile</NewTabLink> and sign in.</li>
         <li>Choose “Read reviews”, then “Get more reviews”.</li>
@@ -61,13 +63,15 @@ export function ReviewLinkField({ htmlFor, children }: { htmlFor: string; childr
 
   return (
     <>
-      <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <label htmlFor={htmlFor} className="text-xs font-bold text-ink">Google Review Link</label>
         <button ref={button} type="button" onClick={() => setOpen(value => !value)}
           aria-expanded={open} aria-controls={panelId}
           // The app's chip pair (bg-brand-50 + text-brand-700) reads in light and
           // dark. The focus ring hugs the pill rather than floating around it.
-          className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-xs font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+          // On touch screens the pill grows to 36px tall with 14px text, so a
+          // finger finds it easily; with a mouse it stays a small 24px chip.
+          className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-xs font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:pl-2.5 [@media(pointer:coarse)]:pr-3.5 [@media(pointer:coarse)]:text-sm ${
             open ? 'border-brand-600 bg-brand-600 text-white' : 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'}`}>
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
           {HELP_TITLE}
@@ -77,12 +81,16 @@ export function ReviewLinkField({ htmlFor, children }: { htmlFor: string; childr
       {open && (
         <section id={panelId} aria-label={HELP_TITLE}
           onKeyDown={event => { if (event.key === 'Escape') close(); }}
-          className="relative mt-2 rounded-xl border border-line bg-canvas p-4 pr-10 text-sm leading-relaxed">
-          <button type="button" onClick={close} aria-label="Close"
-            className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-line/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <p className="mb-3 font-semibold text-ink">Get the link that opens Google’s review box</p>
+          className="mt-2 rounded-xl border border-line bg-canvas p-3 text-sm leading-relaxed sm:p-4">
+          {/* The close button sits in the heading row, so the text below can use
+              the panel's full width on a phone. */}
+          <div className="mb-3 flex items-start justify-between gap-2">
+            <p className="pt-1.5 font-semibold text-ink">Get the link that opens Google’s review box</p>
+            <button type="button" onClick={close} aria-label="Close"
+              className="-mr-1.5 -mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-line/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
           <ReviewLinkSteps />
         </section>
       )}
