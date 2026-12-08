@@ -1,7 +1,7 @@
 import { CheckinSettings, type ScheduleMode } from '../components/settings/CheckinSettings';
 import { OwnerFeedbackAlerts } from '../components/dashboard/OwnerFeedbackAlerts';
 import { ReviewLinkField } from '../components/settings/ReviewLinkHelp';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
 import { TIMEZONES, browserTimezone, formatHourInZone } from '../lib/timezones';
 import { analyzeSms, previewSms } from '../lib/smsSegments';
@@ -53,6 +53,19 @@ import { TeamSettings } from '../components/settings/TeamSettings';
 import { AppearanceSettings } from '../components/settings/AppearanceSettings';
 import { EmptyState } from '../components/ui/EmptyState';
 
+/** One titled group of property settings; its title names the region. */
+function SettingsGroup({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="space-y-5 border-t border-line p-6">
+      <div>
+        <h3 className="text-base font-semibold text-ink">{title}</h3>
+        <p className="mt-0.5 text-xs text-ink-muted">{note}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export default function SettingsPage() {
   const navigate = useNavigate();
   const { session, role } = useAuth();
@@ -94,6 +107,7 @@ export default function SettingsPage() {
   const [enableEmail, setEnableEmail] = useState(activeLoc?.enableEmail ?? true);
   const [enableSms, setEnableSms] = useState(activeLoc?.enableSms ?? true);
   const [midstayEnabled, setMidstayEnabled] = useState(activeLoc?.midstayEnabled ?? true);
+  const [showAddLocation, setShowAddLocation] = useState(false);
   const [mode, setMode] = useState<ScheduleMode>(activeLoc?.checkinSchedule ?? 'legacy');
   const [arrival, setArrival] = useState(activeLoc?.usualArrival || '16:00');
   const [checkout, setCheckout] = useState(activeLoc?.usualCheckout || '11:00');
@@ -141,6 +155,7 @@ export default function SettingsPage() {
     const newLoc = await addLocation(newLocationName.trim(), newLocationUrl.trim() || undefined);
     if (newLoc) {
       setNewLocationName('');
+      setShowAddLocation(false);
       setNewLocationUrl('');
       setActiveLocationId(newLoc.id);
     }
@@ -256,61 +271,216 @@ export default function SettingsPage() {
 
       <TabNav tabs={tabs} active={activeTab} onChange={setActiveTab} />
 
-      {/* Locations Tab */}
+      {/* Locations Tab: the active property's settings first, in three groups
+          an owner can scan; adding another property is the rare job, so it
+          waits at the bottom behind a button. */}
       {activeTab === 'locations' && (
         <div className="space-y-6">
-          {/* Add new location */}
-          <form onSubmit={handleAddLocation} className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-4">
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-brand-50 rounded-xl">
-                <MapPin className="h-5 w-5 text-brand-600" />
+          {activeLocationId && (
+            <div className="bg-card rounded-2xl border border-line shadow-sm">
+              <div className="flex items-center space-x-3 p-6">
+                <div className="p-2 bg-brand-50 rounded-xl">
+                  <Globe className="h-5 w-5 text-brand-600" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-ink">{activeLoc?.name || 'Location'} settings</h2>
+                  <p className="text-xs text-ink-muted">Changes apply when you choose Save Settings.</p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-lg font-bold text-ink">Add New Location</h2>
-                <p className="text-xs text-ink-muted">Create a new property under your account.</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-ink mb-1">Location Name</label>
-                <input
-                  type="text"
-                  required
-                  value={newLocationName}
-                  onChange={(e) => setNewLocationName(e.target.value)}
-                  placeholder="Oceanview Villa"
-                  className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-ink mb-1">Google Place URL (optional)</label>
-                <input
-                  type="text"
-                  value={newLocationUrl}
-                  onChange={(e) => setNewLocationUrl(e.target.value)}
-                  placeholder="https://g.page/..."
-                  className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={addingLocation || !newLocationName.trim()}
-              className="flex items-center space-x-2 bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50"
-            >
-              {addingLocation ? (
-                <RefreshCw className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
-              )}
-              <span>{addingLocation ? 'Creating...' : 'Add Location'}</span>
-            </button>
-          </form>
+              <SettingsGroup title="Your property" note="What guests see on their page and in their emails.">
+                {activeLoc && <PropertyPhotoField key={activeLoc.id} property={activeLoc} />}
+                <div>
+                  <ReviewLinkField htmlFor="google-review-link">
+                  <input
+                    id="google-review-link"
+                    type="text"
+                    value={googleUrl}
+                    onChange={(e) => setGoogleUrl(e.target.value)}
+                    placeholder="https://g.page/r/.../review"
+                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
+                  />
+                  {googleUrl.trim() && googleAssessment.message && (
+                    <div
+                      className={`mt-2 text-xs p-2.5 rounded-lg flex items-start space-x-1.5 ${
+                        googleAssessment.opensReviewComposer
+                          ? 'text-positive bg-positive-soft'
+                          : googleAssessment.kind === 'listing-link'
+                            ? 'text-caution bg-caution-soft'
+                            : 'text-critical bg-critical-soft'
+                      }`}
+                    >
+                      {googleAssessment.opensReviewComposer
+                        ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        : <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
+                      <span>{googleAssessment.message}</span>
+                    </div>
+                  )}
+                  {googleAssessment.normalized && googleAssessment.kind !== 'invalid' && (
+                    <a
+                      href={googleAssessment.normalized}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 text-xs text-brand-600 hover:text-brand-700 inline-flex items-center space-x-1"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Preview what guests see</span>
+                    </a>
+                  )}
+                  </ReviewLinkField>
+                </div>
+              </SettingsGroup>
+              <SettingsGroup title="When messages go" note="All times are at the property.">
+                <div>
+                  <label htmlFor="property-timezone" className="block text-xs font-bold text-ink mb-1">Property Timezone</label>
+                  <select
+                    id="property-timezone"
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
+                  >
+                    {[...new Set([timezone, ...TIMEZONES])].map(tz => (
+                      <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-ink-faint mt-1">
+                    Review requests are sent at the local time of the property.
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-ink mb-1">
+                    Preferred send hour · {formatHourInZone(sendHour)}
+                  </label>
+                  <input
+                    type="range"
+                    aria-label="Preferred send hour"
+                    min={0}
+                    max={23}
+                    value={sendHour}
+                    onChange={(e) => setSendHour(Number(e.target.value))}
+                    className="w-full accent-indigo-600"
+                  />
+                  <div className="flex justify-between text-[10px] text-ink-faint mt-1">
+                    <span>00:00</span>
+                    <span>12:00</span>
+                    <span>23:00</span>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="usual-checkout" className="block text-xs font-bold text-ink mb-1">Usual checkout time</label>
+                  <input
+                    id="usual-checkout"
+                    type="time"
+                    value={checkout}
+                    onChange={(e) => e.target.value && setCheckout(e.target.value)}
+                    className="rounded-xl border border-line bg-card px-3 py-2 text-sm"
+                  />
+                  <p className="text-[10px] text-ink-faint mt-1">
+                    Guests are asked about their stay 3 hours after this, on checkout day, and never after 20:00.
+                  </p>
+                </div>
+                <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}
+                  mode={mode} setMode={setMode} arrival={arrival} setArrival={setArrival}
+                  timezone={timezone} legacyDay={midstayDay} legacyHour={sendHour}
+                  offerLegacy={!activeLoc?.checkinSchedule} />
+              </SettingsGroup>
+              <SettingsGroup title="How guests reach you" note="How messages are sent, and how guests can contact you.">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex items-center justify-between p-3 bg-canvas rounded-xl border border-line">
+                    <div className="flex items-center space-x-2">
+                      {enableEmail ? <Send className="h-4 w-4 text-brand-500" /> : <BellOff className="h-4 w-4 text-ink-faint" />}
+                      <span className="text-sm font-semibold text-ink">Email</span>
+                    </div>
+                    <button
+                      type="button" role="switch" aria-checked={enableEmail} aria-label="Email"
+                      onClick={() => setEnableEmail(!enableEmail)}
+                      className={`relative w-9 h-5 rounded-full transition-colors ${
+                        enableEmail ? 'bg-brand-600' : 'bg-line'
+                      }`}
+                    >
+                      <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-card rounded-full shadow-sm transition-transform ${
+                        enableEmail ? 'translate-x-4' : ''
+                      }`} />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between p-3 bg-canvas rounded-xl border border-line">
+                    <div className="flex items-center space-x-2">
+                      {enableSms ? <MessageCircle className="h-4 w-4 text-brand-500" /> : <BellOff className="h-4 w-4 text-ink-faint" />}
+                      <span className="text-sm font-semibold text-ink">Text messages (SMS)</span>
+                    </div>
+                    <button
+                      type="button" role="switch" aria-checked={enableSms} aria-label="Text messages (SMS)"
+                      onClick={() => setEnableSms(!enableSms)}
+                      className={`relative w-9 h-5 rounded-full transition-colors ${
+                        enableSms ? 'bg-brand-600' : 'bg-line'
+                      }`}
+                    >
+                      <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-card rounded-full shadow-sm transition-transform ${
+                        enableSms ? 'translate-x-4' : ''
+                      }`} />
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="host-contact-email" className="block text-xs font-bold text-ink mb-1">Your contact email</label>
+                  <input
+                    id="host-contact-email"
+                    type="email"
+                    value={recoveryEmail}
+                    onChange={(e) => setRecoveryEmail(e.target.value)}
+                    placeholder="manager@myhotel.com"
+                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
+                  />
+                  <p className="text-[11px] text-ink-faint mt-1">Guests see this address when they need to reach you directly.</p>
+                </div>
+                <div>
+                  <label htmlFor="host-whatsapp-phone" className="block text-xs font-bold text-ink mb-1">Host WhatsApp number (optional)</label>
+                  <input id="host-whatsapp-phone" type="tel" inputMode="tel" autoComplete="tel"
+                    value={whatsappPhone} onChange={(e) => setWhatsappPhone(e.target.value)}
+                    placeholder="+46 70 123 4567"
+                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card" />
+                  <p className="text-[11px] text-ink-faint mt-1">Guests can open a WhatsApp chat with this number. Include + and the country code. Saving it does not send messages.</p>
+                </div>
+              </SettingsGroup>
+              <div className="space-y-3 border-t border-line p-6">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    onClick={handleSaveGeneral}
+                    className="bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors flex items-center space-x-2"
+                  >
+                    <CheckCircle className="h-4 w-4" />
+                    <span>Save Settings</span>
+                  </button>
 
-          {/* Location list */}
+                  {/* Proves the whole loop — template, sender, links — in one click. */}
+                  <button
+                    onClick={handleTestSend}
+                    disabled={testSending}
+                    className="bg-card text-ink font-semibold py-2.5 px-4 rounded-xl border border-line hover:bg-canvas transition-colors flex items-center space-x-2 disabled:opacity-50"
+                  >
+                    {testSending
+                      ? <RefreshCw className="h-4 w-4 animate-spin" />
+                      : <Send className="h-4 w-4 text-brand-500" />}
+                    <span>{testSending ? 'Sending…' : 'Send a test to myself'}</span>
+                  </button>
+                </div>
+                <p className="text-[10px] text-ink-faint -mt-2">
+                  Sends one real request to {session?.user?.email}. The Test Send guest remains in your list
+                  so its links keep working. Test stays receive no automatic retries or reminders.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Your properties, then adding one */}
           <div className="bg-card rounded-2xl border border-line shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-line bg-canvas/50">
-              <h2 className="text-lg font-bold text-ink">Your Locations</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-line bg-canvas/50">
+              <h2 className="text-lg font-bold text-ink">Your properties</h2>
+              {locations.length > 0 && !showAddLocation && (
+                <button type="button" onClick={() => setShowAddLocation(true)}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">
+                  <Plus className="h-4 w-4" aria-hidden="true" />Add another property
+                </button>
+              )}
             </div>
             {locations.length === 0 ? (
               <EmptyState
@@ -319,7 +489,7 @@ export default function SettingsPage() {
                 bare
                 className="px-6 py-8"
                 title="No locations created yet"
-                description="Add your first property above."
+                description="Add your first property below."
               />
             ) : (
               <div className="divide-y divide-line">
@@ -361,204 +531,54 @@ export default function SettingsPage() {
               </div>
             )}
           </div>
-
-          {/* Per-location configuration.
-
-              This lived under the Templates tab, which is why the dashboard
-              banner that says "add your review link" pointed at the wrong
-              place: the tab was named for message copy but held every
-              setting a location has. Templates is now only templates. */}
-          {activeLocationId && (
-            <div className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-5">
+          {(showAddLocation || locations.length === 0) && (
+            <form onSubmit={handleAddLocation} className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-4">
               <div className="flex items-center space-x-3">
                 <div className="p-2 bg-brand-50 rounded-xl">
-                  <Globe className="h-5 w-5 text-brand-600" />
+                  <MapPin className="h-5 w-5 text-brand-600" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-ink">
-                    {activeLoc?.name || 'Location'} settings
-                  </h2>
-                  <p className="text-xs text-ink-muted">
-                    Review link, timezone, send time, and channels for the active location.
-                  </p>
+                  <h2 className="text-lg font-bold text-ink">Add a property</h2>
+                  <p className="text-xs text-ink-muted">Create a new property under your account.</p>
                 </div>
               </div>
-            {activeLoc && <PropertyPhotoField key={activeLoc.id} property={activeLoc} />}
-            <div>
-              <ReviewLinkField htmlFor="google-review-link">
-              <input
-                id="google-review-link"
-                type="text"
-                value={googleUrl}
-                onChange={(e) => setGoogleUrl(e.target.value)}
-                placeholder="https://g.page/r/.../review"
-                className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
-              />
-              {googleUrl.trim() && googleAssessment.message && (
-                <div
-                  className={`mt-2 text-xs p-2.5 rounded-lg flex items-start space-x-1.5 ${
-                    googleAssessment.opensReviewComposer
-                      ? 'text-positive bg-positive-soft'
-                      : googleAssessment.kind === 'listing-link'
-                        ? 'text-caution bg-caution-soft'
-                        : 'text-critical bg-critical-soft'
-                  }`}
-                >
-                  {googleAssessment.opensReviewComposer
-                    ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                    : <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />}
-                  <span>{googleAssessment.message}</span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="new-location-name" className="block text-xs font-bold text-ink mb-1">Property name</label>
+                  <input
+                    id="new-location-name"
+                    type="text"
+                    required
+                    value={newLocationName}
+                    onChange={(e) => setNewLocationName(e.target.value)}
+                    placeholder="Oceanview Villa"
+                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
+                  />
                 </div>
-              )}
-              {googleAssessment.normalized && googleAssessment.kind !== 'invalid' && (
-                <a
-                  href={googleAssessment.normalized}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 text-xs text-brand-600 hover:text-brand-700 inline-flex items-center space-x-1"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  <span>Preview what guests see</span>
-                </a>
-              )}
-              </ReviewLinkField>
-            </div>
-
-            <div>
-              <label htmlFor="property-timezone" className="block text-xs font-bold text-ink mb-1">Property Timezone</label>
-              <select
-                id="property-timezone"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
-              >
-                {[...new Set([timezone, ...TIMEZONES])].map(tz => (
-                  <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>
-                ))}
-              </select>
-              <p className="text-[10px] text-ink-faint mt-1">
-                Review requests are sent at the local time of the property.
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-ink mb-1">
-                Preferred Send Hour – {formatHourInZone(sendHour)} local
-              </label>
-              <input
-                type="range"
-                min={0}
-                max={23}
-                value={sendHour}
-                onChange={(e) => setSendHour(Number(e.target.value))}
-                className="w-full accent-indigo-600"
-              />
-              <div className="flex justify-between text-[10px] text-ink-faint mt-1">
-                <span>00:00</span>
-                <span>12:00</span>
-                <span>23:00</span>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="usual-checkout" className="block text-xs font-bold text-ink mb-1">Usual checkout time</label>
-              <input
-                id="usual-checkout"
-                type="time"
-                value={checkout}
-                onChange={(e) => e.target.value && setCheckout(e.target.value)}
-                className="rounded-xl border border-line bg-card px-3 py-2 text-sm"
-              />
-              <p className="text-[10px] text-ink-faint mt-1">
-                Guests are asked about their stay 3 hours after this, on checkout day, and never after 20:00.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex items-center justify-between p-3 bg-canvas rounded-xl border border-line">
-                <div className="flex items-center space-x-2">
-                  {enableEmail ? <Send className="h-4 w-4 text-brand-500" /> : <BellOff className="h-4 w-4 text-ink-faint" />}
-                  <span className="text-sm font-semibold text-ink">Email</span>
+                <div>
+                  <label className="block text-xs font-bold text-ink mb-1">Google Place URL (optional)</label>
+                  <input
+                    type="text"
+                    value={newLocationUrl}
+                    onChange={(e) => setNewLocationUrl(e.target.value)}
+                    placeholder="https://g.page/..."
+                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
+                  />
                 </div>
-                <button
-                  onClick={() => setEnableEmail(!enableEmail)}
-                  className={`relative w-9 h-5 rounded-full transition-colors ${
-                    enableEmail ? 'bg-brand-600' : 'bg-line'
-                  }`}
-                >
-                  <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-card rounded-full shadow-sm transition-transform ${
-                    enableEmail ? 'translate-x-4' : ''
-                  }`} />
-                </button>
               </div>
-              <div className="flex items-center justify-between p-3 bg-canvas rounded-xl border border-line">
-                <div className="flex items-center space-x-2">
-                  {enableSms ? <MessageCircle className="h-4 w-4 text-brand-500" /> : <BellOff className="h-4 w-4 text-ink-faint" />}
-                  <span className="text-sm font-semibold text-ink">SMS</span>
-                </div>
-                <button
-                  onClick={() => setEnableSms(!enableSms)}
-                  className={`relative w-9 h-5 rounded-full transition-colors ${
-                    enableSms ? 'bg-brand-600' : 'bg-line'
-                  }`}
-                >
-                  <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-card rounded-full shadow-sm transition-transform ${
-                    enableSms ? 'translate-x-4' : ''
-                  }`} />
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-ink mb-1">Host contact email</label>
-              <input
-                type="email"
-                value={recoveryEmail}
-                onChange={(e) => setRecoveryEmail(e.target.value)}
-                placeholder="manager@myhotel.com"
-                className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
-              />
-              <p className="text-[11px] text-ink-faint mt-1">Guests see this address when they need to reach you directly.</p>
-            </div>
-
-            <div>
-              <label htmlFor="host-whatsapp-phone" className="block text-xs font-bold text-ink mb-1">Host WhatsApp number (optional)</label>
-              <input id="host-whatsapp-phone" type="tel" inputMode="tel" autoComplete="tel"
-                value={whatsappPhone} onChange={(e) => setWhatsappPhone(e.target.value)}
-                placeholder="+46 70 123 4567"
-                className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card" />
-              <p className="text-[11px] text-ink-faint mt-1">Guests can open a WhatsApp chat with this number. Include + and the country code. Saving it does not send messages.</p>
-            </div>
-
-            <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}
-              mode={mode} setMode={setMode} arrival={arrival} setArrival={setArrival}
-              timezone={timezone} legacyDay={midstayDay} legacyHour={sendHour} />
-            <div className="flex flex-wrap items-center gap-3">
               <button
-                onClick={handleSaveGeneral}
-                className="bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors flex items-center space-x-2"
+                type="submit"
+                disabled={addingLocation || !newLocationName.trim()}
+                className="flex items-center space-x-2 bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50"
               >
-                <CheckCircle className="h-4 w-4" />
-                <span>Save Settings</span>
+                {addingLocation ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                <span>{addingLocation ? 'Adding…' : 'Add property'}</span>
               </button>
-
-              {/* Proves the whole loop — template, sender, links — in one click. */}
-              <button
-                onClick={handleTestSend}
-                disabled={testSending}
-                className="bg-card text-ink font-semibold py-2.5 px-4 rounded-xl border border-line hover:bg-canvas transition-colors flex items-center space-x-2 disabled:opacity-50"
-              >
-                {testSending
-                  ? <RefreshCw className="h-4 w-4 animate-spin" />
-                  : <Send className="h-4 w-4 text-brand-500" />}
-                <span>{testSending ? 'Sending…' : 'Send a test to myself'}</span>
-              </button>
-            </div>
-            <p className="text-[10px] text-ink-faint -mt-2">
-              Sends one real request to {session?.user?.email}. The Test Send guest remains in your list
-              so its links keep working. Test stays receive no automatic retries or reminders.
-            </p>
-            </div>
+            </form>
           )}
         </div>
       )}

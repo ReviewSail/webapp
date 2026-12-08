@@ -7,6 +7,10 @@ const options = [
   ['day2', 'Day 2 only'],
 ] as const;
 
+function legacyHourLabel(hour: number) {
+  return `${hour % 12 || 12} ${hour >= 12 ? 'pm' : 'am'}`;
+}
+
 function displayTime(minutes: number) {
   const hours = Math.floor(minutes / 60);
   return `${hours % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
@@ -62,6 +66,8 @@ type Props = {
   timezone: string;
   legacyDay: number;
   legacyHour: number;
+  /** Show the property's older schedule as a choice, marked "(current)". */
+  offerLegacy?: boolean;
 };
 export function CheckinSettings(p: Props) {
   const [nights, setNights] = useState(2);
@@ -84,13 +90,13 @@ export function CheckinSettings(p: Props) {
       {p.enabled && (
         <fieldset className="space-y-3">
           <legend className="mb-2 text-sm">When to check in</legend>
-          {p.mode === 'legacy' && (
-            <p className="text-sm">
-              Current schedule · Day {p.legacyDay}. Choose a new schedule below to switch.
-            </p>
-          )}
           <div className="flex flex-wrap gap-2">
-            {options.map(([value, label]) => (
+            {[
+              ...(p.offerLegacy || p.mode === 'legacy'
+                ? [['legacy', `Day ${p.legacyDay} at ${legacyHourLabel(p.legacyHour)} (current)`] as const]
+                : []),
+              ...options,
+            ].map(([value, label]) => (
               <label
                 key={value}
                 className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${p.mode === value ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line bg-card'}`}
