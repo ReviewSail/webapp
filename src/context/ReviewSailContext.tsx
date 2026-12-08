@@ -9,6 +9,7 @@ import { checkoutOutcome } from '../lib/checkoutOutcome';
 import { saveInternalFeedbackNote } from '../lib/feedbackNote';
 import { readSendOutcome, type SendOutcome } from '../lib/sendOutcome';
 import { fetchAllPages } from '../lib/pagedFetch';
+import { deletePropertyPhoto, preparePropertyPhoto, propertyPhotoUrl, savePropertyPhoto } from '../lib/propertyPhoto';
 import type { DigestSetting } from '../types/reviewSail';
 
 export type { DigestSetting } from '../types/reviewSail';
@@ -33,6 +34,8 @@ export type Location = {
   preferredSendHour: number;
   recoveryEmail: string;
   whatsappPhone?: string;
+  photoPath?: string | null;
+  photoUrl?: string;
 };
 
 export type Customer = {
@@ -181,6 +184,8 @@ type ReviewSailContextType = ReviewSailState & {
   addOrder: (order: Omit<Order, 'id'>) => Promise<Order | null>;
   addReviewRequest: (orderId: string) => Promise<void>;
   updateLocationSettings: (id: string, settings: Partial<Location>) => Promise<void>;
+  setPropertyPhoto: (id: string, file: File) => Promise<void>;
+  removePropertyPhoto: (id: string) => Promise<void>;
   saveFeedbackNote: (id: string, text: string) => Promise<void>;
   markPrivateFeedbackRead: (id: string) => Promise<void>;
   refreshData: () => Promise<void>;
@@ -219,7 +224,7 @@ const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undef
 const COLUMNS = {
   accounts: 'subscription_status, stripe_customer_id, plan_name, current_period_end, cancel_at_period_end',
   locations:
-    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone',
+    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path',
   messageTemplates: 'location_id, type, template_text',
   customers: 'id, first_name, last_name, email, phone',
   orders: 'id, customer_id, location_id, checkout_date, checkin_date, expected_arrival, midstay_sent, midstay_sent_at, source, status',
@@ -350,6 +355,8 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
           recoveryEmail: l.recovery_email || '',
           publicHelpSlug: l.public_help_slug,
           whatsappPhone: l.whatsapp_phone || '',
+          photoPath: l.photo_path,
+          photoUrl: propertyPhotoUrl(l.photo_path),
           templateText: templateFor('email') || DEFAULT_TEMPLATES.email,
           smsTemplateText: templateFor('sms') || DEFAULT_TEMPLATES.sms,
           smsReminderText: templateFor('sms_reminder') || DEFAULT_TEMPLATES.sms_reminder,
@@ -596,7 +603,23 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     };
   };
 
+  const setPropertyPhoto = async (id: string, file: File) => {
+    const photo = await preparePropertyPhoto(file);
+    await savePropertyPhoto(id, locations.find(l => l.id === id)?.photoPath, photo);
+    await invalidate('locations');
+  };
+
+  const removePropertyPhoto = async (id: string) => {
+    const path = locations.find(l => l.id === id)?.photoPath;
+    if (!path) return;
+    await deletePropertyPhoto(id, path);
+    await invalidate('locations');
+  };
+
   const deleteLocation = async (id: string) => {
+    // The photo goes first: once the property is gone, nobody is allowed to
+    // remove its file. A failure here must not block removing the property.
+    await removePropertyPhoto(id).catch(error => console.error(error));
     const { error } = await supabase.from('locations').delete().eq('id', id);
     if (error) throw error;
     // Drop the selection if it pointed at the location that just went away;
@@ -963,6 +986,8 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         addOrder,
         addReviewRequest,
         updateLocationSettings,
+        setPropertyPhoto,
+        removePropertyPhoto,
         saveFeedbackNote,
         markPrivateFeedbackRead,
         refreshData,

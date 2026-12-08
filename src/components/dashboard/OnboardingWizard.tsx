@@ -1,5 +1,6 @@
 import { CheckinSettings, type ScheduleMode } from '../settings/CheckinSettings';
 import PropertyQrCard from '../import/PropertyQrCard';
+import { PropertyPhotoField } from '../settings/PropertyPhotoField';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Check, ExternalLink } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -134,6 +135,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
                 {[...new Set([timezone, ...TIMEZONES])].map(zone => <option key={zone} value={zone}>{friendlyTimezone(zone)}</option>)}
               </select> : <button type="button" onClick={() => setEditingTimezone(true)} className="rounded-md py-1 text-left text-sm font-medium text-brand-700 hover:underline" aria-label={`Change property timezone: ${friendlyTimezone(timezone)}`}>{friendlyTimezone(timezone)} · Change</button>}
             </div>
+            <PropertyPhotoField property={{ id: location.id, name: name.trim() || 'Your property', photoUrl: location.photoUrl }} />
             <label className="block text-sm font-medium">Usual arrival time<input required type="time" className={inputClass} value={arrival} onChange={e=>setArrival(e.target.value)} /></label>
             <label className="block text-sm font-medium">Host contact email<input required type="email" className={inputClass} value={contact} onChange={e=>setContact(e.target.value)} /></label>
             <div className="rounded-r-lg border-l-2 border-brand-700 bg-canvas px-4 py-3">

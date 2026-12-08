@@ -44,6 +44,7 @@ import { isStaff, isAdmin } from '../lib/roles';
 import { TabNav } from '../components/ui/TabNav';
 import { useToast } from '../components/ui/Toast';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
+import { PropertyPhotoField } from '../components/settings/PropertyPhotoField';
 import { BillingSettings } from '../components/settings/BillingSettings';
 import { TeamSettings } from '../components/settings/TeamSettings';
 import { AppearanceSettings } from '../components/settings/AppearanceSettings';
@@ -372,6 +373,7 @@ export default function SettingsPage() {
                   </p>
                 </div>
               </div>
+            {activeLoc && <PropertyPhotoField key={activeLoc.id} property={activeLoc} />}
             <div>
               <label className="block text-xs font-bold text-ink mb-1">Google Review Link</label>
               <input

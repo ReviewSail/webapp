@@ -32,6 +32,15 @@ describe('overview account states', () => {
     expect(screen.queryByText('Guest engagement')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Set up Premium Pro' })).not.toBeInTheDocument();
   });
+  it('asks an administrator for a property photo until there is one', () => {
+    fixture.state.locations[0].onboardingComplete = true;
+    const view = show();
+    expect(screen.getByRole('link', { name: 'Add a photo' })).toHaveAttribute('href', '/settings?tab=locations');
+    view.unmount();
+    fixture.state.locations[0].photoPath = 'a/house.jpg';
+    show();
+    expect(screen.queryByRole('link', { name: 'Add a photo' })).not.toBeInTheDocument();
+  });
   it('shows one first-guest action once setup is complete', () => {
     fixture.state.locations[0].onboardingComplete = true;
     fixture.state.locations[0].googlePlaceUrl = 'https://g.page/r/example/review'; show();
