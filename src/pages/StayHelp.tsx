@@ -100,13 +100,24 @@ const ISSUE_CATEGORIES = [
     ],
   },
   {
-    id: 'comfort', label: 'Bed, furniture & amenities',
+    id: 'comfort', label: 'Bed & furniture',
     options: [
       ['Bed or mattress is uncomfortable', 'The bed or mattress is uncomfortable. Could you advise if there is another option?'],
       ['Furniture is damaged or unstable', 'A piece of furniture is damaged or unstable.'],
       ['Window, curtain, or blind isn’t working', 'A window, curtain, or blind isn’t working as expected.'],
-      ['An advertised amenity is missing or not working', 'An amenity I expected to use is missing or not working.'],
       ['I can’t find an item in the property', 'I can’t find an item I need in the property: '],
+    ],
+  },
+  {
+    id: 'amenities', label: 'Sauna, pool, gym & amenities',
+    options: [
+      ['Sauna isn’t heating', 'The sauna isn’t heating up. Could you help me check it?'],
+      ['Hot tub isn’t warm or bubbling', 'The hot tub isn’t warm or the jets aren’t working. Could you please help?'],
+      ['Pool is closed, cold, or unclean', 'The pool is closed, too cold, or needs cleaning.'],
+      ['Gym equipment isn’t working', 'Some of the gym equipment isn’t working as expected.'],
+      ['BBQ or outdoor area needs attention', 'The BBQ or outdoor area needs attention.'],
+      ['I don’t know how to use something', 'Could you explain how to use this: '],
+      ['An advertised amenity is missing or not working', 'An amenity I expected to use is missing or not working.'],
     ],
   },
   {
@@ -146,7 +157,8 @@ const ISSUE_CATEGORY_TOPICS: Record<string, string> = {
   cleanliness: 'cleanliness or supplies',
   kitchen: 'the kitchen or an appliance',
   power: 'power, lighting, or utilities',
-  comfort: 'furniture or amenities',
+  comfort: 'the bed or furniture',
+  amenities: 'the sauna, pool, gym, or other amenities',
   noise: 'noise, parking, or the surroundings',
   safety: 'safety or security',
 };

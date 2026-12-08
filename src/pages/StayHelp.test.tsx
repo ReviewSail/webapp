@@ -110,3 +110,17 @@ it.each([
   expect(await screen.findByRole('img', { name: 'Photo of Gransäng Loft House' })).toHaveAttribute('src', 'https://files.example/abc/house.jpg');
   expect(fixture.rpc).toHaveBeenCalledWith(lookup, args);
 });
+
+it('has its own amenities category for things like a sauna or pool', async () => {
+  open('/help/gransang-loft-house');
+  const message = await screen.findByLabelText('Your message');
+  expect(screen.getByRole('option', { name: 'Sauna, pool, gym & amenities' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Quick start'), { target: { value: 'amenities' } });
+  for (const choice of ['Sauna isn’t heating', 'Hot tub isn’t warm or bubbling', 'Pool is closed, cold, or unclean', 'Gym equipment isn’t working']) {
+    expect(screen.getByRole('button', { name: choice })).toBeVisible();
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Sauna isn’t heating' }));
+  expect(message).toHaveValue('The sauna isn’t heating up. Could you help me check it?');
+  fireEvent.click(screen.getByRole('button', { name: 'Something else in this category' }));
+  expect((message as HTMLTextAreaElement).value).toContain('related to the sauna, pool, gym, or other amenities: ');
+});
