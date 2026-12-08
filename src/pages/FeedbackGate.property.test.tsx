@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import FeedbackGate from './FeedbackGate';
 import Feedback from './Feedback';
@@ -225,7 +225,7 @@ describe('the picture at the top', () => {
 it('says plainly who sees the private note', async () => {
   renderGate(); await screen.findByText('Sea View House');
   expect(screen.getByRole('heading', { name: 'A private note to your host' })).toBeVisible();
-  expect(screen.getByText('What went well, or could be better? Only your host sees it.')).toBeVisible();
+  expect(screen.getByText('Rate your stay, then tap what fits. Only your host sees it.')).toBeVisible();
 });
 
 describe('leaving for Google Maps and coming back', () => {
@@ -313,5 +313,70 @@ describe('after a low rating', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask my host to contact me' }));
     await screen.findByText('Your request is with your host. A reply is not guaranteed.');
     expect(saves()[1][1]).toMatchObject({ p_feedback_text: 'The shower was cold.' });
+  });
+});
+
+describe('one-tap choices', () => {
+  const chip = (name: string) => screen.getByRole('button', { name });
+  const legends = () => screen.getAllByRole('group').map(group => group.querySelector('legend')?.textContent)
+    .filter(text => text === 'What went well?' || text === 'What could be better?');
+  const open = async () => { const view = renderGate(); await screen.findByText('Sea View House'); return view; };
+  const sentText = () => saves()[0][1].p_feedback_text;
+
+  it('appear once a rating is picked', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: 'Very clean' })).not.toBeInTheDocument();
+    choose(4);
+    expect(chip('Very clean')).toHaveAttribute('aria-pressed', 'false');
+    expect(legends()).toEqual(['What went well?', 'What could be better?']);
+  });
+
+  it('lead with what could be better after a low rating', async () => {
+    await open(); choose(2);
+    expect(legends()).toEqual(['What could be better?', 'What went well?']);
+  });
+
+  it('reach the host as the first lines of the note', async () => {
+    await open(); choose(4);
+    fireEvent.click(chip('Very clean')); fireEvent.click(chip('Great location')); fireEvent.click(chip('Bed'));
+    fireEvent.change(screen.getByLabelText('Your message (optional)'), { target: { value: 'Lovely garden' } });
+    submit(); await screen.findByText('Sent to your host');
+    expect(sentText()).toBe('Went well: Very clean, Great location.\nCould be better: Bed.\n\nLovely garden');
+  });
+
+  it('are enough on their own, and a second tap takes one back', async () => {
+    await open(); choose(5);
+    fireEvent.click(chip('Very clean')); fireEvent.click(chip('Comfy bed'));
+    expect(chip('Comfy bed')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(chip('Comfy bed'));
+    submit(); await screen.findByText('Sent to your host');
+    expect(sentText()).toBe('Went well: Very clean.');
+  });
+
+  it('keeps both when two are tapped almost at once', async () => {
+    await open(); choose(2);
+    const bed = chip('Bed'), noise = chip('Noise');
+    act(() => { bed.click(); noise.click(); });
+    expect(chip('Bed')).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('Noise')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('leave room for themselves within the length limit', async () => {
+    await open();
+    expect(Number(screen.getByLabelText('Your message (optional)').getAttribute('maxlength'))).toBeLessThanOrEqual(3700);
+  });
+
+  it('are still selected after the phone reloads the page', async () => {
+    const view = await open(); choose(2); fireEvent.click(chip('Wi-Fi'));
+    view.unmount();
+    await open();
+    expect(chip('Wi-Fi')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('cannot change while an unconfirmed note is waiting to be retried', async () => {
+    await open(); choose(4); fireEvent.click(chip('Very clean'));
+    rpc.mockRejectedValueOnce(new Error('Offline'));
+    submit(); await screen.findByRole('alert');
+    expect(chip('Very clean')).toBeDisabled();
   });
 });

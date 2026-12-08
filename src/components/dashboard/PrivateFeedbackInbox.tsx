@@ -163,7 +163,7 @@ function InboxContents() {
                         </div>
                       </td>
                       <td className="px-6 py-4 max-w-xs">
-                        <p className="text-xs text-ink-muted line-clamp-2">
+                        <p className="line-clamp-2 whitespace-pre-line text-xs text-ink-muted">
                           {feedbackText || 'No text provided.'}
                         </p>
                         {feedbackText.length > 100 && (
@@ -175,7 +175,7 @@ function InboxContents() {
                           </button>
                         )}
                         {expandedId === fb.id && (
-                          <div className="mt-2 p-3 bg-canvas rounded-lg text-xs text-ink border border-line">
+                          <div className="mt-2 whitespace-pre-line rounded-lg border border-line bg-canvas p-3 text-xs text-ink">
                             {feedbackText}
                           </div>
                         )}

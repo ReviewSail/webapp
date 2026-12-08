@@ -6,6 +6,8 @@ import { Star, CheckCircle2 } from 'lucide-react';
 import { decodeShortId } from '../lib/shortLink';
 import { cn } from '../lib/utils';
 import { readDraft, writeDraft } from '../lib/noteDraft';
+import { COULD_BE_BETTER, WENT_WELL, composeNote } from '../lib/quickChoices';
+import { QuickChoices } from '../components/guest/QuickChoices';
 import { propertyPhotoUrl } from '../lib/propertyPhoto';
 import { PropertyHero } from '../components/guest/PropertyHero';
 import { GoogleReviewCard } from '../components/guest/GoogleReviewCard';
@@ -106,7 +108,9 @@ function FeedbackForm({ mode, targetId, demo, primary, followup = false, contact
   const [name, setName] = useState(draft.name || defaults?.name || '');
   const [email, setEmail] = useState(draft.email || defaults?.email || '');
   const incomplete = !followup ? star === null : contact ? !email.trim() : !text.trim();
-  useEffect(() => writeDraft(draftKey, { star, text, name, email }), [draftKey, star, text, name, email]);
+  const [good, setGood] = useState(draft.good);
+  const [better, setBetter] = useState(draft.better);
+  useEffect(() => writeDraft(draftKey, { star, text, name, email, good, better }), [draftKey, star, text, name, email, good, better]);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [error, setError] = useState('');
@@ -124,7 +128,7 @@ function FeedbackForm({ mode, targetId, demo, primary, followup = false, contact
       if (demo) { finish(); return; }
       // An uncertain attempt freezes this exact payload and key until its
       // acknowledgement is recovered. No auto-retry or fresh key on timeout.
-      const message = text.trim() || (contact ? 'Please contact me about my stay.' : '');
+      const message = composeNote(good, better, text) || (contact ? 'Please contact me about my stay.' : '');
       attempt.current ??= { id: crypto.randomUUID(), draft: { star: followup ? null : star, text: message, name: name.trim(), email: email.trim() } };
       const current = attempt.current;
       // EGRESS-COST: low — one idempotent save, one small outcome; no global refresh.
@@ -153,7 +157,8 @@ function FeedbackForm({ mode, targetId, demo, primary, followup = false, contact
     </h2>
     <p className="text-sm text-ink-muted">
       {contact ? 'Leave your email and your host can get back to you. A reply is not guaranteed.'
-        : 'What went well, or could be better? Only your host sees it.'}
+        : followup ? 'Only your host sees it.'
+          : 'Rate your stay, then tap what fits. Only your host sees it.'}
     </p>
     <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
       {!followup && <fieldset disabled={busy || uncertain} className="space-y-2">
@@ -166,9 +171,17 @@ function FeedbackForm({ mode, targetId, demo, primary, followup = false, contact
           </button>)}
         </div>
       </fieldset>}
+      {!followup && star !== null && (() => {
+        const enjoyed = <QuickChoices key="good" legend="What went well?" choices={WENT_WELL}
+          picked={good} onChange={setGood} disabled={busy || uncertain} />;
+        const improve = <QuickChoices key="better" legend="What could be better?" choices={COULD_BE_BETTER}
+          picked={better} onChange={setBetter} disabled={busy || uncertain} />;
+        // After a rough stay, ask about the problem first.
+        return star <= 3 ? [improve, enjoyed] : [enjoyed, improve];
+      })()}
       <div>
         <label htmlFor={prefix + '-text'} className="text-sm font-medium">{contact ? 'Anything to add? (optional)' : followup ? 'Follow-up message' : 'Your message (optional)'}</label>
-        <textarea id={prefix + '-text'} rows={4} maxLength={4000} required={followup && !contact} readOnly={busy || uncertain}
+        <textarea id={prefix + '-text'} rows={4} maxLength={followup ? 4000 : 3700} required={followup && !contact} readOnly={busy || uncertain}
           value={text} onChange={event => setText(event.target.value)}
           className="mt-1 w-full rounded-lg border border-line bg-background p-3 text-sm" />
       </div>

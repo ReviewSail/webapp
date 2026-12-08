@@ -126,7 +126,7 @@ export function PrivateFeedbackSection({
                 </div>
 
                 <div className="rounded-lg border border-line bg-canvas p-3.5 text-[13px] leading-relaxed text-ink">
-                  <p>{fb.feedbackText || 'No written message.'}</p>
+                  <p className="whitespace-pre-line">{fb.feedbackText || 'No written message.'}</p>
                 </div>
 
                 <InternalFeedbackNote id={fb.id} savedNote={fb.managerResponse ?? null} onSaveNote={onSaveNote} />
