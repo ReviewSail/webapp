@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { composeCheckinEmail, composeInviteEmail, guestEmail, inviteSender, replyToAddress, storedPhotoUrl } from '../../supabase/functions/process-reviews/inviteEmail';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  composeCheckinEmail, composeInviteEmail, composeShareEmail, followUpKind, guestEmail, inviteSender,
+  publicReviewUrl, replyToAddress, secondTextTemplate, storedPhotoUrl,
+} from '../../supabase/functions/process-reviews/inviteEmail';
+import { DEFAULT_TEMPLATES } from '../context/ReviewSailContext';
+
+// The app's default wording lives beside the database client, which needs real settings.
+vi.mock('../integrations/supabase/client', () => ({ supabase: {} }));
 
 const DEFAULT_TEMPLATE =
   "Hi {firstName}, thanks for staying at {locationName}! If you have a moment, we'd love to hear how it went: {reviewLink}";
@@ -183,5 +190,115 @@ describe('the check-in email', () => {
     expect(text.startsWith('Hi there,')).toBe(true);
     expect(parse(html).querySelector('img')!.getAttribute('src')).toBe('https://project.example/a.jpg');
     expect(parse(html).querySelector('b')).toBeNull();
+  });
+});
+
+describe('what a guest gets after the first message', () => {
+  const googleUrl = 'https://maps.app.goo.gl/abc';
+
+  it.each(['sent', 'clicked', 'private_feedback'])(
+    'invites a Google review where there is a link, whatever the guest did (%s)',
+    (status) => {
+      expect(followUpKind({ status, googleUrl, clicked: status === 'clicked' })).toBe('google');
+    },
+  );
+
+  it.each(['pending', 'opted_out', 'already_reviewed', 'expired'])(
+    'sends nothing to a request marked %s',
+    (status) => {
+      expect(followUpKind({ status, googleUrl, clicked: false })).toBeNull();
+      expect(followUpKind({ status, clicked: false })).toBeNull();
+    },
+  );
+
+  it('only reminds the silent where there is no link', () => {
+    expect(followUpKind({ status: 'sent', clicked: false })).toBe('reminder');
+    expect(followUpKind({ status: 'sent', clicked: true })).toBeNull();
+    expect(followUpKind({ status: 'private_feedback', clicked: false })).toBeNull();
+  });
+
+  it('accepts only a plain https review link', () => {
+    expect(publicReviewUrl(` ${googleUrl} `)).toBe(googleUrl);
+    for (const bad of ['', null, undefined, 'http://maps.example/x', 'javascript:alert(1)', 'https://user:pass@maps.example/x', 'maps.example']) {
+      expect(publicReviewUrl(bad)).toBeUndefined();
+    }
+  });
+});
+
+describe('the Google invitation email', () => {
+  const share = {
+    firstName: 'Test',
+    locationName: 'Gransäng Loft House',
+    googleUrl: 'https://maps.app.goo.gl/abc',
+    alreadyReviewedUrl: base.alreadyReviewedUrl,
+    unsubscribeUrl: base.unsubscribeUrl,
+  };
+
+  it('has one button straight to Google Maps and two small footer links', () => {
+    const { subject, html } = composeShareEmail(share);
+
+    expect(subject).toBe('Help the next guest');
+    expect(links(html)).toEqual([
+      ['Review us on Google Maps', share.googleUrl],
+      ['Already left a review?', share.alreadyReviewedUrl],
+      ['Unsubscribe', share.unsubscribeUrl],
+    ]);
+    expect(parse(html).body.textContent).not.toContain('https://');
+  });
+
+  it('asks for an honest account, with the same words for everyone', () => {
+    const { text, html } = composeShareEmail(share);
+
+    expect(text).toBe([
+      'Hi Test,',
+      'Help the next guest',
+      'Tell them honestly how your stay at Gransäng Loft House was.',
+      'Review us on Google Maps: https://maps.app.goo.gl/abc',
+      'Already left a review? https://app.example/already-reviewed?request_id=abc\nUnsubscribe: https://app.example/unsubscribe?request_id=abc',
+    ].join('\n\n'));
+    expect(parse(html).body.textContent).not.toMatch(/star|loved|enjoyed|great/i);
+  });
+
+  it('shows the photo and keeps names as plain words', () => {
+    const { html } = composeShareEmail({ ...share, firstName: '', locationName: 'A <b> & B', photoUrl: 'https://x.invalid/p.jpg' });
+
+    expect(parse(html).querySelector('img')!.getAttribute('src')).toBe('https://x.invalid/p.jpg');
+    expect(parse(html).querySelector('b')).toBeNull();
+    expect(parse(html).body.textContent).toContain('Hi there,');
+  });
+});
+
+it('leaves "Already left a review?" out of a first email that asks for no review', () => {
+  const { text, html } = composeInviteEmail({ ...base, alreadyReviewedUrl: undefined });
+
+  expect(links(html)).toEqual([
+    ['Tell us about your stay', base.reviewUrl],
+    ['Unsubscribe', base.unsubscribeUrl],
+  ]);
+  expect(text).not.toContain('Already left a review?');
+  expect(text.endsWith(`Unsubscribe: ${base.unsubscribeUrl}`)).toBe(true);
+});
+
+describe('the second text message', () => {
+  const custom = 'Hej {firstName}! {reviewLink}';
+
+  it('swaps the standard wording to match what the message is for', () => {
+    for (const stored of [DEFAULT_TEMPLATES.sms_reminder, DEFAULT_TEMPLATES.sms_google]) {
+      expect(secondTextTemplate(stored, true)).toBe(DEFAULT_TEMPLATES.sms_google);
+      expect(secondTextTemplate(stored, false)).toBe(DEFAULT_TEMPLATES.sms_reminder);
+    }
+  });
+
+  it("keeps the owner's own wording", () => {
+    expect(secondTextTemplate(custom, true)).toBe(custom);
+    expect(secondTextTemplate(custom, false)).toBe(custom);
+  });
+
+  it('stays a single plain text segment for a typical guest', () => {
+    const message = DEFAULT_TEMPLATES.sms_google
+      .replace('{firstName}', 'Christopher')
+      .replace('{locationName}', 'Gransäng Loft House')
+      .replace('{reviewLink}', 'https://maps.app.goo.gl/AbCdEfGhIjKlMnOp7');
+    expect(message.length).toBeLessThanOrEqual(160);
   });
 });

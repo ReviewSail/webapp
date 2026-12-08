@@ -1,6 +1,6 @@
 /**
- * The review invite and its reminder: one button, the property's name, and two
- * quiet footer links. The words above the button stay the owner's own template.
+ * The guest emails: one button, the property's name, and quiet footer links.
+ * In the invite, the words above the button stay the owner's own template.
  */
 
 const BUTTON_LABEL = 'Tell us about your stay';
@@ -16,7 +16,8 @@ type InviteEmail = {
   lastName: string;
   locationName: string;
   reviewUrl: string;
-  alreadyReviewedUrl: string;
+  /** Left out where a Google invitation follows, so this email names no review. */
+  alreadyReviewedUrl?: string;
   unsubscribeUrl: string;
   reminder?: boolean;
   photoUrl?: string;
@@ -43,6 +44,81 @@ const photoBlock = (locationName: string, url?: string): string => url
 
 const buttonBlock = (url: string, label: string): string =>
   `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;${BUTTON_COLOURS};color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:10px">${label}</a></p>`;
+
+const footerLink = (url: string, label: string): string =>
+  `<a href="${escapeHtml(url)}" style="color:#6b7280;text-decoration:underline">${label}</a>`;
+
+const footerBlock = (unsubscribeUrl: string, alreadyReviewedUrl?: string): string =>
+  `<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;font-size:13px;color:#6b7280">`
+  + (alreadyReviewedUrl ? `${footerLink(alreadyReviewedUrl, 'Already left a review?')} &nbsp;·&nbsp; ` : '')
+  + `${footerLink(unsubscribeUrl, 'Unsubscribe')}</p>`;
+
+const footerText = (unsubscribeUrl: string, alreadyReviewedUrl?: string): string =>
+  (alreadyReviewedUrl ? `Already left a review? ${alreadyReviewedUrl}\n` : '') + `Unsubscribe: ${unsubscribeUrl}`;
+
+/** The property's public review link, or nothing if it is not a plain https address. */
+export const publicReviewUrl = (raw?: string | null): string | undefined => {
+  try {
+    const url = new URL(raw || '');
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * What a guest gets after the first message. With a Google link it is the Google
+ * invitation, for every guest: their rating and note are deliberately not inputs,
+ * because Google bans asking only happy guests. Without a link it is a private
+ * reminder to those who have not responded.
+ */
+export const followUpKind = (guest: { status: string; googleUrl?: string; clicked: boolean }):
+  'google' | 'reminder' | null => {
+  if (guest.googleUrl) return ['sent', 'clicked', 'private_feedback'].includes(guest.status) ? 'google' : null;
+  return guest.status === 'sent' && !guest.clicked ? 'reminder' : null;
+};
+
+// GSM-7 only and one segment, like the other text messages.
+export const SMS_REMINDER_TEMPLATE =
+  'Hi {firstName}, still keen to hear how your stay at {locationName} went: {reviewLink} Reply STOP to opt out';
+const SMS_GOOGLE_TEMPLATE =
+  'Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Reply STOP to opt out';
+
+/** The owner's own second text; the standard wording follows what the message is for. */
+export const secondTextTemplate = (stored: string, google: boolean): string =>
+  stored === SMS_REMINDER_TEMPLATE || stored === SMS_GOOGLE_TEMPLATE
+    ? (google ? SMS_GOOGLE_TEMPLATE : SMS_REMINDER_TEMPLATE)
+    : stored;
+
+/** Two days later: the one message that asks for a public review. */
+export const composeShareEmail = (email: {
+  firstName: string;
+  locationName: string;
+  googleUrl: string;
+  alreadyReviewedUrl: string;
+  unsubscribeUrl: string;
+  photoUrl?: string;
+}): { subject: string; text: string; html: string } => {
+  const greeting = `Hi ${email.firstName || 'there'},`;
+  const heading = 'Help the next guest';
+  const ask = `Tell them honestly how your stay at ${email.locationName} was.`;
+  const label = 'Review us on Google Maps';
+  return {
+    subject: heading,
+    text: [
+      greeting, heading, ask, `${label}: ${email.googleUrl}`,
+      footerText(email.unsubscribeUrl, email.alreadyReviewedUrl),
+    ].join('\n\n'),
+    html: htmlPage(
+      photoBlock(email.locationName, email.photoUrl)
+      + `<p style="margin:0 0 8px">${escapeHtml(greeting)}</p>`
+      + `<p style="margin:0 0 12px;font-size:22px;line-height:1.3;font-weight:700">${heading}</p>`
+      + `<p style="margin:0">${escapeHtml(ask)}</p>`
+      + `<p style="margin:24px 0"><a href="${escapeHtml(email.googleUrl)}" style="display:block;background-color:#1a73e8;color:#ffffff;text-align:center;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:999px">${label}</a></p>`
+      + footerBlock(email.unsubscribeUrl, email.alreadyReviewedUrl),
+    ),
+  };
+};
 
 /** The check-in during a stay: one question, one way to reach the host. */
 export const composeCheckinEmail = (email: {
@@ -139,7 +215,7 @@ export const composeInviteEmail = (email: InviteEmail): { subject: string; text:
     intro.replace(LINK_SLOT, () => reviewUrl),
     `${BUTTON_LABEL}: ${reviewUrl}`,
     signOff,
-    `Already left a review? ${alreadyReviewedUrl}\nUnsubscribe: ${unsubscribeUrl}`,
+    footerText(unsubscribeUrl, alreadyReviewedUrl),
   ].filter(Boolean).join('\n\n');
 
   const paragraphs = (value: string) => value
@@ -149,16 +225,12 @@ export const composeInviteEmail = (email: InviteEmail): { subject: string; text:
     .join('')
     .replace(LINK_SLOT, () => `<a href="${escapeHtml(reviewUrl)}" style="color:#0071c2">this link</a>`);
 
-  const footerLink = (url: string, label: string) =>
-    `<a href="${escapeHtml(url)}" style="color:#6b7280;text-decoration:underline">${label}</a>`;
-
   const html = htmlPage(
     photoBlock(locationName, email.photoUrl)
     + paragraphs(intro)
     + buttonBlock(reviewUrl, BUTTON_LABEL)
     + paragraphs(signOff)
-    + `<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;font-size:13px;color:#6b7280">`
-    + `${footerLink(alreadyReviewedUrl, 'Already left a review?')} &nbsp;·&nbsp; ${footerLink(unsubscribeUrl, 'Unsubscribe')}</p>`,
+    + footerBlock(unsubscribeUrl, alreadyReviewedUrl),
   );
 
   return { subject, text, html };

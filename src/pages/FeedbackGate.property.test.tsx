@@ -403,3 +403,24 @@ it('says only where the Google button goes', async () => {
   renderGate(); await screen.findByText('Sea View House');
   expect(screen.getByText('Opens Google Maps')).toBeVisible();
 });
+
+// "You first, Google later": a guest with their own stay link gets the Google
+// invitation by message two days on, so this page asks only about the stay.
+describe('the page behind a guest’s own stay link', () => {
+  const paths = ['/feedback-gate?request_id=' + REQUEST_ID, '/feedback?request_id=' + REQUEST_ID, '/r/' + encodeShortId(REQUEST_ID)];
+  const open = async (path = paths[0]) => { renderGate(path); await screen.findByText('Sea View House'); };
+
+  it.each(paths)('never mentions Google at %s', async path => {
+    await open(path);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Google/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send to my host' }).className).toContain('guest-cta');
+  });
+
+  it.each([1, 2, 3, 4, 5])('still names no public review after %i stars', async star => {
+    await open(); choose(star); submit();
+    await screen.findByText('Sent to your host');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Google/)).not.toBeInTheDocument();
+  });
+});

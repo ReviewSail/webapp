@@ -41,6 +41,7 @@ import {
 import { format, subDays } from 'date-fns';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { isStaff, isAdmin } from '../lib/roles';
+import { publicReviewUrl, secondTextTemplate } from '../../supabase/functions/process-reviews/inviteEmail';
 import { TabNav } from '../components/ui/TabNav';
 import { useToast } from '../components/ui/Toast';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
@@ -80,7 +81,11 @@ export default function SettingsPage() {
 
   const [templateText, setTemplateText] = useState(activeLoc?.templateText || '');
   const [smsTemplateText, setSmsTemplateText] = useState(activeLoc?.smsTemplateText || '');
-  const [smsReminderText, setSmsReminderText] = useState(activeLoc?.smsReminderText || '');
+  // Shown as it will be sent: with a Google link the second message is the review invitation.
+  const asksForReview = !!publicReviewUrl(activeLoc?.googlePlaceUrl);
+  const [smsReminderText, setSmsReminderText] = useState(
+    secondTextTemplate(activeLoc?.smsReminderText || '', asksForReview),
+  );
   const [googleUrl, setGoogleUrl] = useState(activeLoc?.googlePlaceUrl || '');
   const [sendHour, setSendHour] = useState(activeLoc?.preferredSendHour ?? 10);
   const [timezone, setTimezone] = useState(activeLoc?.timezone || browserTimezone());
@@ -105,7 +110,7 @@ export default function SettingsPage() {
     if (activeLoc) {
       setTemplateText(activeLoc.templateText || '');
       setSmsTemplateText(activeLoc.smsTemplateText || '');
-      setSmsReminderText(activeLoc.smsReminderText || '');
+      setSmsReminderText(secondTextTemplate(activeLoc.smsReminderText || '', !!publicReviewUrl(activeLoc.googlePlaceUrl)));
       setGoogleUrl(activeLoc.googlePlaceUrl || '');
       setSendHour(activeLoc.preferredSendHour ?? 10);
       setTimezone(activeLoc.timezone || browserTimezone());
@@ -586,8 +591,9 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">SMS Reminder Template</label>
+                  <label htmlFor="second-text" className="block text-xs font-bold text-ink mb-1">Second text message</label>
                   <textarea
+                    id="second-text"
                     rows={3}
                     value={smsReminderText}
                     onChange={(e) => setSmsReminderText(e.target.value)}
@@ -595,7 +601,9 @@ export default function SettingsPage() {
                   />
                   <SmsMeter template={smsReminderText} locationName={activeLoc?.name} />
                   <p className="text-[11px] text-ink-faint mt-1">
-                    Sent 3 days later if the guest hasn't responded.
+                    {asksForReview
+                      ? 'Sent 2 days after the first message, to every guest. {reviewLink} opens Google Maps. Emails follow the same timing.'
+                      : "Sent 3 days later if the guest hasn't responded."}
                   </p>
                 </div>
                 <button

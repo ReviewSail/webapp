@@ -209,6 +209,8 @@ export const DEFAULT_TEMPLATES = {
   email: "Hi {firstName}, thanks for staying at {locationName}! If you have a moment, we'd love to hear how it went: {reviewLink}",
   sms: 'Hi {firstName}, thanks for staying at {locationName}! How did we do? {reviewLink} Reply STOP to opt out',
   sms_reminder: 'Hi {firstName}, still keen to hear how your stay at {locationName} went: {reviewLink} Reply STOP to opt out',
+  // The second text where a property has a Google link: {reviewLink} opens Google Maps.
+  sms_google: 'Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Reply STOP to opt out',
 } as const;
 
 const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undefined);

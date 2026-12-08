@@ -1,6 +1,9 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
-import { composeCheckinEmail, composeInviteEmail, guestEmail, storedPhotoUrl } from './inviteEmail.ts'
+import {
+  composeCheckinEmail, composeInviteEmail, composeShareEmail, followUpKind, guestEmail,
+  publicReviewUrl, secondTextTemplate, SMS_REMINDER_TEMPLATE, storedPhotoUrl,
+} from './inviteEmail.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -185,15 +188,13 @@ serve(async (req) => {
     // curly apostrophe or emoji here would force UCS-2 and halve capacity.
     const DEFAULT_SMS_TEMPLATE =
       'Hi {firstName}, thanks for staying at {locationName}! How did we do? {reviewLink} Reply STOP to opt out';
-    const DEFAULT_SMS_REMINDER_TEMPLATE =
-      'Hi {firstName}, still keen to hear how your stay at {locationName} went: {reviewLink} Reply STOP to opt out';
 
     type TemplateType = 'email' | 'sms' | 'sms_reminder';
 
     const TEMPLATE_FALLBACKS: Record<TemplateType, string> = {
       email: DEFAULT_EMAIL_TEMPLATE,
       sms: DEFAULT_SMS_TEMPLATE,
-      sms_reminder: DEFAULT_SMS_REMINDER_TEMPLATE,
+      sms_reminder: SMS_REMINDER_TEMPLATE,
     };
 
     /** Picks the template for a channel; falls back when no row exists yet. */
@@ -570,19 +571,19 @@ serve(async (req) => {
         const code = shortCode(request.id);
         const smsReviewLink = code ? `${appUrl}/r/${code}` : feedbackGateUrl;
 
-        // One button: the gate offers both the public review and private
-        // feedback, so the email needs no second link to either.
+        // One button, to the private page. The public review is asked for in
+        // the second message.
         const invite = composeInviteEmail({
           template: templateFor(location, 'email'),
           firstName: customer.first_name || '', lastName: customer.last_name || '',
           locationName: location.name || '',
-          reviewUrl: feedbackGateUrl, alreadyReviewedUrl, unsubscribeUrl: unsubUrl,
+          reviewUrl: feedbackGateUrl, unsubscribeUrl: unsubUrl,
+          alreadyReviewedUrl: publicReviewUrl(location.google_place_url) ? undefined : alreadyReviewedUrl,
           photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
         });
         const emailMessage = invite.text;
 
-        // The gate already offers the private-feedback path, so one link is
-        // enough. STOP is the SMS-native opt-out and what A2P 10DLC expects.
+        // One link, to the private page. STOP is the SMS-native opt-out and what A2P 10DLC expects.
         const smsMessage = fillTemplate(templateFor(location, 'sms'), customer, location, smsReviewLink);
 
         // SMS bills per 160-character segment, so length is a cost signal worth
@@ -621,15 +622,18 @@ serve(async (req) => {
       }
     }
 
-    // --- PHASE 2: SEND REMINDERS ---
+    // --- PHASE 2: THE SECOND MESSAGE ---
+    // The Google invitation for every guest, or a reminder where there is no link.
     if (!specificRequestId) {
-      const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+      // The earliest either kind is due; SQL holds a reminder for three days.
+      const twoDaysAgo = new Date(Date.now() - 47 * 60 * 60 * 1000).toISOString();
       const reminderKeys = await dueCandidates('reminder');
 
       const { data: sentRequests, error: fetchSentError } = await supabase
         .from('review_requests')
         .select(`
           id,
+          status,
           sent_at,
           orders (
             id,
@@ -657,8 +661,8 @@ serve(async (req) => {
             )
           )
         `)
-        .eq('status', 'sent')
-        .lt('sent_at', threeDaysAgo)
+        .in('status', ['sent', 'clicked', 'private_feedback'])
+        .lt('sent_at', twoDaysAgo)
         .in('id', reminderKeys.map(row => row.request_id)).order('id').limit(50);
 
       if (fetchSentError) {
@@ -684,14 +688,15 @@ serve(async (req) => {
 
           for (const request of sentRequests) {
             const requestEvents = eventsMap.get(request.id) || [];
-            const hasClicked = requestEvents.includes('clicked');
-            const hasReminderSent = requestEvents.includes('reminder_sent');
+            const order = request.orders as any;
+            const location = order?.locations;
+            const customer = order?.customers;
+            const googleUrl = publicReviewUrl(location?.google_place_url);
+            const kind = followUpKind({
+              status: request.status, googleUrl, clicked: requestEvents.includes('clicked'),
+            });
 
-            if (!hasClicked && !hasReminderSent) {
-              const order = request.orders as any;
-              const location = order?.locations;
-              const customer = order?.customers;
-
+            if (kind && !requestEvents.includes('reminder_sent')) {
               if (!order || !location || !customer || order.source === 'reviewsail_test') continue;
 
               if (order.checkout_date) {
@@ -699,7 +704,7 @@ serve(async (req) => {
                 const fourteenDaysAgo = addDays(localDateFor(location.timezone), -14);
                 if (checkoutDate && checkoutDate < fourteenDaysAgo) {
                   console.log(`[process-reviews] Expiring reminder for request ${request.id}.`);
-                  await supabase.from('review_requests').update({ status: 'expired' }).eq('id', request.id);
+                  await supabase.from('review_requests').update({ status: 'expired' }).eq('id', request.id).eq('status', 'sent');
                   continue;
                 }
               }
@@ -714,7 +719,7 @@ serve(async (req) => {
 
               const emailLower = customer.email?.toLowerCase();
               if (emailLower && optedOutEmails.has(emailLower)) {
-                await supabase.from('review_requests').update({ status: 'opted_out' }).eq('id', request.id);
+                await supabase.from('review_requests').update({ status: 'opted_out' }).eq('id', request.id).eq('status', 'sent');
                 continue;
               }
 
@@ -724,25 +729,29 @@ serve(async (req) => {
               const code = shortCode(request.id);
               const smsReviewLink = code ? `${appUrl}/r/${code}` : feedbackGateUrl;
 
-              const reminder = composeInviteEmail({
-                template: templateFor(location, 'email'),
-                firstName: customer.first_name || '', lastName: customer.last_name || '',
-                locationName: location.name || '',
-                reviewUrl: feedbackGateUrl, alreadyReviewedUrl, unsubscribeUrl: unsubUrl,
-                reminder: true,
+              const email = {
+                firstName: customer.first_name || '', locationName: location.name || '',
+                alreadyReviewedUrl, unsubscribeUrl: unsubUrl,
                 photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
-              });
+              };
+              const followUp = kind === 'google'
+                ? composeShareEmail({ ...email, googleUrl: googleUrl! })
+                : composeInviteEmail({
+                    ...email, template: templateFor(location, 'email'),
+                    lastName: customer.last_name || '', reviewUrl: feedbackGateUrl, reminder: true,
+                  });
 
               // No "[Reminder]" prefix on SMS — it wastes 11 of 160 characters
               // and reads oddly in a text. The reminder template says it in prose.
               const smsMessage = fillTemplate(
-                templateFor(location, 'sms_reminder'), customer, location, smsReviewLink,
+                secondTextTemplate(templateFor(location, 'sms_reminder'), kind === 'google'),
+                customer, location, kind === 'google' ? googleUrl! : smsReviewLink,
               );
 
               const channels = await sendChannels(
                 order.id, request.id, 'reminder',
-                location, customer, reminder.subject, reminder.text, smsMessage,
-                reminder.html,
+                location, customer, followUp.subject, followUp.text, smsMessage,
+                followUp.html,
               );
               if (!hasAcceptance(channels) || Object.values(channels).some(channel => channel.recordingFailed)) {
                 processedResults.push({ id: request.id, type: 'reminder', status: unsuccessfulStatus(channels), channels });

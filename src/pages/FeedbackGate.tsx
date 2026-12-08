@@ -62,7 +62,10 @@ function GuestFeedbackJourney({ mode, targetId, location, demo }: {
 }) {
   const [sent, setSent] = useState<Sent | null>(null);
   const [followupSaved, setFollowupSaved] = useState(false);
-  const googleUrl = safeReviewUrl(location.google_place_url);
+  // Only on a property's general link (a QR code in the house), where there is no
+  // address to write to later. A guest's own stay link asks about the stay alone;
+  // the Google invitation reaches every such guest by message two days on.
+  const googleUrl = mode === 'property' ? safeReviewUrl(location.google_place_url) : null;
   // A rough stay gets an apology and an offer of contact.
   const rough = sent?.star != null && sent.star <= 3;
   return <div className="space-y-4">
