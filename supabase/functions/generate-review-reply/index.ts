@@ -27,7 +27,8 @@ serve(createReplyHandler({ apiKey }, {
     if (!claude) throw new DraftFailure('key_rejected');
     try {
       const response = await claude.messages.create({
-        model: 'claude-opus-5-5',
+        // Haiku: a few sentences of polite reply need speed, not depth (about $0.0003 a draft).
+        model: 'claude-haiku-5-5',
         max_tokens: 4000,
         // A short reply needs little deliberation; low effort keeps it quick.
         output_config: { effort: 'low' },
