@@ -137,7 +137,7 @@ describe('public feedback journeys', () => {
 
   it('saves a distinct follow-up with a new key and no star rating, including without a recovery email', async () => {
     rpc.mockReturnValueOnce(settled({ data: { ...metadata, recovery_email: null }, error: null }));
-    renderGate(); await screen.findByText('Sea View House'); choose(); submit();
+    renderGate(); await screen.findByText('Sea View House'); choose(4); submit();
     await screen.findByText('Sent to your host');
     fireEvent.change(screen.getByLabelText('Follow-up message'), { target: { value: 'One more detail' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send follow-up' }));
@@ -149,7 +149,7 @@ describe('public feedback journeys', () => {
   });
 
   it('a follow-up failure preserves both earlier success and the follow-up draft', async () => {
-    renderGate(); await screen.findByText('Sea View House'); choose(); submit();
+    renderGate(); await screen.findByText('Sea View House'); choose(4); submit();
     await screen.findByText('Sent to your host');
     fireEvent.change(screen.getByLabelText('Follow-up message'), { target: { value: 'Keep follow-up text' } });
     rpc.mockRejectedValueOnce(new Error('Offline'));
@@ -264,5 +264,54 @@ describe('leaving for Google Maps and coming back', () => {
     view.unmount();
     await open('/feedback-gate?request_id=' + REQUEST_ID);
     expect(field('Your message (optional)')).toHaveValue('');
+  });
+});
+
+describe('after a low rating', () => {
+  const APOLOGY = 'We’re sorry your stay wasn’t right';
+  const ASK = 'Would you like your host to contact you?';
+  const field = (label: string) => screen.getByLabelText(label);
+  const rateAndSend = async (star: number, email = '') => {
+    renderGate(); await screen.findByText('Sea View House');
+    choose(star);
+    if (email) fireEvent.change(field('Email (optional)'), { target: { value: email } });
+    submit(); await screen.findByText('Sent to your host');
+  };
+
+  it.each([1, 2, 3])('apologises and offers contact after %i stars, with Google still offered', async star => {
+    await rateAndSend(star);
+    expect(screen.getByRole('heading', { name: APOLOGY })).toBeVisible();
+    expect(screen.getByRole('heading', { name: ASK })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Review us on Google Maps' })).toBeVisible();
+  });
+
+  it.each([4, 5])('keeps the ordinary follow-up after %i stars', async star => {
+    await rateAndSend(star);
+    expect(screen.queryByRole('heading', { name: APOLOGY })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: ASK })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Add a private follow-up (optional)' })).toBeVisible();
+  });
+
+  it('needs only an email to ask the host to get in touch', async () => {
+    await rateAndSend(2);
+    const ask = screen.getByRole('button', { name: 'Ask my host to contact me' });
+    expect(ask).toBeDisabled();
+    fireEvent.change(field('Your email'), { target: { value: 'sam@example.invalid' } });
+    fireEvent.click(ask);
+    await screen.findByText('Your request is with your host. A reply is not guaranteed.');
+    expect(saves()[1][1]).toMatchObject({
+      p_star_rating: null, p_feedback_text: 'Please contact me about my stay.', p_guest_email: 'sam@example.invalid',
+    });
+    expect(saves()[1][1].p_submission_id).not.toBe(saves()[0][1].p_submission_id);
+  });
+
+  it('sends the guest’s own words when they add some', async () => {
+    await rateAndSend(1, 'sam@example.invalid');
+    // The address already given does not have to be typed twice.
+    expect(field('Your email')).toHaveValue('sam@example.invalid');
+    fireEvent.change(field('Anything to add? (optional)'), { target: { value: 'The shower was cold.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask my host to contact me' }));
+    await screen.findByText('Your request is with your host. A reply is not guaranteed.');
+    expect(saves()[1][1]).toMatchObject({ p_feedback_text: 'The shower was cold.' });
   });
 });

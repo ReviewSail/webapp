@@ -12,6 +12,7 @@ import { GoogleReviewCard } from '../components/guest/GoogleReviewCard';
 import { readFeedbackOutcome, safeReviewUrl, type FeedbackDraft } from '../lib/feedbackSubmission';
 
 type GateMode = 'request' | 'property';
+type Sent = { star: number | null; name: string; email: string };
 type GateContext = { location_id: string; location_name: string | null; google_place_url: string | null; recovery_email: string | null; photo_url?: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -57,9 +58,12 @@ export default function FeedbackGate({ mode = 'request' }: { mode?: GateMode }) 
 function GuestFeedbackJourney({ mode, targetId, location, demo }: {
   mode: GateMode; targetId: string; location: GateContext; demo: boolean;
 }) {
-  const [saved, setSaved] = useState(false);
+  const [sent, setSent] = useState<Sent | null>(null);
   const [followupSaved, setFollowupSaved] = useState(false);
   const googleUrl = safeReviewUrl(location.google_place_url);
+  // A rough stay gets an apology and an offer of contact. Nothing about the
+  // Google card changes with the rating.
+  const rough = sent?.star != null && sent.star <= 3;
   return <div className="space-y-4">
     {demo && <p className="rounded-lg bg-caution-soft p-3 text-sm">Preview mode — nothing is saved or delivered.</p>}
     <PropertyHero title="How was your stay?" name={location.location_name || 'Our Property'} photoUrl={location.photo_url} />
@@ -68,40 +72,51 @@ function GuestFeedbackJourney({ mode, targetId, location, demo }: {
         It never navigates the saving tab or claims that a review was posted. */}
     {googleUrl && <GoogleReviewCard url={googleUrl} />}
 
-    {!saved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} onSaved={() => setSaved(true)} />
+    {!sent ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} onSaved={setSent} />
       : <>
-        <section role="status" className="rounded-2xl border border-line bg-card text-card-foreground p-6 space-y-2">
-          <CheckCircle2 className="h-7 w-7 text-positive" aria-hidden="true" />
-          <h2 className="text-xl font-semibold">{demo ? 'Preview complete' : 'Sent to your host'}</h2>
+        <section role="status" className="space-y-2 rounded-2xl border border-line bg-card p-6 text-card-foreground">
+          <p className="flex items-center gap-2 text-sm font-semibold text-positive">
+            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            <span>{demo ? 'Preview complete' : 'Sent to your host'}</span>
+          </p>
+          {rough && <h2 className="text-balance text-xl font-semibold text-ink">We’re sorry your stay wasn’t right</h2>}
           <p className="text-sm text-ink-muted">{demo ? 'No feedback was saved in preview mode.' : 'Your host can read it in their ReviewSail inbox. This does not post a Google review.'}</p>
         </section>
-        {!followupSaved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} followup onSaved={() => setFollowupSaved(true)} />
-          : <p role="status" className="rounded-2xl border border-line bg-card text-card-foreground p-6">{demo ? 'Follow-up preview complete; nothing saved.' : 'Follow-up saved for the property to review. A response is not guaranteed.'}</p>}
+        {!followupSaved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} followup
+            contact={rough} defaults={sent} onSaved={() => setFollowupSaved(true)} />
+          : <p role="status" className="rounded-2xl border border-line bg-card p-6 text-card-foreground">
+            {demo ? 'Follow-up preview complete; nothing saved.'
+              : rough ? 'Your request is with your host. A reply is not guaranteed.'
+                : 'Follow-up saved for the property to review. A response is not guaranteed.'}
+          </p>}
       </>}
   </div>;
 }
 
-function FeedbackForm({ mode, targetId, demo, primary, followup = false, onSaved }: {
-  mode: GateMode; targetId: string; demo: boolean; primary: boolean; followup?: boolean; onSaved: () => void;
+function FeedbackForm({ mode, targetId, demo, primary, followup = false, contact = false, defaults, onSaved }: {
+  mode: GateMode; targetId: string; demo: boolean; primary: boolean; followup?: boolean;
+  /** The follow-up asks to be contacted: an email is needed and a message is not. */
+  contact?: boolean; defaults?: Sent; onSaved: (sent: Sent) => void;
 }) {
   const prefix = followup ? 'followup' : 'feedback';
   const draftKey = `reviewsail:note:${mode}:${targetId}:${prefix}`;
   const [draft] = useState(() => readDraft(draftKey));
   const [star, setStar] = useState<number | null>(draft.star);
   const [text, setText] = useState(draft.text);
-  const [name, setName] = useState(draft.name);
-  const [email, setEmail] = useState(draft.email);
+  const [name, setName] = useState(draft.name || defaults?.name || '');
+  const [email, setEmail] = useState(draft.email || defaults?.email || '');
+  const incomplete = !followup ? star === null : contact ? !email.trim() : !text.trim();
   useEffect(() => writeDraft(draftKey, { star, text, name, email }), [draftKey, star, text, name, email]);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [error, setError] = useState('');
   const inFlight = useRef(false);
   const attempt = useRef<{ id: string; draft: FeedbackDraft } | null>(null);
-  const finish = () => { writeDraft(draftKey, null); onSaved(); };
+  const finish = () => { writeDraft(draftKey, null); onSaved({ star, name: name.trim(), email: email.trim() }); };
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (inFlight.current || (!followup && star === null) || (followup && !text.trim())) return;
+    if (inFlight.current || incomplete) return;
     inFlight.current = true;
     setBusy(true);
     setError('');
@@ -109,7 +124,8 @@ function FeedbackForm({ mode, targetId, demo, primary, followup = false, onSaved
       if (demo) { finish(); return; }
       // An uncertain attempt freezes this exact payload and key until its
       // acknowledgement is recovered. No auto-retry or fresh key on timeout.
-      attempt.current ??= { id: crypto.randomUUID(), draft: { star: followup ? null : star, text: text.trim(), name: name.trim(), email: email.trim() } };
+      const message = text.trim() || (contact ? 'Please contact me about my stay.' : '');
+      attempt.current ??= { id: crypto.randomUUID(), draft: { star: followup ? null : star, text: message, name: name.trim(), email: email.trim() } };
       const current = attempt.current;
       // EGRESS-COST: low — one idempotent save, one small outcome; no global refresh.
       const { data, error: saveError } = await supabase.rpc('submit_guest_feedback_v2', {
@@ -132,8 +148,13 @@ function FeedbackForm({ mode, targetId, demo, primary, followup = false, onSaved
   }
 
   return <section className="rounded-2xl border border-line bg-card text-card-foreground p-6 space-y-4">
-    <h2 className="text-lg font-semibold text-ink">{followup ? 'Add a private follow-up (optional)' : 'A private note to your host'}</h2>
-    <p className="text-sm text-ink-muted">Say thank you, or tell them what could be better. Only your host sees it. It isn’t posted on Google.</p>
+    <h2 className="text-balance text-lg font-semibold text-ink">
+      {contact ? 'Would you like your host to contact you?' : followup ? 'Add a private follow-up (optional)' : 'A private note to your host'}
+    </h2>
+    <p className="text-sm text-ink-muted">
+      {contact ? 'Leave your email and your host can get back to you. A reply is not guaranteed.'
+        : 'Say thank you, or tell them what could be better. Only your host sees it. It isn’t posted on Google.'}
+    </p>
     <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
       {!followup && <fieldset disabled={busy || uncertain} className="space-y-2">
         <legend className="text-sm font-medium">Your rating</legend>
@@ -146,8 +167,8 @@ function FeedbackForm({ mode, targetId, demo, primary, followup = false, onSaved
         </div>
       </fieldset>}
       <div>
-        <label htmlFor={prefix + '-text'} className="text-sm font-medium">{followup ? 'Follow-up message' : 'Your message (optional)'}</label>
-        <textarea id={prefix + '-text'} rows={4} maxLength={4000} required={followup} readOnly={busy || uncertain}
+        <label htmlFor={prefix + '-text'} className="text-sm font-medium">{contact ? 'Anything to add? (optional)' : followup ? 'Follow-up message' : 'Your message (optional)'}</label>
+        <textarea id={prefix + '-text'} rows={4} maxLength={4000} required={followup && !contact} readOnly={busy || uncertain}
           value={text} onChange={event => setText(event.target.value)}
           className="mt-1 w-full rounded-lg border border-line bg-background p-3 text-sm" />
       </div>
@@ -155,16 +176,16 @@ function FeedbackForm({ mode, targetId, demo, primary, followup = false, onSaved
         <div><label htmlFor={prefix + '-name'} className="text-sm font-medium">Your name (optional)</label>
           <input id={prefix + '-name'} maxLength={200} readOnly={busy || uncertain} value={name} onChange={event => setName(event.target.value)}
             className="mt-1 min-h-11 w-full rounded-lg border border-line bg-background px-3 text-sm" /></div>
-        <div><label htmlFor={prefix + '-email'} className="text-sm font-medium">Email (optional)</label>
-          <input id={prefix + '-email'} type="email" maxLength={320} readOnly={busy || uncertain} value={email} onChange={event => setEmail(event.target.value)}
+        <div><label htmlFor={prefix + '-email'} className="text-sm font-medium">{contact ? 'Your email' : 'Email (optional)'}</label>
+          <input id={prefix + '-email'} type="email" required={contact} maxLength={320} readOnly={busy || uncertain} value={email} onChange={event => setEmail(event.target.value)}
             className="mt-1 min-h-11 w-full rounded-lg border border-line bg-background px-3 text-sm" /></div>
       </div>
       {error && <p role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
       {uncertain && <p className="text-sm text-ink-muted">Your text is kept here unchanged while we check the original submission. Keep this tab open.</p>}
-      <button type="submit" disabled={busy || (!followup && star === null) || (followup && !text.trim())}
+      <button type="submit" disabled={busy || incomplete}
         className={cn('min-h-12 w-full rounded-xl px-4 py-3 font-semibold disabled:opacity-50',
           primary ? 'guest-cta' : 'border-2 border-brand-600 text-brand-700')}>
-        {busy ? 'Saving…' : uncertain ? 'Retry same submission' : followup ? 'Send follow-up' : 'Send to my host'}
+        {busy ? 'Saving…' : uncertain ? 'Retry same submission' : contact ? 'Ask my host to contact me' : followup ? 'Send follow-up' : 'Send to my host'}
       </button>
     </form>
   </section>;
