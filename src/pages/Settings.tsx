@@ -1,4 +1,5 @@
 import { CheckinSettings, type ScheduleMode } from '../components/settings/CheckinSettings';
+import { ReviewLinkField } from '../components/settings/ReviewLinkHelp';
 import { useState, useEffect, useMemo } from 'react';
 import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
 import { TIMEZONES, browserTimezone, formatHourInZone } from '../lib/timezones';
@@ -383,8 +384,9 @@ export default function SettingsPage() {
               </div>
             {activeLoc && <PropertyPhotoField key={activeLoc.id} property={activeLoc} />}
             <div>
-              <label className="block text-xs font-bold text-ink mb-1">Google Review Link</label>
+              <ReviewLinkField htmlFor="google-review-link">
               <input
+                id="google-review-link"
                 type="text"
                 value={googleUrl}
                 onChange={(e) => setGoogleUrl(e.target.value)}
@@ -418,6 +420,7 @@ export default function SettingsPage() {
                   <span>Preview what guests see</span>
                 </a>
               )}
+              </ReviewLinkField>
             </div>
 
             <div>

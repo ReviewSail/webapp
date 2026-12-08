@@ -113,7 +113,7 @@ export const assessGoogleReviewUrl = (input: string): GoogleUrlAssessment => {
       normalized: value,
       opensReviewComposer: false,
       message:
-        'This opens your Google profile, not the review box — guests have to find "Write a review" themselves, and many won\'t. For a direct link, open Google Business Profile and use "Ask for reviews".',
+        'This opens your Google profile, not the review box — guests have to find "Write a review" themselves, and many won\'t. For the direct link, follow “How to get this link”.',
     };
   }
 

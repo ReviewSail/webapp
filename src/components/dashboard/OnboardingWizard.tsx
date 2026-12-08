@@ -8,6 +8,7 @@ import { useReviewSail, type Location } from '../../context/ReviewSailContext';
 import { useAuth } from '../../context/AuthContext';
 import { isAdmin } from '../../lib/roles';
 import { assessGoogleReviewUrl } from '../../lib/googleReviewUrl';
+import { ReviewLinkSteps } from '../settings/ReviewLinkHelp';
 import { TIMEZONES, browserTimezone, friendlyTimezone, friendlySendHour } from '../../lib/timezones';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
@@ -148,7 +149,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             <div className="space-y-1.5"><label htmlFor="onboarding-google" className="block text-sm font-medium text-ink">Google review link (optional)</label><input id="onboarding-google" value={googleUrl} onChange={event => setGoogleUrl(event.target.value)} placeholder="https://g.page/r/…/review" className={inputClass} aria-invalid={assessment.kind === 'invalid' || !!error} aria-describedby={error ? 'setup-error' : undefined} /></div>
             {googleUrl.trim() && assessment.message && <p className={cn('text-sm', assessment.opensReviewComposer ? 'text-positive' : assessment.kind === 'invalid' ? 'text-critical' : 'text-ink-muted')}>{assessment.message}</p>}
             {assessment.normalized && !['empty', 'invalid'].includes(assessment.kind) && <a href={assessment.normalized} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">Preview what guests see <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>}
-            <details className="text-sm text-ink-muted"><summary className="cursor-pointer font-medium text-ink">How do I find my review link?</summary><ol className="mt-3 list-decimal space-y-2 pl-5"><li>Open Google Business Profile and select your property.</li><li>Choose “Ask for reviews” and copy the link.</li><li>Paste the link above.</li></ol></details>
+            <details className="text-sm text-ink-muted"><summary className="cursor-pointer font-medium text-ink">How to get this link</summary><div className="mt-3 rounded-xl border border-line bg-canvas p-4 leading-relaxed"><ReviewLinkSteps /></div></details>
           </>}
           {step === 3 && <CheckinSettings enabled={enabled} setEnabled={setEnabled} mode={mode} setMode={setMode}
             arrival={arrival} setArrival={setArrival} timezone={timezone} legacyDay={location.midstayDay ?? 2}

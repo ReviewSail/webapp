@@ -1,0 +1,88 @@
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { ExternalLink, Info, X } from 'lucide-react';
+
+/**
+ * How an owner gets the link that opens Google's review box. Two routes: one
+ * for owners who manage the property's Google profile, one that needs no access
+ * (a Place ID, which the review link field turns into the direct link).
+ * Button names follow Google's help page (support.google.com/business/answer/16816815).
+ */
+export const BUSINESS_PROFILE_URL = 'https://business.google.com/reviews';
+export const PLACE_ID_FINDER_URL =
+  'https://developers.google.com/maps/documentation/javascript/examples/places-placeid-finder';
+export const HELP_TITLE = 'How to get this link';
+
+const NewTabLink = ({ href, children }: { href: string; children: ReactNode }) => (
+  <a href={href} target="_blank" rel="noopener noreferrer"
+    className="inline-flex items-center gap-1 font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700">
+    {children}<ExternalLink className="h-3 w-3" aria-hidden="true" />
+  </a>
+);
+
+const Route = ({ title, note, children }: { title: string; note: string; children: ReactNode }) => (
+  <div>
+    <p className="font-semibold text-ink">{title}</p>
+    <p className="mt-0.5 text-ink-muted">{note}</p>
+    <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-ink">{children}</ol>
+  </div>
+);
+
+/** The two routes and the check, shared by Settings and the setup steps. */
+export const ReviewLinkSteps = () => (
+  <>
+    <div className="grid gap-5 sm:grid-cols-2">
+      <Route title="I manage the property on Google" note="Use a computer; this doesn’t work on a phone.">
+        <li>Open <NewTabLink href={BUSINESS_PROFILE_URL}>Google Business Profile</NewTabLink> and sign in.</li>
+        <li>Choose “Read reviews”, then “Get more reviews”.</li>
+        <li>Choose “Copy” and paste the link in the box above.</li>
+      </Route>
+      <Route title="I don’t manage it on Google" note="No sign-in needed.">
+        <li>Open Google’s <NewTabLink href={PLACE_ID_FINDER_URL}>Place ID Finder</NewTabLink>.</li>
+        <li>Type your property’s name in the map’s search box and choose it.</li>
+        <li>Copy the code after “Place ID” (it starts with ChIJ) and paste it in the box above.</li>
+      </Route>
+    </div>
+    <p className="mt-4 border-t border-line pt-3 text-ink-muted">
+      Then choose “Preview what guests see”. The right link opens Google’s review box with stars.
+    </p>
+  </>
+);
+
+/**
+ * The field's label with an (i) button. The steps open under the box (the
+ * children), because they tell the owner to paste "in the box above".
+ */
+export function ReviewLinkField({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const close = () => { setOpen(false); button.current?.focus(); };
+
+  return (
+    <>
+      <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <label htmlFor={htmlFor} className="text-xs font-bold text-ink">Google Review Link</label>
+        <button ref={button} type="button" onClick={() => setOpen(value => !value)}
+          aria-expanded={open} aria-controls={panelId}
+          className={`inline-flex items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
+            open ? 'bg-brand-600 text-white' : 'text-brand-600 hover:bg-brand-50'}`}>
+          <Info className="h-4 w-4" aria-hidden="true" />
+          {HELP_TITLE}
+        </button>
+      </div>
+      {children}
+      {open && (
+        <section id={panelId} aria-label={HELP_TITLE}
+          onKeyDown={event => { if (event.key === 'Escape') close(); }}
+          className="relative mt-2 rounded-xl border border-line bg-canvas p-4 pr-10 text-sm leading-relaxed">
+          <button type="button" onClick={close} aria-label="Close"
+            className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-line/50 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <p className="mb-3 font-semibold text-ink">Get the link that opens Google’s review box</p>
+          <ReviewLinkSteps />
+        </section>
+      )}
+    </>
+  );
+}
