@@ -1,10 +1,10 @@
 /** The same invitation for every guest, whatever they rated: Google's rules forbid choosing. */
-export function GoogleReviewCard({ url }: { url: string }) {
+export function GoogleReviewCard({ url, onOpen }: { url: string; onOpen?: () => void }) {
   return (
     <section className="space-y-3 rounded-2xl border border-line bg-card p-5 text-card-foreground shadow-xl sm:p-6">
       <h2 className="text-lg font-semibold text-ink">Help the next guest</h2>
       <p className="text-sm text-ink-muted">Tell them honestly how your stay was.</p>
-      <a href={url} target="_blank" rel="noopener noreferrer"
+      <a href={url} target="_blank" rel="noopener noreferrer" onClick={onOpen}
         className="google-cta relative flex h-12 w-full items-center justify-center whitespace-nowrap rounded-full pl-11 pr-2 text-sm font-medium min-[360px]:text-[15px]">
         <span className="absolute left-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-white">
           <GoogleG />

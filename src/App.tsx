@@ -17,6 +17,7 @@ const Feedback = lazy(() => import("./pages/Feedback"));
 const AlreadyReviewed = lazy(() => import("./pages/AlreadyReviewed"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const FeedbackGate = lazy(() => import("./pages/FeedbackGate"));
+const GoogleRedirect = lazy(() => import("./pages/GoogleRedirect"));
 const ReviewReply = lazy(() => import("./pages/ReviewReply"));
 const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 const Inbox = lazy(() => import("./pages/Inbox"));
@@ -93,6 +94,8 @@ function AppRoutes() {
           guest list exists: Airbnb and Booking.com never release a usable
           guest email, so a poster is the only thing that reaches those guests. */}
       <Route path="/p/:code" element={<FeedbackGate mode="property" />} />
+      {/* The Google button in the reminder email: records the tap, then opens Google. */}
+      <Route path="/g/:code" element={<GoogleRedirect />} />
       <Route path="/already-reviewed" element={<AlreadyReviewed />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/login" element={<Login />} />

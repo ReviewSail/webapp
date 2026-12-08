@@ -56,7 +56,7 @@ describe('public feedback journeys', () => {
     });
 
   // Google forbids asking only happy guests, so every rating gets the same page.
-  it.each([1, 2, 3, 4, 5])('offers the same public review link before sending, and drops it once sent, after %i stars', async star => {
+  it.each([1, 2, 3, 4, 5])('offers the same public review link before and after sending, after %i stars', async star => {
     renderGate(); await screen.findByText('Sea View House');
     const link = screen.getByRole('link', { name: 'Review us on Google Maps' });
     expect(link).toHaveAttribute('href', metadata.google_place_url);
@@ -66,9 +66,11 @@ describe('public feedback journeys', () => {
     expect(saves()).toHaveLength(0); // Rating selection neither saves nor redirects.
     expect(screen.getByRole('link', { name: 'Review us on Google Maps' })).toBe(link);
     submit(); await screen.findByText('Sent to your host');
-    expect(screen.queryByRole('link', { name: 'Review us on Google Maps' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Google/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review us on Google Maps' })).toHaveAttribute('href', metadata.google_place_url);
     expect(screen.getByText('It’s in your host’s private inbox.')).toBeVisible();
+    // The QR page has no guest behind it, so nothing is recorded.
+    fireEvent.click(screen.getByRole('link', { name: 'Review us on Google Maps' }));
+    expect(rpc).not.toHaveBeenCalledWith('record_google_tap', expect.anything());
     expect(saves()[0][1]).toMatchObject({ p_star_rating: star, p_feedback_text: null });
   });
 
@@ -281,12 +283,14 @@ describe('after a low rating', () => {
     submit(); await screen.findByText('Sent to your host');
   };
 
-  it.each([1, 2, 3])('apologises and offers contact after %i stars, with no public review beside it', async star => {
+  it.each([1, 2, 3])('apologises and offers contact after %i stars, ahead of the same Google invitation', async star => {
     await rateAndSend(star);
     expect(screen.getByRole('heading', { name: APOLOGY })).toBeVisible();
     expect(screen.getByRole('heading', { name: ASK })).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Review us on Google Maps' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ask my host to contact me' }).className).toContain('guest-cta');
+    const ask = screen.getByRole('button', { name: 'Ask my host to contact me' });
+    expect(ask.className).toContain('guest-cta');
+    const google = screen.getByRole('link', { name: 'Review us on Google Maps' });
+    expect(ask.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it.each([4, 5])('keeps the ordinary follow-up after %i stars', async star => {
@@ -404,23 +408,51 @@ it('says only where the Google button goes', async () => {
   expect(screen.getByText('Opens Google Maps')).toBeVisible();
 });
 
-// "You first, Google later": a guest with their own stay link gets the Google
-// invitation by message two days on, so this page asks only about the stay.
+// A guest's own stay link: the note first, then the same Google invitation for
+// every rating. Google bans asking only happy guests.
 describe('the page behind a guest’s own stay link', () => {
   const paths = ['/feedback-gate?request_id=' + REQUEST_ID, '/feedback?request_id=' + REQUEST_ID, '/r/' + encodeShortId(REQUEST_ID)];
   const open = async (path = paths[0]) => { renderGate(path); await screen.findByText('Sea View House'); };
+  const taps = () => rpc.mock.calls.filter(call => call[0] === 'record_google_tap');
 
-  it.each(paths)('never mentions Google at %s', async path => {
+  it.each(paths)('mentions no Google before the note is sent, at %s', async path => {
     await open(path);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.queryByText(/Google/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send to my host' }).className).toContain('guest-cta');
   });
 
-  it.each([1, 2, 3, 4, 5])('still names no public review after %i stars', async star => {
+  it.each([1, 2, 3, 4, 5])('offers the same Google invitation once the note is sent, after %i stars', async star => {
     await open(); choose(star); submit();
     await screen.findByText('Sent to your host');
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Review us on Google Maps' });
+    expect(link).toHaveAttribute('href', metadata.google_place_url);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('heading', { name: 'Help the next guest' })).toBeVisible();
+  });
+
+  it('puts Google straight after the thank-you for a happy guest', async () => {
+    await open(); choose(5); submit();
+    const thanks = await screen.findByText('Sent to your host');
+    const google = screen.getByRole('link', { name: 'Review us on Google Maps' });
+    const more = screen.getByRole('button', { name: 'Send follow-up' });
+    expect(thanks.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(google.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // One filled button: Google. Adding more is the quieter choice.
+    expect(more.className).not.toContain('cta');
+  });
+
+  it('records a tap on the Google button, so no reminder follows', async () => {
+    await open(); choose(4); submit();
+    await screen.findByText('Sent to your host');
+    fireEvent.click(screen.getByRole('link', { name: 'Review us on Google Maps' }));
+    expect(taps()).toEqual([['record_google_tap', { p_request_id: REQUEST_ID }]]);
+  });
+
+  it('offers no Google when the property has no link', async () => {
+    rpc.mockReturnValueOnce(settled({ data: { ...metadata, google_place_url: null }, error: null }));
+    await open(); choose(5); submit();
+    await screen.findByText('Sent to your host');
     expect(screen.queryByText(/Google/)).not.toBeInTheDocument();
   });
 });

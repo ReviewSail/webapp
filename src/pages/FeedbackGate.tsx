@@ -62,22 +62,26 @@ function GuestFeedbackJourney({ mode, targetId, location, demo }: {
 }) {
   const [sent, setSent] = useState<Sent | null>(null);
   const [followupSaved, setFollowupSaved] = useState(false);
-  // Only on a property's general link (a QR code in the house), where there is no
-  // address to write to later. A guest's own stay link asks about the stay alone;
-  // the Google invitation reaches every such guest by message two days on.
-  const googleUrl = mode === 'property' ? safeReviewUrl(location.google_place_url) : null;
+  const googleUrl = safeReviewUrl(location.google_place_url);
+  // A guest's own stay link asks about the stay first. The QR page in the house
+  // has no guest to write to later, so it offers Google from the start.
+  const offerGoogle = !!googleUrl && (mode === 'property' || !!sent);
+  // A tap means no reminder next morning. Never delays opening Google.
+  const recordTap = mode === 'request' && !demo
+    ? () => { void Promise.resolve(supabase.rpc('record_google_tap', { p_request_id: targetId })).catch(() => undefined); }
+    : undefined;
+  const google = offerGoogle && <GoogleReviewCard url={googleUrl!} onOpen={recordTap} />;
   // A rough stay gets an apology and an offer of contact.
   const rough = sent?.star != null && sent.star <= 3;
   return <div className="space-y-4">
     {demo && <p className="rounded-lg bg-caution-soft p-3 text-sm">Preview mode — nothing is saved or delivered.</p>}
     <PropertyHero title="How was your stay?" name={location.location_name || 'Our Property'} photoUrl={location.photo_url} />
 
-    {/* Offered to everyone until a note is sent, then to no one. Never show it
-        by rating: Google bans asking only happy guests for reviews.
-        It never navigates the saving tab or claims that a review was posted. */}
-    {googleUrl && !sent && <GoogleReviewCard url={googleUrl} />}
+    {/* The same invitation for every rating: Google bans asking only happy
+        guests. It opens in a new tab and never claims a review was posted. */}
+    {!sent && google}
 
-    {!sent ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} onSaved={setSent} />
+    {!sent ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!offerGoogle} onSaved={setSent} />
       : <>
         <section role="status" className="space-y-2 rounded-2xl border border-line bg-card p-5 text-card-foreground sm:p-6">
           <p className="flex items-center gap-2 text-sm font-semibold text-positive">
@@ -87,13 +91,16 @@ function GuestFeedbackJourney({ mode, targetId, location, demo }: {
           {rough && <h2 className="text-balance text-xl font-semibold text-ink">Sorry about your stay</h2>}
           <p className="text-sm text-ink-muted">{demo ? 'No feedback was saved in preview mode.' : 'It’s in your host’s private inbox.'}</p>
         </section>
-        {!followupSaved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary followup
+        {/* After a rough stay, the offer of a reply comes before Google. */}
+        {!rough && google}
+        {!followupSaved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={rough || !offerGoogle} followup
             contact={rough} defaults={sent} onSaved={() => setFollowupSaved(true)} />
           : <p role="status" className="rounded-2xl border border-line bg-card p-5 text-card-foreground sm:p-6">
             {demo ? 'Follow-up preview complete; nothing saved.'
               : rough ? 'Your request is with your host. A reply is not guaranteed.'
                 : 'Follow-up saved for the property to review. A response is not guaranteed.'}
           </p>}
+        {rough && google}
       </>}
   </div>;
 }
