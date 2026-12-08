@@ -1,335 +1,151 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState } from 'react';
+import { Check, Copy, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { useReviewSail } from '../context/ReviewSailContext';
-import { Sparkles, Copy, RotateCcw, RefreshCw, AlertCircle, CheckCircle, FileText } from 'lucide-react';
+import { PageHeader } from '../components/ui/PageHeader';
 
-const REVIEW_TOPICS = [
-  { value: '5-star-comments', label: '5-star with comments' },
-  { value: '5-star-no-text', label: '5-star no text' },
-  { value: 'staff-praise', label: 'Staff praise' },
-  { value: 'cleanliness-praise', label: 'Cleanliness praise' },
-  { value: 'location-amenities', label: 'Location / amenities praise' },
-  { value: '3-star-mixed', label: '3-star mixed review' },
-  { value: 'cleanliness-complaint', label: 'Cleanliness complaint' },
-  { value: 'noise-complaint', label: 'Noise complaint' },
-  { value: 'service-complaint', label: 'Service complaint' },
-  { value: 'inaccurate-unfair', label: 'Inaccurate / unfair review' },
-];
-
-const TONES = [
+type Tone = 'warm' | 'professional' | 'short';
+const TONES: { value: Tone; label: string }[] = [
   { value: 'warm', label: 'Warm' },
   { value: 'professional', label: 'Professional' },
-  { value: 'concise', label: 'Concise' },
+  { value: 'short', label: 'Short' },
 ];
 
-const TEMPLATES: Record<string, { email: string; sms: string }> = {
-  '5-star-comments': {
-    email: 'Thank the guest for their kind words. Mention specific positive feedback they provided. Reiterate your commitment to excellence. Close with a warm invitation to return.',
-    sms: 'Express gratitude for the positive review. Briefly reference their highlighted points. Invite them back.'
-  },
-  '5-star-no-text': {
-    email: 'Thank the guest for the perfect rating. Express that you are glad they enjoyed their stay. Extend an invitation to return.',
-    sms: 'Thank you for the 5-star rating! We hope to welcome you back soon.'
-  },
-  'staff-praise': {
-    email: 'Thank the guest for specifically mentioning the team. Share that the staff will be delighted to hear this. Emphasize that personal service is a priority.',
-    sms: 'Thank you for recognizing our team! We will share your kind words with them. See you again!'
-  },
-  'cleanliness-praise': {
-    email: "Acknowledge the guest's appreciation for cleanliness. Explain that hygiene is a top priority. Reassure them that standards remain high.",
-    sms: 'Thank you for highlighting our cleanliness. We take great pride in it. Hope to host you again!'
-  },
-  'location-amenities': {
-    email: 'Thank the guest for appreciating the location and amenities. Mention any specific amenities they enjoyed. Invite them to explore more next time.',
-    sms: 'So glad you enjoyed our location and amenities! We look forward to your next visit.'
-  },
-  '3-star-mixed': {
-    email: 'Acknowledge both positive and negative points mentioned. Apologize for any shortcomings. Thank them for their balanced feedback and offer to discuss further offline.',
-    sms: 'Thank you for your honest review. We apologize for any issues. Please reach out to us directly so we can make things right.'
-  },
-  'cleanliness-complaint': {
-    email: 'Sincerely apologize for the cleanliness concern. Explain that this does not meet our usual standards. Assure the guest that the team has been alerted. Offer offline follow-up.',
-    sms: 'We are very sorry for the cleanliness issue. This is not our standard. Please contact us directly so we can address it.'
-  },
-  'noise-complaint': {
-    email: 'Apologize for the noise disruption. Explain that guest comfort is paramount. Mention that the team will review the situation. Suggest offline contact for further resolution.',
-    sms: 'We apologize for the noise disturbance. We take such matters seriously. Please reach out to us so we can learn more.'
-  },
-  'service-complaint': {
-    email: "Apologize sincerely for the service shortfall. Acknowledge the guest's frustration. Confirm that the matter has been escalated. Offer offline follow-up.",
-    sms: 'We truly apologize for the poor service. This is not the experience we aim to provide. Please contact us so we can make it right.'
-  },
-  'inaccurate-unfair': {
-    email: 'Acknowledge the feedback respectfully. Clarify any inaccuracies without being defensive. Reaffirm your commitment to improvement. Leave the door open for further dialogue.',
-    sms: 'Thank you for sharing your perspective. We value all feedback and are always improving. If you would like to discuss further, please reach out.'
-  },
-};
+const NOT_ON = 'Reply drafts are not switched on yet. Ask your ReviewSail admin to add the Claude key.';
+
+/** The function answers errors as { error, code }; supabase-js keeps that body in error.context. */
+async function problemText(error: any): Promise<string> {
+  try {
+    const body = await error?.context?.clone?.().json();
+    if (body?.code === 'not_configured') return NOT_ON;
+    if (typeof body?.error === 'string' && body.error) return body.error;
+  } catch { /* not JSON */ }
+  return 'The reply could not be written. Check your connection and try again.';
+}
+
+const choice = (active: boolean) => `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+  active ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line bg-card text-ink-muted hover:bg-canvas'}`;
 
 export default function ReviewReply() {
   const { activeLocationId, locations } = useReviewSail();
-  const activeLoc = locations.find(l => l.id === activeLocationId);
+  const property = locations.find(location => location.id === activeLocationId);
 
   const [reviewText, setReviewText] = useState('');
-  const [topic, setTopic] = useState(REVIEW_TOPICS[0].value);
-  const [tone, setTone] = useState('warm');
+  const [rating, setRating] = useState<number | null>(null);
+  const [tone, setTone] = useState<Tone>('warm');
   const [draft, setDraft] = useState('');
-  const [generating, setGenerating] = useState(false);
-  const [error, setError] = useState('');
+  const [writing, setWriting] = useState(false);
+  const [problem, setProblem] = useState('');
   const [copied, setCopied] = useState(false);
-  const draftRef = useRef<HTMLTextAreaElement>(null);
 
-  const template = TEMPLATES[topic] || TEMPLATES['5-star-comments'];
-
-  const handleGenerate = useCallback(async () => {
-    if (!reviewText.trim()) {
-      setError('Please paste the review text first.');
-      return;
-    }
-    setGenerating(true);
-    setError('');
-    setDraft('');
-
+  const write = async () => {
+    if (!reviewText.trim() || !activeLocationId) return;
+    setWriting(true);
+    setProblem('');
+    setCopied(false);
     try {
-      const hotelName = activeLoc?.name || 'Our Hotel';
-      const templateGuidance = `Email template: ${template.email}\nSMS template: ${template.sms}`;
-      const { data, error: invokeError } = await supabase.functions.invoke('generate-review-reply', {
-        body: {
-          reviewText: reviewText.trim(),
-          topic: REVIEW_TOPICS.find(t => t.value === topic)?.label || topic,
-          tone,
-          hotelName,
-          templateGuidance,
-        },
+      const { data, error } = await supabase.functions.invoke('generate-review-reply', {
+        body: { locationId: activeLocationId, reviewText: reviewText.trim(), rating, tone },
       });
-
-      if (invokeError) throw invokeError;
-      if (data.error) throw new Error(data.error);
-
-      setDraft(data.draft || '');
-    } catch (err: any) {
-      setError(err.message || 'Failed to generate draft. Please try again.');
+      if (error) setProblem(await problemText(error));
+      else if (data?.draft) setDraft(data.draft);
+      else setProblem('The reply could not be written. Try again.');
+    } catch {
+      setProblem('The reply could not be written. Check your connection and try again.');
     } finally {
-      setGenerating(false);
+      setWriting(false);
     }
-  }, [reviewText, topic, tone, activeLoc?.name, template]);
+  };
 
-  const handleCopy = useCallback(async () => {
-    if (!draft) return;
+  const copy = async () => {
     try {
       await navigator.clipboard.writeText(draft);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 2500);
     } catch {
-      // Fallback for older browsers
-      if (draftRef.current) {
-        draftRef.current.select();
-        document.execCommand('copy');
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
+      setProblem('Copying did not work here. Select the reply and copy it by hand.');
     }
-  }, [draft]);
+  };
 
-  const handleReset = useCallback(() => {
-    setReviewText('');
-    setTopic(REVIEW_TOPICS[0].value);
-    setTone('warm');
-    setDraft('');
-    setError('');
-    setCopied(false);
-  }, []);
+  const startOver = () => {
+    setReviewText(''); setRating(null); setTone('warm'); setDraft(''); setProblem(''); setCopied(false);
+  };
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-ink">Review Replies</h1>
-        <p className="text-sm text-ink-muted mt-1">
-          Paste a Google review, select a topic and tone, then generate an AI draft reply.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title="Review replies" description="Paste a Google review and get a reply ready to post." />
 
-      {/* Input Card */}
-      <div className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-5">
-        <div className="flex items-center space-x-3">
-          <div className="p-2.5 bg-brand-50 rounded-xl">
-            <FileText className="h-5 w-5 text-brand-600" />
+      <section aria-label="The review" className="space-y-5 rounded-xl border border-line bg-card p-5 sm:p-6">
+        {property && <p className="text-sm text-ink-muted">Replying as <span className="font-medium text-ink">{property.name}</span></p>}
+
+        <div>
+          <label htmlFor="review-text" className="block text-sm font-medium text-ink">The guest’s review</label>
+          <textarea id="review-text" rows={5} value={reviewText} maxLength={4000}
+            onChange={event => setReviewText(event.target.value)}
+            placeholder="Paste the review here…"
+            className="mt-1.5 w-full resize-y rounded-lg border border-line bg-card px-3 py-2.5 text-sm focus:border-brand-500 focus:ring-brand-500" />
+          <p className="mt-1 text-xs text-ink-muted">The reply comes back in the same language as the review.</p>
+        </div>
+
+        <div className="flex flex-wrap gap-x-10 gap-y-5">
+          <div>
+            <p id="stars-label" className="text-sm font-medium text-ink">Stars they gave (optional)</p>
+            <div role="radiogroup" aria-labelledby="stars-label" className="mt-1.5 flex gap-1">
+              {[1, 2, 3, 4, 5].map(stars => (
+                <button key={stars} type="button" role="radio" aria-checked={rating === stars}
+                  aria-label={`${stars} ${stars === 1 ? 'star' : 'stars'}`}
+                  onClick={() => setRating(rating === stars ? null : stars)}
+                  className="rounded-md p-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                  <Star aria-hidden="true" className={`h-6 w-6 ${rating !== null && stars <= rating ? 'fill-star text-star' : 'text-line'}`} />
+                </button>
+              ))}
+            </div>
           </div>
           <div>
-            <h2 className="text-lg font-bold text-ink">Review Details</h2>
-            <p className="text-xs text-ink-muted">Paste the full review text you want to reply to.</p>
-          </div>
-        </div>
-
-        {/* Hotel name display */}
-        {activeLoc?.name && (
-          <div className="bg-canvas rounded-lg px-3 py-2 text-xs text-ink-muted">
-            Replying as <span className="font-semibold text-ink">{activeLoc.name}</span>
-          </div>
-        )}
-
-        {/* Review text */}
-        <div>
-          <label className="block text-xs font-bold text-ink mb-1">Review Text</label>
-          <textarea
-            rows={4}
-            value={reviewText}
-            onChange={(e) => setReviewText(e.target.value)}
-            placeholder="Paste the Google review here..."
-            className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
-          />
-        </div>
-
-        {/* Topic dropdown */}
-        <div>
-          <label className="block text-xs font-bold text-ink mb-1">Review Topic</label>
-          <select
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
-          >
-            {REVIEW_TOPICS.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Tone dropdown */}
-        <div>
-          <label className="block text-xs font-bold text-ink mb-1">Tone</label>
-          <div className="flex space-x-2">
-            {TONES.map((t) => (
-              <button
-                key={t.value}
-                onClick={() => setTone(t.value)}
-                className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-colors ${
-                  tone === t.value
-                    ? 'bg-brand-600 text-white border-brand-600'
-                    : 'bg-card text-ink-muted border-line hover:bg-canvas'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Template guidance */}
-        <div className="bg-canvas rounded-xl p-4 border border-line">
-          <div className="flex items-start space-x-2.5">
-            <FileText className="h-4 w-4 text-ink-faint shrink-0 mt-0.5" />
-            <div>
-              <p className="text-xs font-semibold text-ink">Topic Template Guidance</p>
-              <p className="text-xs text-ink-muted mt-1 leading-relaxed">{template.email}</p>
+            <p id="tone-label" className="text-sm font-medium text-ink">Tone</p>
+            <div role="radiogroup" aria-labelledby="tone-label" className="mt-1.5 flex flex-wrap gap-2">
+              {TONES.map(option => (
+                <button key={option.value} type="button" role="radio" aria-checked={tone === option.value}
+                  onClick={() => setTone(option.value)} className={choice(tone === option.value)}>{option.label}</button>
+              ))}
             </div>
           </div>
         </div>
 
-        {error && (
-          <div className="bg-critical-soft text-critical p-3.5 rounded-xl text-xs border border-critical/20 flex items-start space-x-2">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
+        {problem && !draft && <p role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{problem}</p>}
+
+        {!draft && (
+          <button type="button" onClick={() => void write()} disabled={writing || !reviewText.trim() || !activeLocationId}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50 sm:w-auto">
+            <Sparkles className={`h-4 w-4 ${writing ? 'animate-pulse' : ''}`} aria-hidden="true" />
+            {writing ? 'Writing…' : 'Write a reply'}
+          </button>
         )}
+      </section>
 
-        <button
-          onClick={handleGenerate}
-          disabled={generating || !reviewText.trim()}
-          className="w-full bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50 flex items-center justify-center space-x-2 text-sm"
-        >
-          {generating ? (
-            <RefreshCw className="h-4 w-4 animate-spin" />
-          ) : (
-            <Sparkles className="h-4 w-4" />
-          )}
-          <span>{generating ? 'Generating Draft...' : 'AI Generate Draft'}</span>
-        </button>
-      </div>
-
-      {/* Draft Card */}
       {draft && (
-        <div className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-ink flex items-center space-x-2">
-              <Sparkles className="h-5 w-5 text-brand-600" />
-              <span>Generated Draft</span>
-            </h2>
-            <div className="flex items-center space-x-2">
-              <button
-                onClick={handleGenerate}
-                disabled={generating}
-                className="p-2 hover:bg-muted rounded-lg text-ink-muted hover:text-ink transition-colors"
-                title="Regenerate"
-              >
-                <RotateCcw className="h-4 w-4" />
-              </button>
-              <button
-                onClick={handleCopy}
-                className="p-2 hover:bg-muted rounded-lg text-ink-muted hover:text-ink transition-colors relative"
-                title="Copy reply"
-              >
-                {copied ? (
-                  <CheckCircle className="h-4 w-4 text-positive" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-              </button>
-              <button
-                onClick={handleReset}
-                className="p-2 hover:bg-muted rounded-lg text-ink-muted hover:text-ink transition-colors"
-                title="Reset"
-              >
-                <RefreshCw className="h-4 w-4" />
-              </button>
-            </div>
+        <section aria-label="Reply draft" className="space-y-4 rounded-xl border border-line bg-card p-5 sm:p-6">
+          <div>
+            <label htmlFor="reply-text" className="block text-sm font-medium text-ink">Your reply</label>
+            <textarea id="reply-text" rows={7} value={draft} onChange={event => setDraft(event.target.value)}
+              className="mt-1.5 w-full resize-y rounded-lg border border-line bg-card px-3 py-2.5 text-sm leading-relaxed focus:border-brand-500 focus:ring-brand-500" />
+            <p className="mt-1 text-xs text-ink-muted">Read it through and change anything before you post it on Google.</p>
           </div>
-
-          <textarea
-            ref={draftRef}
-            rows={6}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
-          />
-
-          <div className="flex items-center justify-between">
-            {copied && (
-              <span className="text-xs text-positive flex items-center space-x-1">
-                <CheckCircle className="h-3.5 w-3.5" />
-                <span>Copied!</span>
-              </span>
-            )}
-            <span className="text-xs text-ink-faint flex items-center space-x-1">
-              <AlertCircle className="h-3.5 w-3.5" />
-              <span>AI drafts should always be reviewed before posting publicly.</span>
-            </span>
+          {problem && <p role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{problem}</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => void copy()}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">
+              {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+              {copied ? 'Copied' : 'Copy reply'}
+            </button>
+            <button type="button" onClick={() => void write()} disabled={writing}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 text-sm font-medium text-ink hover:bg-canvas disabled:opacity-50">
+              <RotateCcw className={`h-4 w-4 ${writing ? 'animate-spin' : ''}`} aria-hidden="true" />
+              {writing ? 'Writing…' : 'Write another version'}
+            </button>
+            <button type="button" onClick={startOver} className="min-h-11 px-2 text-sm font-medium text-brand-700 hover:underline">Start over</button>
           </div>
-
-          {/* Action buttons */}
-          <div className="flex space-x-3">
-            <button
-              onClick={handleCopy}
-              className="flex-1 bg-ink text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-ink transition-colors flex items-center justify-center space-x-2 text-sm"
-            >
-              <Copy className="h-4 w-4" />
-              <span>{copied ? 'Copied!' : 'Copy Reply'}</span>
-            </button>
-            <button
-              onClick={handleGenerate}
-              disabled={generating}
-              className="flex-1 bg-brand-50 text-brand-700 font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-100 transition-colors disabled:opacity-50 flex items-center justify-center space-x-2 text-sm"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Regenerate</span>
-            </button>
-            <button
-              onClick={handleReset}
-              className="flex-1 bg-card text-ink font-semibold py-2.5 px-4 rounded-xl border border-line hover:bg-canvas transition-colors flex items-center justify-center space-x-2 text-sm"
-            >
-              <RefreshCw className="h-4 w-4" />
-              <span>Reset</span>
-            </button>
-          </div>
-        </div>
+        </section>
       )}
     </div>
   );
