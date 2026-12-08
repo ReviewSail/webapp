@@ -63,16 +63,16 @@ function GuestFeedbackJourney({ mode, targetId, location, demo }: {
   const [sent, setSent] = useState<Sent | null>(null);
   const [followupSaved, setFollowupSaved] = useState(false);
   const googleUrl = safeReviewUrl(location.google_place_url);
-  // A rough stay gets an apology and an offer of contact. Nothing about the
-  // Google card changes with the rating.
+  // A rough stay gets an apology and an offer of contact.
   const rough = sent?.star != null && sent.star <= 3;
   return <div className="space-y-4">
     {demo && <p className="rounded-lg bg-caution-soft p-3 text-sm">Preview mode — nothing is saved or delivered.</p>}
     <PropertyHero title="How was your stay?" name={location.location_name || 'Our Property'} photoUrl={location.photo_url} />
 
-    {/* Identical invitation before rating, during errors and after every rating.
+    {/* Offered to everyone until a note is sent, then to no one. Never show it
+        by rating: Google bans asking only happy guests for reviews.
         It never navigates the saving tab or claims that a review was posted. */}
-    {googleUrl && <GoogleReviewCard url={googleUrl} />}
+    {googleUrl && !sent && <GoogleReviewCard url={googleUrl} />}
 
     {!sent ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} onSaved={setSent} />
       : <>
@@ -82,9 +82,9 @@ function GuestFeedbackJourney({ mode, targetId, location, demo }: {
             <span>{demo ? 'Preview complete' : 'Sent to your host'}</span>
           </p>
           {rough && <h2 className="text-balance text-xl font-semibold text-ink">Sorry about your stay</h2>}
-          <p className="text-sm text-ink-muted">{demo ? 'No feedback was saved in preview mode.' : 'Your host can read it in their ReviewSail inbox. This does not post a Google review.'}</p>
+          <p className="text-sm text-ink-muted">{demo ? 'No feedback was saved in preview mode.' : 'It’s in your host’s private inbox.'}</p>
         </section>
-        {!followupSaved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} followup
+        {!followupSaved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary followup
             contact={rough} defaults={sent} onSaved={() => setFollowupSaved(true)} />
           : <p role="status" className="rounded-2xl border border-line bg-card p-5 text-card-foreground sm:p-6">
             {demo ? 'Follow-up preview complete; nothing saved.'

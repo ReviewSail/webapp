@@ -31,9 +31,17 @@ describe('owner alert worker with no real providers', () => {
     const [url, options]=send.mock.calls[0]; const body=JSON.parse(options.body);
     expect(url).toBe('https://api.resend.com/emails'); expect(options.headers['Idempotency-Key']).toBe('owner-feedback/job-a');
     expect(body.to).toEqual(['owner@example.invalid']); expect(body.text).toContain('https://example.invalid/inbox');
-    expect(body.text).toContain('separately through Booking.com'); expect(body).not.toHaveProperty('html');
+    expect(body.subject).toBe('New guest feedback'); expect(body.html).toContain('href="https://example.invalid/inbox"');
     expect(rpc).toHaveBeenCalledWith('finish_owner_alert_v1',{p_id:job.id,p_token:job.token,p_status:'accepted',p_reason:null,p_provider_id:'provider-1'});
     expect(pause).toHaveBeenCalledWith(1050);
+  });
+  it('writes the email from what the database knows about the note', async () => {
+    rpc.mockResolvedValueOnce({data:{...job,kind:'complaint',rating:2,canReply:true},error:null})
+      .mockResolvedValueOnce({data:true,error:null}).mockResolvedValue({data:null,error:null});
+    await run();
+    const body=JSON.parse(send.mock.calls[0][1].body);
+    expect(body.subject).toBe('2-star rating from a guest');
+    expect(body.text).toContain('Their email address is with the note.');
   });
   it.each([400,401,403,422,429])('records rejection %i without retrying',async status=>{
     send.mockResolvedValue(new Response('{}',{status})); expect((await run()).status).toBe(502);

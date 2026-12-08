@@ -55,7 +55,8 @@ describe('public feedback journeys', () => {
       expect(saves()[0][1]).toMatchObject({ p_mode: 'request', p_target_id: REQUEST_ID, p_star_rating: 4 });
     });
 
-  it.each([1, 2, 3, 4, 5])('offers an identical independent public review link before/after rating %i and after saving', async star => {
+  // Google forbids asking only happy guests, so every rating gets the same page.
+  it.each([1, 2, 3, 4, 5])('offers the same public review link before sending, and drops it once sent, after %i stars', async star => {
     renderGate(); await screen.findByText('Sea View House');
     const link = screen.getByRole('link', { name: 'Review us on Google Maps' });
     expect(link).toHaveAttribute('href', metadata.google_place_url);
@@ -65,7 +66,9 @@ describe('public feedback journeys', () => {
     expect(saves()).toHaveLength(0); // Rating selection neither saves nor redirects.
     expect(screen.getByRole('link', { name: 'Review us on Google Maps' })).toBe(link);
     submit(); await screen.findByText('Sent to your host');
-    expect(screen.getByRole('link', { name: 'Review us on Google Maps' })).toBe(link);
+    expect(screen.queryByRole('link', { name: 'Review us on Google Maps' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Google/)).not.toBeInTheDocument();
+    expect(screen.getByText('It’s in your host’s private inbox.')).toBeVisible();
     expect(saves()[0][1]).toMatchObject({ p_star_rating: star, p_feedback_text: null });
   });
 
@@ -278,11 +281,12 @@ describe('after a low rating', () => {
     submit(); await screen.findByText('Sent to your host');
   };
 
-  it.each([1, 2, 3])('apologises and offers contact after %i stars, with Google still offered', async star => {
+  it.each([1, 2, 3])('apologises and offers contact after %i stars, with no public review beside it', async star => {
     await rateAndSend(star);
     expect(screen.getByRole('heading', { name: APOLOGY })).toBeVisible();
     expect(screen.getByRole('heading', { name: ASK })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Review us on Google Maps' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Review us on Google Maps' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask my host to contact me' }).className).toContain('guest-cta');
   });
 
   it.each([4, 5])('keeps the ordinary follow-up after %i stars', async star => {
