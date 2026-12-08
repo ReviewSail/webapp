@@ -67,14 +67,16 @@ export const publicReviewUrl = (raw?: string | null): string | undefined => {
 };
 
 /**
- * What a guest gets after the first message. With a Google link it is the Google
- * invitation, for every guest: their rating and note are deliberately not inputs,
- * because Google bans asking only happy guests. Without a link it is a private
- * reminder to those who have not responded.
+ * What a guest gets after the first message. With a Google link it is a Google
+ * reminder, for every guest who has not tapped a Google button: their rating and
+ * note are deliberately not inputs, because Google bans asking only happy guests.
+ * Without a link it is a private reminder to those who have not responded.
  */
 export const followUpKind = (guest: { status: string; googleUrl?: string; clicked: boolean }):
   'google' | 'reminder' | null => {
-  if (guest.googleUrl) return ['sent', 'clicked', 'private_feedback'].includes(guest.status) ? 'google' : null;
+  if (guest.googleUrl) {
+    return !guest.clicked && ['sent', 'clicked', 'private_feedback'].includes(guest.status) ? 'google' : null;
+  }
   return guest.status === 'sent' && !guest.clicked ? 'reminder' : null;
 };
 

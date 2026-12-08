@@ -253,15 +253,15 @@ serve(async (req) => {
      * compares calendar days at the property; Phases 1 and 2 now do the same.
      *
      * Compared as calendar days, not instants: checkout_date holds midnight UTC
-     * of the date the host typed. Automatic messages start the next local day;
-     * explicit manual initial sends can still be made on checkout day.
+     * of the date the host typed. Post-stay messages may start on checkout day;
+     * the database decides the hour (message_send_is_due: 3 hours after the
+     * property's usual checkout time, before 20:00) and re-checks it at claim.
      */
-    const hasCheckedOut = (order: any, location: any, manual = false): boolean => {
+    const hasCheckedOut = (order: any, location: any): boolean => {
       const checkoutDay = utcDateOnly(order?.checkout_date);
       // Missing checkout dates cannot establish that the stay has finished.
       if (!checkoutDay) return false;
-      const localDay = localDateFor(location?.timezone);
-      return manual ? checkoutDay <= localDay : checkoutDay < localDay;
+      return checkoutDay <= localDateFor(location?.timezone);
     };
 
     // Manual calls check one account. Automatic selection and every channel's
@@ -528,9 +528,8 @@ serve(async (req) => {
         }
 
         // Stay is still ahead of the guest. Leave it pending — it becomes
-        // sendable automatically the local day after checkout. An explicit
-        // manual initial send may still be made on checkout day.
-        if (!hasCheckedOut(order, location, !!specificRequestId)) {
+        // sendable on checkout day, at the hour the database allows.
+        if (!hasCheckedOut(order, location)) {
           if (specificRequestId) processedResults.push({ id: request.id, status: 'not_due' });
           console.log(`[process-reviews] Request ${request.id} checks out ${utcDateOnly(order.checkout_date)}; holding until after checkout.`);
           continue;
@@ -545,14 +544,9 @@ serve(async (req) => {
           continue;
         }
 
-        if (!specificRequestId) {
-          const preferredHour = location.preferred_send_hour ?? 10;
-          const localHour = localHourFor(location.timezone);
-          if (localHour < preferredHour || localHour >= Math.min(preferredHour + 4, 24)) {
-            console.log(`[process-reviews] Skipping request ${request.id} for location "${location.name}". Local hour (${localHour} in ${location.timezone || 'UTC'}) is outside the send window starting at ${preferredHour}.`);
-            continue;
-          }
-        }
+        // No hour check here: automatic candidates come from the database,
+        // which allows checkout afternoons outside the usual sending hours and
+        // re-checks the hour when each channel is claimed.
 
         const emailLower = customer.email?.toLowerCase();
         if (emailLower && optedOutEmails.has(emailLower)) {
@@ -625,8 +619,8 @@ serve(async (req) => {
     // --- PHASE 2: THE SECOND MESSAGE ---
     // The Google invitation for every guest, or a reminder where there is no link.
     if (!specificRequestId) {
-      // The earliest either kind is due; SQL holds a reminder for three days.
-      const twoDaysAgo = new Date(Date.now() - 47 * 60 * 60 * 1000).toISOString();
+      // The database decides when each kind is due: the morning after the first
+      // message for the Google reminder, three days on for a private one.
       const reminderKeys = await dueCandidates('reminder');
 
       const { data: sentRequests, error: fetchSentError } = await supabase
@@ -662,7 +656,7 @@ serve(async (req) => {
           )
         `)
         .in('status', ['sent', 'clicked', 'private_feedback'])
-        .lt('sent_at', twoDaysAgo)
+        .not('sent_at', 'is', null)
         .in('id', reminderKeys.map(row => row.request_id)).order('id').limit(50);
 
       if (fetchSentError) {
@@ -734,8 +728,10 @@ serve(async (req) => {
                 alreadyReviewedUrl, unsubscribeUrl: unsubUrl,
                 photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
               };
+              // Through ReviewSail, so a tap is recorded and no further reminder follows.
+              const googleLink = code ? `${appUrl}/g/${code}` : googleUrl!;
               const followUp = kind === 'google'
-                ? composeShareEmail({ ...email, googleUrl: googleUrl! })
+                ? composeShareEmail({ ...email, googleUrl: googleLink })
                 : composeInviteEmail({
                     ...email, template: templateFor(location, 'email'),
                     lastName: customer.last_name || '', reviewUrl: feedbackGateUrl, reminder: true,
@@ -745,7 +741,7 @@ serve(async (req) => {
               // and reads oddly in a text. The reminder template says it in prose.
               const smsMessage = fillTemplate(
                 secondTextTemplate(templateFor(location, 'sms_reminder'), kind === 'google'),
-                customer, location, kind === 'google' ? googleUrl! : smsReviewLink,
+                customer, location, kind === 'google' ? googleLink : smsReviewLink,
               );
 
               const channels = await sendChannels(

@@ -197,11 +197,17 @@ describe('what a guest gets after the first message', () => {
   const googleUrl = 'https://maps.app.goo.gl/abc';
 
   it.each(['sent', 'clicked', 'private_feedback'])(
-    'invites a Google review where there is a link, whatever the guest did (%s)',
+    'reminds about Google where there is a link, whatever the guest rated or wrote (%s)',
     (status) => {
-      expect(followUpKind({ status, googleUrl, clicked: status === 'clicked' })).toBe('google');
+      expect(followUpKind({ status, googleUrl, clicked: false })).toBe('google');
     },
   );
+
+  it('does not remind a guest who already tapped a Google button', () => {
+    for (const status of ['sent', 'clicked', 'private_feedback']) {
+      expect(followUpKind({ status, googleUrl, clicked: true })).toBeNull();
+    }
+  });
 
   it.each(['pending', 'opted_out', 'already_reviewed', 'expired'])(
     'sends nothing to a request marked %s',
