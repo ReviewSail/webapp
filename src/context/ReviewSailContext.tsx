@@ -62,6 +62,7 @@ export type ReviewRequest = {
   orderId: string;
   status: 'pending' | 'sent' | 'clicked' | 'opted_out' | 'expired' | 'already_reviewed' | 'private_feedback';
   sentAt?: string;
+  createdAt?: string;
   /**
    * How the guest reached the gate. 'qr' rows were never sent anything — the
    * guest scanned a poster and the stay was created on submit. Null on rows
@@ -222,7 +223,7 @@ const COLUMNS = {
   messageTemplates: 'location_id, type, template_text',
   customers: 'id, first_name, last_name, email, phone',
   orders: 'id, customer_id, location_id, checkout_date, checkin_date, expected_arrival, midstay_sent, midstay_sent_at, source, status',
-  reviewRequests: 'id, order_id, status, sent_at, origin',
+  reviewRequests: 'id, order_id, status, sent_at, origin, created_at',
   messageEvents: 'id, request_id, event_type, created_at',
   digestSettings: 'id, user_id, account_id, frequency, enabled',
   guestFeedback:
@@ -422,6 +423,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         status: r.status as ReviewRequest['status'],
         sentAt: r.sent_at,
         origin: r.origin as ReviewRequest['origin'],
+        createdAt: r.created_at,
       }));
     },
   });

@@ -1,5 +1,5 @@
-import { beforeEach, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { GuestDetailPanel } from './GuestDetailPanel';
 import type { ReviewRequest } from '../../context/ReviewSailContext';
 
@@ -49,4 +49,35 @@ it('leaves the manual action usable when the send was rejected', async () => {
   await act(async () => {});
   expect(screen.getByRole('button', { name: 'Send Invite' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: /Accepted/ })).not.toBeInTheDocument();
+});
+
+// Stays are saved as calendar days (midnight UTC), so a host west of Greenwich
+// must still see the day that was entered.
+afterEach(() => vi.unstubAllEnvs());
+
+function showDates(checkoutDate: string, createdAt?: string) {
+  render(<GuestDetailPanel
+    request={{ id: '33333333-3333-4333-8333-333333333333', orderId: 'stay-test', status: 'pending', createdAt }}
+    order={{ id: 'stay-test', customerId: 'guest-test', locationId: 'location-test', status: 'completed', checkoutDate }}
+    customer={{ id: 'guest-test', firstName: 'Test', lastName: 'Guest', email: 'guest@example.invalid' }}
+    events={[]} onClose={vi.fn()} onResend={vi.fn()} />);
+}
+
+it.each(['America/New_York', 'Europe/Stockholm', 'Pacific/Auckland'])('shows the checkout day that was saved when viewed from %s', zone => {
+  vi.stubEnv('TZ', zone);
+  showDates('2026-11-29T00:00:00+00:00');
+  expect(screen.getByText('Checkout: Nov 29, 2026')).toBeInTheDocument();
+  cleanup();
+});
+
+it('shows when the request was created, not the checkout day', () => {
+  showDates('2026-11-29T00:00:00+00:00', '2026-11-20T12:00:00+00:00');
+  expect(screen.getByText('Created: Nov 20, 2026')).toBeInTheDocument();
+  cleanup();
+});
+
+it('leaves out the created line when that time is unknown', () => {
+  showDates('2026-11-29T00:00:00+00:00');
+  expect(screen.queryByText(/^Created:/)).not.toBeInTheDocument();
+  cleanup();
 });

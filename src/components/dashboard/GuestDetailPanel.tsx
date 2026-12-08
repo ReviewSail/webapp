@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { X, Mail, Phone, Calendar, Clock, RefreshCw, Send, MousePointerClick, BedDouble } from 'lucide-react';
 import { ReviewRequest, Order, Customer, MessageEvent, canResendRequest } from '../../context/ReviewSailContext';
 import { encodeShortId } from '../../lib/shortLink';
+import { formatStayDate } from '../../lib/stayDates';
 import { StatusBadge } from '../ui/StatusBadge';
 import { WhatsAppLink } from '../WhatsAppLink';
 
@@ -99,7 +100,7 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
 
           <div className="flex items-center space-x-2.5 text-sm text-ink-muted">
             <Calendar className="h-4 w-4 text-ink-faint" />
-            <span>Checkout: {format(new Date(order.checkoutDate), 'MMM d, yyyy')}</span>
+            <span>Checkout: {formatStayDate(order.checkoutDate)}</span>
           </div>
 
           {order.expectedArrival && <p className="text-sm text-ink-muted">Expected arrival · {order.expectedArrival} property time</p>}
@@ -116,10 +117,12 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
             </div>
           )}
 
-          <div className="flex items-center space-x-2.5 text-sm text-ink-muted">
-            <Clock className="h-4 w-4 text-ink-faint" />
-            <span>Created: {format(new Date(order.checkoutDate), 'MMM d, yyyy')}</span>
-          </div>
+          {request.createdAt && (
+            <div className="flex items-center space-x-2.5 text-sm text-ink-muted">
+              <Clock className="h-4 w-4 text-ink-faint" />
+              <span>Created: {format(new Date(request.createdAt), 'MMM d, yyyy')}</span>
+            </div>
+          )}
         </div>
 
         {/* Events Log */}

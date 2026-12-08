@@ -26,6 +26,7 @@ import {
   validateRow,
   type ReservationSource,
 } from '../lib/csvImport';
+import { localToday } from '../lib/stayDates';
 
 export default function SyncGuests() {
   const { addCustomer, addOrder, addReviewRequest, activeLocationId, locations } = useReviewSail();
@@ -41,7 +42,7 @@ export default function SyncGuests() {
     lastName: '',
     email: '',
     phone: '',
-    checkoutDate: new Date().toISOString().split('T')[0],
+    checkoutDate: localToday(),
     checkinDate: '', expectedArrival: '',
     source: 'direct' as ReservationSource,
   });
@@ -126,7 +127,7 @@ export default function SyncGuests() {
             lastName: '',
             email: '',
             phone: '',
-            checkoutDate: new Date().toISOString().split('T')[0],
+            checkoutDate: localToday(),
             checkinDate: '', expectedArrival: '',
             // Keep the source: an owner adding walk-ins is adding several.
             source: formData.source,

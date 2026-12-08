@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SyncGuests from './SyncGuests';
 
@@ -167,5 +167,24 @@ describe('the template download', () => {
 
     createObjectURL.mockRestore();
     click.mockRestore();
+  });
+});
+
+describe('the default checkout date', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['America/New_York', '2026-12-08T02:00:00Z', '2026-12-07'],
+    ['Europe/Stockholm', '2026-12-07T23:30:00Z', '2026-12-08'],
+  ])('is today on the host\'s calendar in %s', (zone, instant, today) => {
+    vi.stubEnv('TZ', zone);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(instant));
+    const { container } = render(<SyncGuests />);
+
+    expect(container.querySelector(`input[type="date"][value="${today}"]`)).not.toBeNull();
   });
 });
