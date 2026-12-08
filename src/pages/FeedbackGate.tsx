@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams, useParams } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
-import { Star, CheckCircle2, MapPin, ExternalLink } from 'lucide-react';
+import { Star, CheckCircle2, MapPin } from 'lucide-react';
 import { decodeShortId } from '../lib/shortLink';
 import { cn } from '../lib/utils';
 import { readFeedbackOutcome, safeReviewUrl, type FeedbackDraft } from '../lib/feedbackSubmission';
@@ -32,11 +32,11 @@ export default function FeedbackGate({ mode = 'request' }: { mode?: GateMode }) 
   });
   const location = demo ? { location_id: 'demo', location_name: 'The Grand Hotel', google_place_url: null, recovery_email: null } : context.data;
 
-  return <main className="min-h-screen bg-canvas px-4 py-10 sm:py-14">
-    <div className="mx-auto w-full max-w-lg space-y-5">
-      {!valid && !demo ? <p role="alert">This link is not valid.</p>
-        : !demo && context.isPending ? <p role="status">Loading feedback details…</p>
-          : !location ? <div className="space-y-3">
+  return <main className="min-h-screen bg-canvas pb-10 sm:px-4 sm:py-10">
+    <div className="mx-auto w-full max-w-lg">
+      {!valid && !demo ? <p role="alert" className="px-4 pt-10">This link is not valid.</p>
+        : !demo && context.isPending ? <p role="status" className="px-4 pt-10">Loading feedback details…</p>
+          : !location ? <div className="space-y-3 px-4 pt-10">
             <p role="alert">{context.isError ? 'Unable to load feedback details. Please try again.' : 'This feedback link is unavailable or expired.'}</p>
             <button onClick={() => void context.refetch()} disabled={context.isFetching} className="btn-primary">Try loading again</button>
           </div>
@@ -52,40 +52,52 @@ function GuestFeedbackJourney({ mode, targetId, location, demo }: {
   const [followupSaved, setFollowupSaved] = useState(false);
   const googleUrl = safeReviewUrl(location.google_place_url);
   return <>
-    {demo && <p className="rounded-lg bg-caution-soft p-3 text-sm">Preview mode — nothing is saved or delivered.</p>}
-    <header className="text-center space-y-2">
-      <MapPin className="mx-auto h-7 w-7 text-brand-600" aria-hidden="true" />
-      <h1 className="text-2xl font-semibold text-ink">How was your stay?</h1>
-      <p className="text-ink-muted">{location.location_name || 'Our Property'}</p>
+    {demo && <p className="m-4 rounded-lg bg-caution-soft p-3 text-sm sm:mx-0 sm:mt-0">Preview mode — nothing is saved or delivered.</p>}
+    <header className="guest-hero px-6 pb-16 pt-8 text-white sm:rounded-3xl">
+      <LoftHouse />
+      <h1 className="mt-5 text-3xl font-semibold tracking-tight">How was your stay?</h1>
+      <p className="mt-1 break-words text-lg text-white/85">{location.location_name || 'Our Property'}</p>
     </header>
 
+    <div className="relative -mt-9 space-y-4 px-4">
     {/* Identical invitation before rating, during errors and after every rating.
         It never navigates the saving tab or claims that a review was posted. */}
-    {googleUrl && <section className="rounded-xl border border-line bg-card text-card-foreground p-5 space-y-3">
-      <h2 className="font-semibold text-ink">Share your experience publicly</h2>
-      <p className="text-sm text-ink-muted">A Google review is optional. You can leave one with or without sending private feedback.</p>
+    {googleUrl && <section className="space-y-3 rounded-2xl border border-line bg-card p-6 text-card-foreground shadow-xl">
+      <h2 className="text-balance text-xl font-semibold text-ink">Share your stay on Google Maps</h2>
+      <p className="text-ink-muted">A few honest words help the next guest decide.</p>
       <a href={googleUrl} target="_blank" rel="noopener noreferrer"
-        className="inline-flex min-h-11 items-center gap-2 font-medium text-brand-700 underline">
-        Write a Google review <ExternalLink size={16} aria-hidden="true" />
+        className="guest-cta flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold">
+        <MapPin size={20} aria-hidden="true" /> Review us on Google Maps
       </a>
-      <p className="text-xs text-ink-muted">Opens in a new tab. Any private message below stays on this page.</p>
+      <p className="text-balance text-center text-xs text-ink-muted">Opens in a new tab. Anything you type below stays here.</p>
     </section>}
 
-    {!saved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} onSaved={() => setSaved(true)} />
+    {!saved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} onSaved={() => setSaved(true)} />
       : <>
         <section role="status" className="rounded-xl border border-line bg-card text-card-foreground p-6 space-y-2">
           <CheckCircle2 className="h-7 w-7 text-positive" aria-hidden="true" />
           <h2 className="text-xl font-semibold">{demo ? 'Preview complete' : 'Feedback saved'}</h2>
           <p className="text-sm text-ink-muted">{demo ? 'No feedback was saved in preview mode.' : 'Your feedback is saved for the property to review. This does not post a Google review.'}</p>
         </section>
-        {!followupSaved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} followup onSaved={() => setFollowupSaved(true)} />
+        {!followupSaved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} followup onSaved={() => setFollowupSaved(true)} />
           : <p role="status" className="rounded-xl border border-line bg-card text-card-foreground p-5">{demo ? 'Follow-up preview complete; nothing saved.' : 'Follow-up saved for the property to review. A response is not guaranteed.'}</p>}
       </>}
+    </div>
   </>;
 }
 
-function FeedbackForm({ mode, targetId, demo, followup = false, onSaved }: {
-  mode: GateMode; targetId: string; demo: boolean; followup?: boolean; onSaved: () => void;
+/** The loft window left lit: the page's one picture. */
+function LoftHouse() {
+  return <svg viewBox="0 0 120 84" className="h-[84px] w-[120px]" fill="none" aria-hidden="true">
+    <path d="M6 44 60 6l54 38M18 36v44h84V36" stroke="white" strokeOpacity="0.55" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="48" y="28" width="24" height="22" rx="3" className="fill-star" />
+    <path d="M60 28v22M48 39h24" stroke="#0b3474" strokeWidth="2" />
+    <path d="M50 80V62h20v18" stroke="white" strokeOpacity="0.55" strokeWidth="3" strokeLinejoin="round" />
+  </svg>;
+}
+
+function FeedbackForm({ mode, targetId, demo, primary, followup = false, onSaved }: {
+  mode: GateMode; targetId: string; demo: boolean; primary: boolean; followup?: boolean; onSaved: () => void;
 }) {
   const [star, setStar] = useState<number | null>(null);
   const [text, setText] = useState('');
@@ -131,16 +143,16 @@ function FeedbackForm({ mode, targetId, demo, followup = false, onSaved }: {
   }
 
   return <section className="rounded-xl border border-line bg-card text-card-foreground p-5 sm:p-6 space-y-4">
-    <h2 className="text-lg font-semibold text-ink">{followup ? 'Add a private follow-up (optional)' : 'Send private feedback (optional)'}</h2>
-    <p className="text-sm text-ink-muted">Private feedback is saved for the property to review, not published on Google.</p>
+    <h2 className="text-lg font-semibold text-ink">{followup ? 'Add a private follow-up (optional)' : 'Tell your host privately'}</h2>
+    <p className="text-sm text-ink-muted">A thank-you or something to fix. It is saved for the property, not published on Google.</p>
     <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
       {!followup && <fieldset disabled={busy || uncertain} className="space-y-2">
         <legend className="text-sm font-medium">Your rating</legend>
-        <div className="flex gap-1" role="group" aria-label="Choose a rating">
+        <div className="flex max-w-xs justify-between" role="group" aria-label="Choose a rating">
           {[1, 2, 3, 4, 5].map(value => <button key={value} type="button" aria-label={'Rate ' + value + ' star' + (value === 1 ? '' : 's')}
             aria-pressed={star === value} onClick={() => setStar(value)}
-            className="min-h-11 min-w-11 rounded-lg p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600">
-            <Star aria-hidden="true" className={cn('h-7 w-7', value <= (star ?? 0) ? 'fill-star text-star' : 'text-ink-muted')} />
+            className="min-h-12 min-w-12 rounded-lg p-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600">
+            <Star aria-hidden="true" className={cn('h-9 w-9', value <= (star ?? 0) ? 'fill-star text-star' : 'text-ink-muted')} />
           </button>)}
         </div>
       </fieldset>}
@@ -161,7 +173,8 @@ function FeedbackForm({ mode, targetId, demo, followup = false, onSaved }: {
       {error && <p role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
       {uncertain && <p className="text-sm text-ink-muted">Your text is kept here unchanged while we check the original submission. Keep this tab open.</p>}
       <button type="submit" disabled={busy || (!followup && star === null) || (followup && !text.trim())}
-        className="min-h-11 w-full rounded-lg bg-brand-600 px-4 py-3 font-medium text-white disabled:opacity-50">
+        className={cn('min-h-12 w-full rounded-xl px-4 py-3 font-semibold disabled:opacity-50',
+          primary ? 'guest-cta' : 'border-2 border-brand-600 text-brand-700')}>
         {busy ? 'Saving…' : uncertain ? 'Retry same submission' : followup ? 'Save follow-up' : 'Save private feedback'}
       </button>
     </form>

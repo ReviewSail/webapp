@@ -52,16 +52,33 @@ describe('public feedback journeys', () => {
 
   it.each([1, 2, 3, 4, 5])('offers an identical independent public review link before/after rating %i and after saving', async star => {
     renderGate(); await screen.findByText('Sea View House');
-    const link = screen.getByRole('link', { name: 'Write a Google review' });
+    const link = screen.getByRole('link', { name: 'Review us on Google Maps' });
     expect(link).toHaveAttribute('href', metadata.google_place_url);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     choose(star);
     expect(saves()).toHaveLength(0); // Rating selection neither saves nor redirects.
-    expect(screen.getByRole('link', { name: 'Write a Google review' })).toBe(link);
+    expect(screen.getByRole('link', { name: 'Review us on Google Maps' })).toBe(link);
     submit(); await screen.findByText('Feedback saved');
-    expect(screen.getByRole('link', { name: 'Write a Google review' })).toBe(link);
+    expect(screen.getByRole('link', { name: 'Review us on Google Maps' })).toBe(link);
     expect(saves()[0][1]).toMatchObject({ p_star_rating: star, p_feedback_text: null });
+  });
+
+  it('puts the Google Maps review first, ahead of private feedback', async () => {
+    renderGate(); await screen.findByText('Sea View House');
+    const link = screen.getByRole('link', { name: 'Review us on Google Maps' });
+    const privately = screen.getByRole('button', { name: 'Save private feedback' });
+    expect(link.compareDocumentPosition(privately) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // One filled button on the page: the public review. Private feedback is the quieter choice.
+    expect(link.className).toContain('guest-cta');
+    expect(privately.className).not.toContain('guest-cta');
+  });
+
+  it('makes private feedback the main button when the property has no Google link', async () => {
+    rpc.mockReturnValueOnce(settled({ data: { ...metadata, google_place_url: null }, error: null }));
+    renderGate(); await screen.findByText('Sea View House');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save private feedback' }).className).toContain('guest-cta');
   });
 
   it('never shows saved before the server acknowledgement and ignores double-submit', async () => {
@@ -89,7 +106,7 @@ describe('public feedback journeys', () => {
     expect(field).toHaveValue('The heater was broken.');
     expect(field).toHaveAttribute('readonly');
     expect(screen.queryByText('Feedback saved')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Write a Google review' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review us on Google Maps' })).toBeInTheDocument();
     rpc.mockImplementationOnce(reply('duplicate'));
     fireEvent.click(screen.getByRole('button', { name: 'Retry same submission' }));
     await screen.findByText('Feedback saved');
@@ -103,7 +120,7 @@ describe('public feedback journeys', () => {
     await screen.findByRole('alert');
     expect(screen.getByLabelText('Your message (optional)')).toHaveValue('Keep this draft');
     expect(screen.queryByText('Feedback saved')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Write a Google review' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review us on Google Maps' })).toBeInTheDocument();
   });
 
   it.each([null, {}, { status: 'accepted', submission_id: 'wrong' }])('does not claim saved on malformed acknowledgement %j', async data => {

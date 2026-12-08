@@ -191,6 +191,18 @@
    * read as important. The gradient marks the single thing that matters most on
    * a given screen; a second use cancels the first.
    */
+  /* Guest review page. The hero is the same evening blue in both themes. */
+  .guest-hero {
+    background-image: linear-gradient(160deg, #002b6b 0%, #0b4a92 100%);
+  }
+  /* The page's one filled button, in the invite email's blues. The palest stop
+     is left out so the white label stays readable. */
+  .guest-cta {
+    background-image: linear-gradient(105deg, #0071c2 0%, #004aa4 100%);
+    color: #fff;
+    box-shadow: 0 10px 22px -10px rgb(0 74 164 / 0.7);
+  }
+
   .brand-gradient {
     background-image: linear-gradient(
       135deg,
