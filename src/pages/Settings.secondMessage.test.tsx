@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsPage from './Settings';
 
-const fixture = vi.hoisted(() => ({ state: {} as any }));
+const fixture = vi.hoisted(() => ({ state: {} as any, save: vi.fn() }));
 vi.mock('../integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn() } } }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: 'admin', session: { user: { email: 'admin@example.invalid' } } }) }));
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => fixture.state }));
@@ -11,23 +11,26 @@ vi.mock('../components/ui/Toast', () => ({ useToast: () => ({ toast: { success: 
 vi.mock('../components/settings/AppearanceSettings', () => ({ AppearanceSettings: () => null }));
 
 const standard = 'Hi {firstName}, still keen to hear how your stay at {locationName} went: {reviewLink} Reply STOP to opt out';
-const show = (googlePlaceUrl: string, smsReminderText = standard) => {
+const property = (extra: object = {}) => {
   fixture.state = {
-    locations: [{ id: 'a', name: 'Test property', timezone: 'UTC', googlePlaceUrl, smsReminderText }],
+    locations: [{ id: 'a', name: 'Test property', timezone: 'UTC', googlePlaceUrl: '', smsReminderText: standard, ...extra }],
     activeLocationId: 'a', orders: [], customers: [], reviewRequests: [], feedbacks: [], digestSetting: null,
+    updateLocationSettings: fixture.save,
   };
+};
+const show = (googlePlaceUrl: string, smsReminderText = standard) => {
+  property({ googlePlaceUrl, smsReminderText });
   render(<MemoryRouter initialEntries={['/settings?tab=templates']}><SettingsPage /></MemoryRouter>);
   return screen.getByLabelText('Second text message');
 };
 
-beforeEach(() => { fixture.state = {}; });
+beforeEach(() => { fixture.state = {}; fixture.save.mockReset().mockResolvedValue(undefined); });
 
 it('shows the Google wording and says every guest gets it, where there is a link', () => {
   const field = show('https://maps.app.goo.gl/abc');
 
   expect(field).toHaveValue('Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Reply STOP to opt out');
-  expect(screen.getByText(/2 days after the first message, to every guest/)).toBeInTheDocument();
-  expect(screen.getByText(/\{reviewLink\} opens Google Maps/)).toBeInTheDocument();
+  expect(screen.getByText('Sent the next morning to guests who haven’t opened Google yet. {reviewLink} opens Google Maps.')).toBeInTheDocument();
 });
 
 it('keeps the reminder wording where there is no link', () => {
@@ -37,4 +40,27 @@ it('keeps the reminder wording where there is no link', () => {
 
 it("never replaces the owner's own wording", () => {
   expect(show('https://maps.app.goo.gl/abc', 'Hej! {reviewLink}')).toHaveValue('Hej! {reviewLink}');
+});
+
+it('says the first message goes on checkout day', () => {
+  show('https://maps.app.goo.gl/abc');
+  expect(screen.getByText('Sent on checkout day, 3 hours after checkout.')).toBeInTheDocument();
+});
+
+describe('the usual checkout time', () => {
+  const open = () => render(<MemoryRouter initialEntries={['/settings']}><SettingsPage /></MemoryRouter>);
+
+  it('starts at 11:00 and is saved with the property', async () => {
+    property(); open();
+    const field = screen.getByLabelText('Usual checkout time');
+    expect(field).toHaveValue('11:00');
+    fireEvent.change(field, { target: { value: '10:30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+    await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ usualCheckout: '10:30' })));
+  });
+
+  it('shows the time already saved', () => {
+    property({ usualCheckout: '12:00' }); open();
+    expect(screen.getByLabelText('Usual checkout time')).toHaveValue('12:00');
+  });
 });

@@ -94,6 +94,7 @@ export default function SettingsPage() {
   const [midstayEnabled, setMidstayEnabled] = useState(activeLoc?.midstayEnabled ?? true);
   const [mode, setMode] = useState<ScheduleMode>(activeLoc?.checkinSchedule ?? 'legacy');
   const [arrival, setArrival] = useState(activeLoc?.usualArrival || '16:00');
+  const [checkout, setCheckout] = useState(activeLoc?.usualCheckout || '11:00');
   const [midstayDay, setMidstayDay] = useState(activeLoc?.midstayDay ?? 2);
   const [recoveryEmail, setRecoveryEmail] = useState(activeLoc?.recoveryEmail ?? '');
   const [whatsappPhone, setWhatsappPhone] = useState(activeLoc?.whatsappPhone ?? '');
@@ -119,6 +120,7 @@ export default function SettingsPage() {
       setMidstayEnabled(activeLoc.midstayEnabled ?? true);
       setMode(activeLoc.checkinSchedule ?? 'legacy');
       setArrival(activeLoc.usualArrival || '16:00');
+      setCheckout(activeLoc.usualCheckout || '11:00');
       setMidstayDay(activeLoc.midstayDay ?? 2);
       setRecoveryEmail(activeLoc.recoveryEmail ?? '');
       setWhatsappPhone(activeLoc.whatsappPhone ?? '');
@@ -181,6 +183,7 @@ export default function SettingsPage() {
         enableSms,
         checkinSchedule: mode === 'legacy' ? null : mode,
         usualArrival: arrival,
+        usualCheckout: checkout,
         midstayEnabled,
         midstayDay,
         recoveryEmail,
@@ -453,6 +456,20 @@ export default function SettingsPage() {
               </div>
             </div>
 
+            <div>
+              <label htmlFor="usual-checkout" className="block text-xs font-bold text-ink mb-1">Usual checkout time</label>
+              <input
+                id="usual-checkout"
+                type="time"
+                value={checkout}
+                onChange={(e) => e.target.value && setCheckout(e.target.value)}
+                className="rounded-xl border border-line bg-card px-3 py-2 text-sm"
+              />
+              <p className="text-[10px] text-ink-faint mt-1">
+                Guests are asked about their stay 3 hours after this, on checkout day, and never after 20:00.
+              </p>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex items-center justify-between p-3 bg-canvas rounded-xl border border-line">
                 <div className="flex items-center space-x-2">
@@ -567,6 +584,7 @@ export default function SettingsPage() {
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-ink mb-1">Email Template</label>
+                  <p className="text-[11px] text-ink-faint mb-1">Sent on checkout day, 3 hours after checkout.</p>
                   <textarea
                     rows={4}
                     value={templateText}
@@ -602,7 +620,7 @@ export default function SettingsPage() {
                   <SmsMeter template={smsReminderText} locationName={activeLoc?.name} />
                   <p className="text-[11px] text-ink-faint mt-1">
                     {asksForReview
-                      ? 'Sent 2 days after the first message, to every guest. {reviewLink} opens Google Maps. Emails follow the same timing.'
+                      ? 'Sent the next morning to guests who haven’t opened Google yet. {reviewLink} opens Google Maps.'
                       : "Sent 3 days later if the guest hasn't responded."}
                   </p>
                 </div>

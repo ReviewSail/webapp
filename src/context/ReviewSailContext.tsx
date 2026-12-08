@@ -30,6 +30,8 @@ export type Location = {
   midstayDay: number;
   checkinSchedule?: 'both' | 'arrival' | 'day2' | null;
   usualArrival?: string;
+  /** 'HH:MM'. The private note goes 3 hours after this, on checkout day. */
+  usualCheckout?: string;
   onboardingComplete: boolean;
   preferredSendHour: number;
   recoveryEmail: string;
@@ -226,7 +228,7 @@ const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undef
 const COLUMNS = {
   accounts: 'subscription_status, stripe_customer_id, plan_name, current_period_end, cancel_at_period_end',
   locations:
-    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path',
+    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path',
   messageTemplates: 'location_id, type, template_text',
   customers: 'id, first_name, last_name, email, phone',
   orders: 'id, customer_id, location_id, checkout_date, checkin_date, expected_arrival, midstay_sent, midstay_sent_at, source, status',
@@ -350,6 +352,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
           enableSms: l.enable_sms !== false,
           checkinSchedule: l.checkin_schedule,
           usualArrival: l.usual_arrival?.slice(0,5),
+          usualCheckout: l.usual_checkout?.slice(0,5),
           midstayEnabled: l.midstay_enabled !== false,
           midstayDay: l.midstay_day != null ? l.midstay_day : 2,
           onboardingComplete: l.onboarding_complete === true,
@@ -598,6 +601,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
       midstayEnabled: true,
       checkinSchedule: 'both' as const,
       usualArrival: '16:00',
+      usualCheckout: '11:00',
       midstayDay: 2,
       onboardingComplete: false,
       preferredSendHour: 10,
@@ -821,6 +825,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     if (settings.midstayEnabled !== undefined) updateData.midstay_enabled = settings.midstayEnabled;
     if (settings.checkinSchedule !== undefined) updateData.checkin_schedule = settings.checkinSchedule;
     if (settings.usualArrival !== undefined) updateData.usual_arrival = settings.usualArrival;
+    if (settings.usualCheckout !== undefined) updateData.usual_checkout = settings.usualCheckout;
     if (settings.midstayDay !== undefined) updateData.midstay_day = settings.midstayDay;
     if (settings.preferredSendHour !== undefined) updateData.preferred_send_hour = settings.preferredSendHour;
     if (settings.recoveryEmail !== undefined) updateData.recovery_email = settings.recoveryEmail;
