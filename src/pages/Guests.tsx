@@ -8,6 +8,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
 import { format } from 'date-fns';
 import { useToast } from '../components/ui/Toast';
+import { WhatsAppLink } from '../components/WhatsAppLink';
 
 export default function Guests() {
   const { toast } = useToast();
@@ -196,9 +197,11 @@ export default function Guests() {
                             </div>
                           )}
                           {customer.phone && (
-                            <div className="flex items-center space-x-1.5 text-xs text-ink-muted">
-                              <Phone className="h-3 w-3" />
-                              <span>{customer.phone}</span>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+                              <a href={'tel:' + customer.phone} className="inline-flex min-h-8 items-center gap-1.5 hover:text-brand-700">
+                                <Phone className="h-3 w-3" /><span>{customer.phone}</span>
+                              </a>
+                              <WhatsAppLink phone={customer.phone} className="min-h-8 gap-1 text-xs" />
                             </div>
                           )}
                           {!customer.email && !customer.phone && (
@@ -226,19 +229,6 @@ export default function Guests() {
                                   🏨 Mid-Stay ✓
                                 </span>
                               );
-                            }
-                            if (order && order.status === 'completed' && order.checkinDate) {
-                              const checkin = new Date(order.checkinDate);
-                              const checkout = new Date(order.checkoutDate);
-                              const oneDayMs = 24 * 60 * 60 * 1000;
-                              const now = Date.now();
-                              if (checkin.getTime() < now - oneDayMs && checkout.getTime() > now + oneDayMs) {
-                                return (
-                                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-brand-50 text-brand-500 border-brand-200">
-                                    ⏳ Mid-Stay Pending
-                                  </span>
-                                );
-                              }
                             }
                             return null;
                           })()}

@@ -1,22 +1,8 @@
-# Leading slashes matter. A bare `supabase` would also match
-# src/integrations/supabase/, stripping the Supabase client out of the build.
-# These patterns are anchored to the repo root on purpose.
-
-# node_modules is committed to this repo (~24k files, 288MB), which stalls the
-# CLI upload before a build ever starts. Vercel installs its own from the
-# lockfile, so ours is never needed.
-/node_modules
-
-# The build guard runs during `pnpm build`; keep that script in Vercel's source.
-# The icon generator is only used manually during development.
-/supabase
-/scripts/generate-icons.mjs
-/dist
-/design
-/.claude
-/.dyad
-
-# Tests don't ship.
-/src/test
-*.test.ts
-*.test.tsx
+.git
+.env*
+node_modules
+dist
+audit
+*.test.*
+**/*.test.*
+**/.DS_Store

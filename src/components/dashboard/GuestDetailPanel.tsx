@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import { X, Mail, Phone, Calendar, Clock, RefreshCw, Send, MousePointerClick, BedDouble } from 'lucide-react';
-import { ReviewRequest, Order, Customer, MessageEvent } from '../../context/ReviewSailContext';
+import { ReviewRequest, Order, Customer, MessageEvent, canResendRequest } from '../../context/ReviewSailContext';
+import { encodeShortId } from '../../lib/shortLink';
 import { StatusBadge } from '../ui/StatusBadge';
+import { WhatsAppLink } from '../WhatsAppLink';
 
 interface GuestDetailPanelProps {
   request: ReviewRequest | null;
@@ -47,6 +49,7 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
       className="fixed inset-y-0 right-0 w-full max-w-sm bg-card border-l border-line shadow-xl z-50 overflow-y-auto animate-slide-in"
     >
       <div className="p-6">
+        {encodeShortId(request.id) && <a className="mb-3 inline-flex min-h-11 items-center font-medium text-brand-700 underline" target="_blank" rel="noreferrer" href={'/help/stay/'+encodeShortId(request.id)}>Guest’s stay help link</a>}
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-lg font-bold text-ink">Guest Details</h3>
           <button
@@ -81,9 +84,11 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
           )}
           
           {customer.phone && (
-            <div className="flex items-center space-x-2.5 text-sm text-ink-muted">
-              <Phone className="h-4 w-4 text-ink-faint" />
-              <span>{customer.phone}</span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
+              <a href={'tel:' + customer.phone} className="inline-flex min-h-11 items-center gap-2 hover:text-brand-700">
+                <Phone className="h-4 w-4 text-ink-faint" /><span>{customer.phone}</span>
+              </a>
+              <WhatsAppLink phone={customer.phone} />
             </div>
           )}
         </div>
@@ -96,6 +101,8 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
             <Calendar className="h-4 w-4 text-ink-faint" />
             <span>Checkout: {format(new Date(order.checkoutDate), 'MMM d, yyyy')}</span>
           </div>
+
+          {order.expectedArrival && <p className="text-sm text-ink-muted">Expected arrival · {order.expectedArrival} property time</p>}
 
           {request.sentAt ? (
             <div className="flex items-center space-x-2.5 text-sm text-ink-muted">
@@ -138,21 +145,22 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
           </div>
         )}
 
-        {/* Resend (only for requests that have been sent already) */}
-        {request.status === 'sent' && (
+        {/* Pending requests need their first manual send; use the same eligibility
+            policy as the dashboard so opted-out/responded requests stay blocked. */}
+        {canResendRequest(request.status) && (
           <button
             onClick={handleResend}
             disabled={sending || resendSuccess}
             className="w-full bg-ink text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-ink transition-colors disabled:opacity-50 flex items-center justify-center space-x-2"
           >
             {sending ? (
-              <RefreshCw className="h-4 w-4 animate-spin" />
+              <><RefreshCw className="h-4 w-4 animate-spin" /><span>Sending…</span></>
             ) : resendSuccess ? (
-              <span className="text-positive">✓ Sent!</span>
+              <span className="text-positive">✓ Accepted</span>
             ) : (
               <>
                 <RefreshCw className="h-4 w-4" />
-                <span>Resend Invite</span>
+                <span>{request.status === 'pending' ? 'Send Invite' : 'Resend Invite'}</span>
               </>
             )}
           </button>

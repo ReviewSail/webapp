@@ -1,0 +1,23 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import QRCode from 'qrcode';
+import PropertyQrCard from './PropertyQrCard';
+vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,test') } }));
+const copy = vi.fn().mockResolvedValue(undefined);
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } });
+});
+it('uses the persisted address for the QR, clipboard and guest preview after a rename', async () => {
+  render(<PropertyQrCard locationId="4e3dbda1-1dff-4980-984b-6a7918fae18b" locationName="Renamed House" publicHelpSlug="gransang-loft-house" />);
+  const url = `${window.location.origin}/help/gransang-loft-house`;
+  await screen.findByRole('img', { name: 'QR code linking to guest help for Renamed House' });
+  expect(QRCode.toDataURL).toHaveBeenCalledWith(url, expect.any(Object));
+  expect(screen.getByRole('link', { name: 'Preview as guest' })).toHaveAttribute('href', url + '?preview=1');
+  fireEvent.click(screen.getByRole('button', { name: 'Copy guest link' }));
+  await waitFor(() => expect(copy).toHaveBeenCalledWith(url));
+});
+it('retains a working encoded link for a property without a saved address', async () => {
+  render(<PropertyQrCard locationId="4e3dbda1-1dff-4980-984b-6a7918fae18b" locationName="Existing House" />);
+  expect(screen.getByRole('link', { name: 'Preview as guest' }).getAttribute('href')).toContain('/help/property/Tj29oR3_SYCYS2p5GPrhiw');
+});
