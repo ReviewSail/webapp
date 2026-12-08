@@ -6,13 +6,17 @@ import { GuestDetailPanel } from '../components/dashboard/GuestDetailPanel';
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
-import { format } from 'date-fns';
+import { formatInviteTime } from '../lib/timezones';
+import { guestDisplayName, guestStatus } from '../lib/guestStatus';
+import { GuestStatusPill } from '../components/ui/GuestStatusPill';
 import { useToast } from '../components/ui/Toast';
 import { WhatsAppLink } from '../components/WhatsAppLink';
 
+const SEARCH_FROM = 8;
+
 export default function Guests() {
   const { toast } = useToast();
-  const { customers, reviewRequests, orders, messageEvents, triggerSingleResend, activeLocationId, locations } = useReviewSail();
+  const { customers, reviewRequests, orders, messageEvents, feedbacks, triggerSingleResend, activeLocationId, locations } = useReviewSail();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const contactFilter = searchParams.get('filter') === 'contact';
@@ -76,11 +80,22 @@ export default function Guests() {
     );
   });
 
+  const timezone = activeLocation?.timezone || undefined;
+  const rows = filteredCustomers.map(customer => {
+    const request = customerRequestMap.get(customer.id);
+    return {
+      customer, request,
+      name: guestDisplayName(customer, request?.origin),
+      status: request ? guestStatus(request, messageEvents, feedbacks) : null,
+    };
+  // Most recent activity first; guests with none yet go last.
+  }).sort((a, b) => (Date.parse(b.status?.lastActivity ?? '') || 0) - (Date.parse(a.status?.lastActivity ?? '') || 0));
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Guests"
-        description="Guests at this property and their review invites."
+        description="Everyone you’ve asked, and how far each guest got."
         action={
           <Button icon={FileUp} onClick={() => navigate('/import')}>
             Add guests
@@ -88,171 +103,88 @@ export default function Guests() {
         }
       />
 
-      {contactFilter && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-caution-soft px-4 py-3 text-sm text-caution"><span>Queued invites missing contact details for an enabled channel</span><button className="font-medium underline" onClick={() => setSearchParams({})}>Show all guests</button></div>}
-      {/* Search */}
-      <div className="relative">
+      {contactFilter && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-caution-soft px-4 py-3 text-sm text-caution"><span>Guests waiting to send who have no email or phone</span><button className="font-medium underline" onClick={() => setSearchParams({})}>Show all guests</button></div>}
+      {/* Search only earns its place once the list is long. */}
+      {(locationCustomerIds.size > SEARCH_FROM || search) && <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-faint" />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by name, email, or phone..."
+          aria-label="Search guests"
           className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-line bg-card text-sm focus:border-brand-500 focus:ring-brand-500"
         />
-      </div>
+      </div>}
 
-      {/* Table */}
-      <div className="bg-card rounded-2xl border border-line shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-line">
+      {filteredCustomers.length === 0 ? (
+        <div className="rounded-xl border border-line bg-card">
+          {/* A failed search and an empty account are different situations. */}
+          {contactFilter && !search.trim() ? (
+            <EmptyState icon={User} size="sm" bare title="No guests are missing contact details" description="Use Show all guests to return to this property’s guest list." />
+          ) : search.trim() ? (
+            <EmptyState icon={Search} size="sm" bare title="No guests match that search" description="Try part of a name, an email address, or a phone number." />
+          ) : (
+            <EmptyState icon={User} size="sm" bare title="No guests yet" description="Add a checkout report or enter a guest by hand."
+              action={<Button icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button>} />
+          )}
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-line bg-card">
+          {/* Phones and tablets: one tappable row per guest. */}
+          <ul className="divide-y divide-line lg:hidden" aria-label="Guests">
+            {rows.map(({ customer, request, name, status }) => (
+              <li key={customer.id}>
+                <button type="button" disabled={!request} onClick={() => request && handleOpenDrawer(request.id)}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left hover:bg-canvas disabled:cursor-default">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-ink">{name}</span>
+                    <span className="mt-1 block truncate text-xs text-ink-muted">{customer.email || customer.phone || 'No email or phone'}</span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    {status && <GuestStatusPill status={status} />}
+                    <span className="text-xs text-ink-faint">{formatInviteTime(status?.lastActivity, timezone)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden min-w-full divide-y divide-line lg:table">
             <thead className="bg-canvas">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider">Guest</th>
-                <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider">Contact</th>
-                <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider">Last Request</th>
-                <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider">Status</th>
-                <th className="px-6 py-3 text-right text-xs font-bold text-ink-muted uppercase tracking-wider">Details</th>
+                <th className="px-5 py-3 text-left text-xs font-medium text-ink-muted">Guest</th>
+                <th className="px-5 py-3 text-left text-xs font-medium text-ink-muted">Contact</th>
+                <th className="px-5 py-3 text-left text-xs font-medium text-ink-muted">Status</th>
+                <th className="px-5 py-3 text-left text-xs font-medium text-ink-muted">Last activity</th>
+                <th className="px-5 py-3"><span className="sr-only">Details</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {filteredCustomers.length === 0 ? (
-                <tr>
-                  <td colSpan={5}>
-                    {/* A failed search and an empty account are different
-                        situations. Offering "Import guests" to someone who just
-                        mistyped a name is noise; withholding it from someone
-                        with no guests at all is the dead end this page had. */}
-                    {contactFilter && !search.trim() ? (
-                      <EmptyState icon={User} size="sm" bare title="No queued invites need contact details" description="Use Show all guests to return to this property’s guest list." />
-                    ) : search.trim() ? (
-                      <EmptyState
-                        icon={Search}
-                        size="sm"
-                        bare
-                        title="No guests match that search"
-                        description="Try part of a name, an email address, or a phone number."
-                      />
-                    ) : (
-                      <EmptyState
-                        icon={User}
-                        size="sm"
-                        bare
-                        title="No guests yet"
-                        description="Add a checkout report or enter a guest to queue their invite."
-                        action={
-                          <Button icon={FileUp} onClick={() => navigate('/import')}>
-                            Add guests
-                          </Button>
-                        }
-                      />
-                    )}
+              {rows.map(({ customer, request, name, status }) => (
+                <tr key={customer.id} className="hover:bg-canvas/50">
+                  <td className="whitespace-nowrap px-5 py-4 text-sm font-medium text-ink">{name}</td>
+                  <td className="px-5 py-4">
+                    <div className="space-y-1 text-xs text-ink-muted">
+                      {customer.email && <div className="flex items-center gap-1.5"><Mail className="h-3 w-3" aria-hidden="true" /><span>{customer.email}</span></div>}
+                      {customer.phone && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <a href={'tel:' + customer.phone} className="inline-flex min-h-8 items-center gap-1.5 hover:text-brand-700"><Phone className="h-3 w-3" aria-hidden="true" /><span>{customer.phone}</span></a>
+                        <WhatsAppLink phone={customer.phone} className="min-h-8 gap-1 text-xs" />
+                      </div>}
+                      {!customer.email && !customer.phone && <span className="text-ink-faint">No email or phone</span>}
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-4">{status ? <GuestStatusPill status={status} /> : <span className="text-xs text-ink-faint">Not asked yet</span>}</td>
+                  <td className="whitespace-nowrap px-5 py-4 text-sm text-ink-muted">{formatInviteTime(status?.lastActivity, timezone)}</td>
+                  <td className="whitespace-nowrap px-5 py-4 text-right">
+                    {request && <button type="button" onClick={() => handleOpenDrawer(request.id)} aria-label={`View details for ${name}`}
+                      className="rounded-lg p-1.5 text-ink-faint transition-colors hover:bg-muted hover:text-ink-muted"><Eye className="h-4 w-4" aria-hidden="true" /></button>}
                   </td>
                 </tr>
-              ) : (
-                filteredCustomers.map((customer) => {
-                  const latestRequest = customerRequestMap.get(customer.id);
-
-                  const statusLabel = (status: string) => {
-                    switch (status) {
-                      case 'pending': return 'Pending';
-                      case 'sent': return 'Sent';
-                      case 'clicked': return 'Clicked';
-                      case 'opted_out': return 'Opted Out';
-                      case 'expired': return 'Expired';
-                      case 'already_reviewed': return 'Reviewed';
-                      default: return status;
-                    }
-                  };
-
-                  const statusBadge = (status: string) => {
-                    switch (status) {
-                      case 'pending': return 'bg-caution-soft text-caution border-caution/20';
-                      case 'sent': return 'bg-brand-50 text-brand-700 border-brand-200';
-                      case 'clicked': return 'bg-positive-soft text-positive border-positive/20';
-                      case 'opted_out': return 'bg-critical-soft text-critical border-critical/20';
-                      case 'expired': return 'bg-canvas text-ink-muted border-line';
-                      case 'already_reviewed': return 'bg-brand-50 text-brand-700 border-brand-200';
-                      default: return 'bg-canvas text-ink-muted border-line';
-                    }
-                  };
-
-                  return (
-                    <tr key={customer.id} className="hover:bg-canvas/50 transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center space-x-3">
-                          <div className="h-8 w-8 rounded-full bg-brand-50 text-brand-700 font-bold text-xs flex items-center justify-center">
-                            {customer.firstName?.[0]}{customer.lastName?.[0]}
-                          </div>
-                          <div>
-                            <p className="text-sm font-semibold text-ink">{customer.firstName} {customer.lastName}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="space-y-1">
-                          {customer.email && (
-                            <div className="flex items-center space-x-1.5 text-xs text-ink-muted">
-                              <Mail className="h-3 w-3" />
-                              <span>{customer.email}</span>
-                            </div>
-                          )}
-                          {customer.phone && (
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                              <a href={'tel:' + customer.phone} className="inline-flex min-h-8 items-center gap-1.5 hover:text-brand-700">
-                                <Phone className="h-3 w-3" /><span>{customer.phone}</span>
-                              </a>
-                              <WhatsAppLink phone={customer.phone} className="min-h-8 gap-1 text-xs" />
-                            </div>
-                          )}
-                          {!customer.email && !customer.phone && (
-                            <span className="text-xs text-ink-faint">No contact info</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-ink-muted">
-                        {latestRequest?.sentAt ? format(new Date(latestRequest.sentAt), 'MMM d, h:mm a') : '—'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center space-x-2">
-                          {latestRequest ? (
-                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusBadge(latestRequest.status)}`}>
-                              {statusLabel(latestRequest.status)}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-ink-faint">No requests</span>
-                          )}
-                          {latestRequest && (() => {
-                            const order = orders.find(o => o.id === latestRequest.orderId);
-                            if (order?.midstaySent) {
-                              return (
-                                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-brand-50 text-brand-700 border-brand-200">
-                                  🏨 Mid-Stay ✓
-                                </span>
-                              );
-                            }
-                            return null;
-                          })()}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right">
-                        {latestRequest && (
-                          <button
-                            onClick={() => handleOpenDrawer(latestRequest.id)}
-                            className="p-1.5 hover:bg-muted rounded-lg text-ink-faint hover:text-ink-muted transition-colors"
-                            title="View details"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
+              ))}
             </tbody>
           </table>
         </div>
-      </div>
+      )}
 
       {isDrawerOpen && (
         <GuestDetailPanel

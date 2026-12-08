@@ -1,0 +1,62 @@
+import type { Customer, GuestFeedback, MessageEvent, ReviewRequest } from '../context/ReviewSailContext';
+
+export type GuestStatusKey = 'waiting' | 'asked' | 'replied' | 'help' | 'tapped_google' | 'already_reviewed' | 'unsubscribed';
+
+/**
+ * Colour is spent on the two outcomes the owner wants (a private reply, a
+ * Google tap) and the one that needs a reaction; the rest stay neutral.
+ */
+export const GUEST_STATUS_STYLE: Record<GuestStatusKey, string> = {
+  waiting: 'bg-caution-soft text-caution border-caution/20',
+  asked: 'bg-canvas text-ink-muted border-line',
+  replied: 'bg-brand-50 text-brand-700 border-brand-100',
+  help: 'bg-caution-soft text-caution border-caution/20',
+  tapped_google: 'bg-positive-soft text-positive border-positive/20',
+  already_reviewed: 'bg-positive-soft text-positive border-positive/20',
+  unsubscribed: 'bg-critical-soft text-critical border-critical/20',
+};
+
+const LABELS: Record<GuestStatusKey, string> = {
+  waiting: 'Waiting to send',
+  asked: 'Asked',
+  replied: 'Replied privately',
+  help: 'Asked for help',
+  tapped_google: 'Tapped Google',
+  already_reviewed: 'Already reviewed',
+  unsubscribed: 'Unsubscribed',
+};
+
+/**
+ * One plain status for a guest's invite, from the furthest thing they did:
+ * Waiting to send → Asked → Replied privately → Tapped Google. A Google tap is
+ * the "clicked" message event (only a Google button records it); the request's
+ * own 'clicked' status means a private rating, so it counts as a reply.
+ */
+export function guestStatus(
+  request: Pick<ReviewRequest, 'id' | 'status' | 'sentAt'>,
+  events: Pick<MessageEvent, 'requestId' | 'eventType' | 'createdAt'>[],
+  feedbacks: Pick<GuestFeedback, 'requestId' | 'kind' | 'createdAt'>[],
+): { key: GuestStatusKey; label: string; lastActivity?: string } {
+  const mine = events.filter(event => event.requestId === request.id);
+  const replies = feedbacks.filter(feedback => feedback.requestId === request.id);
+  const tapped = mine.some(event => event.eventType === 'clicked');
+  const key: GuestStatusKey =
+    request.status === 'opted_out' ? 'unsubscribed'
+    : tapped ? 'tapped_google'
+    : request.status === 'already_reviewed' ? 'already_reviewed'
+    : replies.length && replies.every(feedback => feedback.kind === 'recovery') ? 'help'
+    : replies.length || request.status === 'private_feedback' || request.status === 'clicked' ? 'replied'
+    : request.status === 'pending' ? 'waiting'
+    : 'asked';
+  const moments = [request.sentAt, ...mine.map(event => event.createdAt), ...replies.map(feedback => feedback.createdAt)]
+    .filter((value): value is string => !!value && Number.isFinite(Date.parse(value)));
+  const lastActivity = moments.sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+  return { key, label: LABELS[key], lastActivity };
+}
+
+/** Guests who wrote through the help page or QR code often leave no name. */
+export function guestDisplayName(customer: Pick<Customer, 'firstName' | 'lastName'>, origin?: string | null): string {
+  const name = `${customer.firstName ?? ''} ${customer.lastName ?? ''}`.trim();
+  if (origin === 'qr' && (!name || name === 'Guest')) return 'Guest (from help page)';
+  return name || 'Guest';
+}

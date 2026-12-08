@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Inbox, RefreshCw, Eye, Check } from 'lucide-react';
 import { ReviewRequest, Order, Customer, useReviewSail, canResendRequest } from '../../context/ReviewSailContext';
 import { GuestDetailPanel } from './GuestDetailPanel';
-import { StatusBadge } from '../ui/StatusBadge';
+import { GuestStatusPill } from '../ui/GuestStatusPill';
+import { guestDisplayName, guestStatus } from '../../lib/guestStatus';
 import { EmptyState } from '../ui/EmptyState';
 import { format } from 'date-fns';
 import { useToast } from '../ui/Toast';
@@ -28,7 +29,8 @@ export function RecentRequestsTable({
   timezone,
 }: RecentRequestsTableProps) {
   const { toast } = useToast();
-  const { messageEvents, triggerSingleResend } = useReviewSail();
+  const { messageEvents, feedbacks = [], triggerSingleResend } = useReviewSail();
+  const statusOf = (request: ReviewRequest) => guestStatus(request, messageEvents, feedbacks);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
@@ -102,8 +104,8 @@ export function RecentRequestsTable({
             const order = orders.find(order => order.id === request.orderId);
             const customer = customers.find(customer => customer.id === order?.customerId);
             return <li key={request.id}><button type="button" onClick={() => handleOpenDrawer(request.id)} className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-4 text-left hover:bg-canvas">
-              <span className="min-w-0"><span className="block text-sm font-medium text-ink">{customer ? `${customer.firstName} ${customer.lastName}` : 'Unknown guest'}</span><span className="mt-1 block truncate text-xs text-ink-muted">{customer?.email || 'View guest details'}</span></span>
-              <span className="shrink-0"><StatusBadge status={request.status} /></span>
+              <span className="min-w-0"><span className="block text-sm font-medium text-ink">{customer ? guestDisplayName(customer, request.origin) : 'Unknown guest'}</span><span className="mt-1 block truncate text-xs text-ink-muted">{customer?.email || 'View guest details'}</span></span>
+              <span className="shrink-0"><GuestStatusPill status={statusOf(request)} /></span>
             </button></li>;
           })}
         </ul>
@@ -113,7 +115,7 @@ export function RecentRequestsTable({
               <tr className="border-b border-line">
                 <th className="px-5 py-2.5 text-left text-xs font-medium text-ink-muted">Guest</th>
                 <th className="px-5 py-2.5 text-left text-xs font-medium text-ink-muted">Status</th>
-                <th className="hidden px-5 py-2.5 text-left text-xs font-medium text-ink-muted sm:table-cell">Sent · Property time</th>
+                <th className="hidden px-5 py-2.5 text-left text-xs font-medium text-ink-muted sm:table-cell">Asked</th>
                 <th className="px-5 py-2.5 text-right text-xs font-medium text-ink-muted">Actions</th>
               </tr>
             </thead>
@@ -133,7 +135,7 @@ export function RecentRequestsTable({
                         </div>
                         <div className="min-w-0">
                           <p className="break-words text-sm font-medium text-ink">
-                            {customer ? `${customer.firstName} ${customer.lastName}` : 'Unknown guest'}
+                            {customer ? guestDisplayName(customer, req.origin) : 'Unknown guest'}
                           </p>
                           {customer?.email && (
                             <p className="truncate text-xs text-ink-muted">{customer.email}</p>
@@ -143,7 +145,7 @@ export function RecentRequestsTable({
                     </td>
                     <td className="px-2 py-3 sm:px-5">
                       <div className="flex items-center gap-2">
-                        <StatusBadge status={req.status} />
+                        <GuestStatusPill status={statusOf(req)} />
                         {order?.midstaySent && (
                           <span className="rounded-full border border-brand-100 bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700">
                             Mid-stay sent
