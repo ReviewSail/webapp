@@ -39,7 +39,8 @@ describe('the review invite email', () => {
   it('reads as a letter from the property', () => {
     const { subject, text, html } = composeInviteEmail(base);
 
-    expect(subject).toBe('How was your stay at Gransäng Loft House?');
+    // Short, so it fits on one line; the sender already names the property.
+    expect(subject).toBe('How was your stay?');
     expect(text).toBe([
       "Hi Test, thanks for staying at Gransäng Loft House! If you have a moment, we'd love to hear how it went.",
       'Tell us about your stay: https://app.example/feedback-gate?request_id=abc',
@@ -52,7 +53,7 @@ describe('the review invite email', () => {
   it('marks a reminder in the subject only', () => {
     const { subject, text } = composeInviteEmail({ ...base, reminder: true });
 
-    expect(subject).toBe('Reminder: How was your stay at Gransäng Loft House?');
+    expect(subject).toBe('Reminder: how was your stay?');
     expect(text.startsWith('Hi Test,')).toBe(true);
   });
 
@@ -162,7 +163,8 @@ describe('the check-in email', () => {
   };
 
   it('asks one question and has one button to reach the host', () => {
-    const { html, text } = composeCheckinEmail(checkin);
+    const { subject, html, text } = composeCheckinEmail(checkin);
+    expect(subject).toBe('How’s your stay?');
     expect(links(html)).toEqual([['Message your host', checkin.helpUrl]]);
     expect(parse(html).body.textContent).toContain('How are you settling in?');
     expect(parse(html).body.textContent).not.toContain('https://');

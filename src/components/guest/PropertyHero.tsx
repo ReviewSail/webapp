@@ -17,8 +17,8 @@ export function PropertyHero({ name, title, photoUrl, compact }: Props) {
             className="absolute inset-0 h-full w-full object-cover" />
         : <StayScene />}
       <div className="guest-scrim absolute inset-0" aria-hidden="true" />
-      <div className="absolute inset-x-0 bottom-0 p-6">
-        <h1 className={`text-balance font-semibold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>{title}</h1>
+      <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
+        <h1 className={`text-balance font-semibold tracking-tight ${compact ? 'text-xl min-[360px]:text-2xl' : 'text-2xl min-[360px]:text-3xl'}`}>{title}</h1>
         <p className="mt-1 break-words text-lg text-white/90">{name}</p>
       </div>
     </header>

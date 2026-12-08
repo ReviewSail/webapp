@@ -225,7 +225,7 @@ describe('the picture at the top', () => {
 it('says plainly who sees the private note', async () => {
   renderGate(); await screen.findByText('Sea View House');
   expect(screen.getByRole('heading', { name: 'A private note to your host' })).toBeVisible();
-  expect(screen.getByText('Say thank you, or tell them what could be better. Only your host sees it. It isn’t posted on Google.')).toBeVisible();
+  expect(screen.getByText('What went well, or could be better? Only your host sees it.')).toBeVisible();
 });
 
 describe('leaving for Google Maps and coming back', () => {
@@ -268,8 +268,8 @@ describe('leaving for Google Maps and coming back', () => {
 });
 
 describe('after a low rating', () => {
-  const APOLOGY = 'We’re sorry your stay wasn’t right';
-  const ASK = 'Would you like your host to contact you?';
+  const APOLOGY = 'Sorry about your stay';
+  const ASK = 'Want your host to reply?';
   const field = (label: string) => screen.getByLabelText(label);
   const rateAndSend = async (star: number, email = '') => {
     renderGate(); await screen.findByText('Sea View House');
@@ -289,7 +289,7 @@ describe('after a low rating', () => {
     await rateAndSend(star);
     expect(screen.queryByRole('heading', { name: APOLOGY })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: ASK })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Add a private follow-up (optional)' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Anything else to add?' })).toBeVisible();
   });
 
   it('needs only an email to ask the host to get in touch', async () => {

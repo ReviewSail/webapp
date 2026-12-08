@@ -861,7 +861,7 @@ serve(async (req) => {
               : location;
             const channels = await sendChannels(
               order.id, reviewRequest.id, phase,
-              checkinChannels, customer, `How's your stay at ${location.name}? 😊`, checkin.text, midstaySmsText,
+              checkinChannels, customer, checkin.subject, checkin.text, midstaySmsText,
               checkin.html,
             );
             if (!hasAcceptance(channels) || Object.values(channels).some(channel => channel.recordingFailed)) {

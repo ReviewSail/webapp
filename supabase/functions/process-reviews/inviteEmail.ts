@@ -51,10 +51,11 @@ export const composeCheckinEmail = (email: {
   question: string;
   helpUrl: string;
   photoUrl?: string;
-}): { text: string; html: string } => {
+}): { subject: string; text: string; html: string } => {
   const greeting = `Hi ${email.firstName || 'there'},`;
   const offer = `If you need anything at ${email.locationName}, your host is a tap away.`;
   return {
+    subject: 'How’s your stay?',
     text: [greeting, email.question, offer, `Message your host: ${email.helpUrl}`].join('\n\n'),
     html: htmlPage(
       photoBlock(email.locationName, email.photoUrl)
@@ -131,7 +132,8 @@ export const composeInviteEmail = (email: InviteEmail): { subject: string; text:
   // An owner who wrote something after the link has already signed off.
   const signOff = outro || `Thank you,\n${locationName}`;
 
-  const subject = `${email.reminder ? 'Reminder: ' : ''}How was your stay at ${locationName}?`;
+  // Short, so it stays on one line. The sender already names the property.
+  const subject = email.reminder ? 'Reminder: how was your stay?' : 'How was your stay?';
 
   const text = [
     intro.replace(LINK_SLOT, () => reviewUrl),

@@ -74,17 +74,17 @@ function GuestFeedbackJourney({ mode, targetId, location, demo }: {
 
     {!sent ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} onSaved={setSent} />
       : <>
-        <section role="status" className="space-y-2 rounded-2xl border border-line bg-card p-6 text-card-foreground">
+        <section role="status" className="space-y-2 rounded-2xl border border-line bg-card p-5 text-card-foreground sm:p-6">
           <p className="flex items-center gap-2 text-sm font-semibold text-positive">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
             <span>{demo ? 'Preview complete' : 'Sent to your host'}</span>
           </p>
-          {rough && <h2 className="text-balance text-xl font-semibold text-ink">We’re sorry your stay wasn’t right</h2>}
+          {rough && <h2 className="text-balance text-xl font-semibold text-ink">Sorry about your stay</h2>}
           <p className="text-sm text-ink-muted">{demo ? 'No feedback was saved in preview mode.' : 'Your host can read it in their ReviewSail inbox. This does not post a Google review.'}</p>
         </section>
         {!followupSaved ? <FeedbackForm mode={mode} targetId={targetId} demo={demo} primary={!googleUrl} followup
             contact={rough} defaults={sent} onSaved={() => setFollowupSaved(true)} />
-          : <p role="status" className="rounded-2xl border border-line bg-card p-6 text-card-foreground">
+          : <p role="status" className="rounded-2xl border border-line bg-card p-5 text-card-foreground sm:p-6">
             {demo ? 'Follow-up preview complete; nothing saved.'
               : rough ? 'Your request is with your host. A reply is not guaranteed.'
                 : 'Follow-up saved for the property to review. A response is not guaranteed.'}
@@ -147,13 +147,13 @@ function FeedbackForm({ mode, targetId, demo, primary, followup = false, contact
     }
   }
 
-  return <section className="rounded-2xl border border-line bg-card text-card-foreground p-6 space-y-4">
+  return <section className="rounded-2xl border border-line bg-card text-card-foreground p-5 space-y-4 sm:p-6">
     <h2 className="text-balance text-lg font-semibold text-ink">
-      {contact ? 'Would you like your host to contact you?' : followup ? 'Add a private follow-up (optional)' : 'A private note to your host'}
+      {contact ? 'Want your host to reply?' : followup ? 'Anything else to add?' : 'A private note to your host'}
     </h2>
     <p className="text-sm text-ink-muted">
       {contact ? 'Leave your email and your host can get back to you. A reply is not guaranteed.'
-        : 'Say thank you, or tell them what could be better. Only your host sees it. It isn’t posted on Google.'}
+        : 'What went well, or could be better? Only your host sees it.'}
     </p>
     <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
       {!followup && <fieldset disabled={busy || uncertain} className="space-y-2">
