@@ -97,7 +97,7 @@ export function RecentRequestsTable({
           {onViewAll ? <button type="button" onClick={onViewAll} className="text-sm font-medium text-brand-700 hover:underline">View all guests →</button> : <span className="tnum text-xs text-ink-muted">{totalLogs.toLocaleString()} total</span>}
         </div>
 
-        <ul className="divide-y divide-line sm:hidden" aria-label="Recent invites">
+        <ul className="divide-y divide-line lg:hidden" aria-label="Recent invites">
           {recentRequests.map(request => {
             const order = orders.find(order => order.id === request.orderId);
             const customer = customers.find(customer => customer.id === order?.customerId);
@@ -107,7 +107,7 @@ export function RecentRequestsTable({
             </button></li>;
           })}
         </ul>
-        <div className="hidden overflow-x-auto sm:block">
+        <div className="hidden overflow-x-auto lg:block">
           <table className="min-w-full">
             <thead>
               <tr className="border-b border-line">

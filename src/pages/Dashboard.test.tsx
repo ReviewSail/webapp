@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Dashboard from './Dashboard';
@@ -21,15 +21,15 @@ describe('overview account states', () => {
     fixture.state.reviewRequests = [{ id: 'invite', orderId: 'stay', status: 'sent', sentAt: '2026-08-19T12:00:00Z' }];
     const view = show();
     try {
-      expect(screen.getByText('Invites sent').nextElementSibling).toHaveTextContent('1');
+      expect(screen.getByText('Guests asked').nextElementSibling).toHaveTextContent('1');
       act(() => { vi.advanceTimersByTime(60_000); });
-      expect(screen.getByText('Invites sent').nextElementSibling).toHaveTextContent('0');
+      expect(screen.getByText('Guests asked').nextElementSibling).toHaveTextContent('0');
     } finally { view.unmount(); vi.useRealTimers(); }
   });
   it('focuses first use on setup without empty reporting or checkout prompts', () => {
     show(); expect(screen.getByRole('heading', { name: 'Welcome to ReviewSail' })).toBeVisible();
     expect(screen.getByLabelText('Property name')).toBeVisible();
-    expect(screen.queryByText('Guest engagement')).not.toBeInTheDocument();
+    expect(screen.queryByText('Your results')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Set up Premium Pro' })).not.toBeInTheDocument();
   });
   it('asks an administrator for a property photo until there is one', () => {
@@ -45,7 +45,7 @@ describe('overview account states', () => {
     fixture.state.locations[0].onboardingComplete = true;
     fixture.state.locations[0].googlePlaceUrl = 'https://g.page/r/example/review'; show();
     expect(screen.getByRole('button', { name: 'Add your first guests' })).toBeVisible();
-    expect(screen.queryByText('Guest engagement')).not.toBeInTheDocument();
+    expect(screen.queryByText('Your results')).not.toBeInTheDocument();
   });
   it('keeps unread guest feedback visible during unfinished setup', () => {
     fixture.state.feedbacks = [{ id: 'f', locationId: 'a', kind: 'recovery', isRead: false, createdAt: new Date().toISOString() }]; show();
@@ -68,5 +68,64 @@ describe('overview account states', () => {
     expect(screen.queryByRole('button', { name: 'Set up Premium Pro' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Update review link' })).not.toBeInTheDocument();
     expect(screen.getByText('Ask your administrator')).toBeVisible();
+  });
+});
+
+describe('overview once guests are going through', () => {
+  const live = () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-09T12:00:00Z'));
+    Object.assign(fixture.state.locations[0], { onboardingComplete: true, timezone: 'Europe/Stockholm', photoPath: 'a/house.jpg', googlePlaceUrl: 'https://search.google.com/local/writereview?placeid=ChIJx' });
+    fixture.state.subscriptionStatus = 'active';
+    fixture.state.orders = [{ id: 'stay', locationId: 'a', customerId: 'guest', status: 'completed' }, { id: 'later', locationId: 'a', customerId: 'guest', status: 'completed' }];
+    fixture.state.reviewRequests = [
+      { id: 'invite', orderId: 'stay', status: 'private_feedback', sentAt: '2026-12-08T09:00:00Z' },
+      { id: 'queued', orderId: 'later', status: 'pending' },
+    ];
+    fixture.state.messageEvents = [{ requestId: 'invite', eventType: 'clicked', createdAt: '2026-12-08T10:00:00Z' }];
+    fixture.state.customers = [{ id: 'guest', email: 'guest@example.com' }];
+    fixture.state.feedbacks = [{ id: 'f', locationId: 'a', requestId: 'invite', kind: 'rating', starRating: 5, isRead: true, createdAt: '2026-12-08T09:30:00Z' }];
+  };
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('shows the three results in plain words', () => {
+    live(); show();
+    expect(screen.getByText('Guests asked').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Tapped Google').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Replied privately').nextElementSibling).toHaveTextContent('1');
+    expect(screen.queryByText('Invites clicked')).not.toBeInTheDocument();
+  });
+
+  it('says in one short line that sending is on and when', () => {
+    live(); show();
+    expect(screen.getByText('Sending on · from 10 am, Stockholm time')).toBeVisible();
+  });
+
+  it('says plainly when sending is paused', () => {
+    live(); fixture.state.locations[0].enableEmail = false; show();
+    expect(screen.getByText('Sending paused · Email and text messages are off')).toBeVisible();
+  });
+
+  it('leaves out what does not need the owner', () => {
+    live(); show();
+    expect(screen.queryByText('Share guest help link')).not.toBeInTheDocument();
+    expect(screen.queryByText(/queued/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/View analytics/)).not.toBeInTheDocument();
+    expect(screen.queryByText('What these numbers mean')).not.toBeInTheDocument();
+    expect(screen.queryByText('No unread guest messages')).not.toBeInTheDocument();
+    expect(screen.queryByText('Needs your attention')).not.toBeInTheDocument();
+  });
+
+  it('shows Needs your attention only when something does', () => {
+    live(); fixture.state.feedbacks.push({ id: 'g', locationId: 'a', kind: 'complaint', isRead: false, createdAt: '2026-12-09T08:00:00Z' });
+    show();
+    expect(screen.getByRole('heading', { name: 'Needs your attention' })).toBeVisible();
+    expect(screen.queryByText('Current')).not.toBeInTheDocument();
+  });
+
+  it('names a guest with no contact details in plain words', () => {
+    live(); fixture.state.customers = [{ id: 'guest' }]; show();
+    expect(screen.getByText('1 guest has no email or phone yet')).toBeVisible();
+    expect(screen.queryByText(/queued/i)).not.toBeInTheDocument();
   });
 });

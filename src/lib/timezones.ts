@@ -27,6 +27,9 @@ export const friendlyTimezone = (timezone: string): string => {
   }
 };
 
+/** The place a zone is named after ("Europe/Stockholm" → "Stockholm"), for short labels. */
+export const timezoneCity = (timezone: string): string => timezone.split('/').pop()?.replace(/_/g, ' ') || 'UTC';
+
 export const friendlySendHour = (hour: number): string => `${hour % 12 || 12}${hour < 12 ? ' am' : ' pm'}`;
 
 /**
