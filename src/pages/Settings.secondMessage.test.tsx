@@ -10,7 +10,9 @@ vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => fixture.st
 vi.mock('../components/ui/Toast', () => ({ useToast: () => ({ toast: { success: vi.fn(), error: vi.fn() } }) }));
 vi.mock('../components/settings/AppearanceSettings', () => ({ AppearanceSettings: () => null }));
 
+// An older standard wording, still stored for some properties; shown as today's.
 const standard = 'Hi {firstName}, still keen to hear how your stay at {locationName} went: {reviewLink} Reply STOP to opt out';
+const reminderNow = "Hi {firstName}, we'd still love to hear how your stay at {locationName} went: {reviewLink} Stop texts via the link";
 const property = (extra: object = {}) => {
   fixture.state = {
     locations: [{ id: 'a', name: 'Test property', timezone: 'UTC', googlePlaceUrl: '', smsReminderText: standard, ...extra }],
@@ -29,12 +31,12 @@ beforeEach(() => { fixture.state = {}; fixture.save.mockReset().mockResolvedValu
 it('shows the Google wording and says every guest gets it, where there is a link', () => {
   const field = show('https://maps.app.goo.gl/abc');
 
-  expect(field).toHaveValue('Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Reply STOP to opt out');
+  expect(field).toHaveValue('Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Stop texts: {stopLink}');
   expect(screen.getByText('Sent the next morning to guests who haven’t opened Google yet. {reviewLink} opens Google Maps.')).toBeInTheDocument();
 });
 
 it('keeps the reminder wording where there is no link', () => {
-  expect(show('')).toHaveValue(standard);
+  expect(show('')).toHaveValue(reminderNow);
   expect(screen.getByText(/3 days later if the guest hasn't responded/)).toBeInTheDocument();
 });
 

@@ -1,0 +1,206 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import {
+  channelOrder, composeText, estimateTextCost, guestLanguage, isValidSenderName,
+  sendInOrder, senderNameFor, standardText, textCountry, textSegments, toE164,
+} from '../../supabase/functions/process-reviews/textRules';
+import { analyzeSms } from './smsSegments';
+
+describe('toE164', () => {
+  it('keeps international numbers and tidies them', () => {
+    expect(toE164('+46 70-123 45 67', 'Europe/Stockholm')).toBe('+46701234567');
+    expect(toE164('+49 (151) 2345 6789', 'Europe/Stockholm')).toBe('+4915123456789');
+  });
+  it('reads 00 as the international prefix', () => {
+    expect(toE164('0046701234567', 'Europe/Stockholm')).toBe('+46701234567');
+  });
+  it('reads a Swedish 07 number at a Swedish property', () => {
+    expect(toE164('070-123 45 67', 'Europe/Stockholm')).toBe('+46701234567');
+  });
+  it('reads Norwegian and Danish eight-digit numbers at their own properties', () => {
+    expect(toE164('912 34 567', 'Europe/Oslo')).toBe('+4791234567');
+    expect(toE164('20 12 34 56', 'Europe/Copenhagen')).toBe('+4520123456');
+  });
+  it('refuses a national number when the country is unknown', () => {
+    expect(toE164('0701234567', 'UTC')).toBeNull();
+    expect(toE164('0701234567', null)).toBeNull();
+  });
+  it('refuses junk and impossible lengths', () => {
+    expect(toE164('', 'Europe/Stockholm')).toBeNull();
+    expect(toE164('n/a', 'Europe/Stockholm')).toBeNull();
+    expect(toE164('+46 12', 'Europe/Stockholm')).toBeNull();
+    expect(toE164('+1234567890123456', 'Europe/Stockholm')).toBeNull();
+  });
+});
+
+describe('textCountry', () => {
+  it('allows countries where a sender name works without registration', () => {
+    expect(textCountry('+46701234567')?.iso).toBe('SE');
+    expect(textCountry('+447700900123')?.iso).toBe('GB');
+    expect(textCountry('+4915123456789')?.iso).toBe('DE');
+    expect(textCountry('+358401234567')?.iso).toBe('FI');
+  });
+  it('refuses countries where a name cannot be used or needs registration', () => {
+    expect(textCountry('+14155550123')).toBeNull(); // US/Canada
+    expect(textCountry('+34612345678')).toBeNull(); // Spain
+    expect(textCountry('+33612345678')).toBeNull(); // France
+    expect(textCountry('+353871234567')).toBeNull(); // Ireland
+    expect(textCountry('+436641234567')).toBeNull(); // Austria
+    expect(textCountry('+32471234567')).toBeNull(); // Belgium
+    expect(textCountry(null)).toBeNull();
+  });
+});
+
+describe('guestLanguage', () => {
+  it('writes Swedish to Swedish numbers and English to everyone else', () => {
+    expect(guestLanguage('+46701234567')).toBe('sv');
+    expect(guestLanguage('+4915123456789')).toBe('en');
+    expect(guestLanguage(null)).toBe('en');
+  });
+});
+
+describe('sender name', () => {
+  it('accepts up to 11 plain letters, digits and spaces with at least one letter', () => {
+    expect(isValidSenderName('Gransang')).toBe(true);
+    expect(isValidSenderName('Loft 22')).toBe(true);
+    expect(isValidSenderName('Gransäng')).toBe(false);
+    expect(isValidSenderName('GransangLoftHouse')).toBe(false);
+    expect(isValidSenderName('12345')).toBe(false);
+    expect(isValidSenderName('')).toBe(false);
+  });
+  it('uses the stored name when it is valid', () => {
+    expect(senderNameFor('Loft 22', 'Gransäng Loft House')).toBe('Loft 22');
+  });
+  it('derives one from the property name otherwise', () => {
+    expect(senderNameFor(null, 'Gransäng Loft House')).toBe('Gransang')
+    expect(senderNameFor('', 'Sjö Stugan')).toBe('Sjo Stugan');
+    expect(senderNameFor(null, 'Österåkersvägens Gästhus')).toBe('Osterakersv');
+    expect(senderNameFor(null, '★★★')).toBe('Your host');
+  });
+});
+
+describe('channelOrder', () => {
+  it('texts first for the ask and the check-ins, emails first for the reminder', () => {
+    expect(channelOrder('initial')).toEqual(['sms', 'email']);
+    expect(channelOrder('arrival')).toEqual(['sms', 'email']);
+    expect(channelOrder('midstay')).toEqual(['sms', 'email']);
+    expect(channelOrder('reminder')).toEqual(['email', 'sms']);
+  });
+});
+
+describe('composeText', () => {
+  const base = {
+    firstName: 'Anna', locationName: 'Gransäng Loft House',
+    reviewLink: 'https://app.reviewsail.com/r/A9Nkw0xlRpKSm9u4kc_T8g',
+  };
+
+  it('writes the standard ask in Swedish to a Swedish guest, in one segment', () => {
+    const text = composeText({ ...base, kind: 'initial', stored: null, language: 'sv' });
+    expect(text).toBe('Hej Anna! Tack för att du bodde på Gransäng Loft House. Hur var det? '
+      + 'https://app.reviewsail.com/r/A9Nkw0xlRpKSm9u4kc_T8g Avsluta sms via länken');
+    expect(textSegments(text)).toBe(1);
+  });
+
+  it('writes the standard ask in English to anyone else', () => {
+    const text = composeText({ ...base, kind: 'initial', stored: null, language: 'en' });
+    expect(text).toBe('Hi Anna, thanks for staying at Gransäng Loft House! How was it? '
+      + 'https://app.reviewsail.com/r/A9Nkw0xlRpKSm9u4kc_T8g Stop texts via the link');
+    expect(textSegments(text)).toBe(1);
+  });
+
+  it('treats the old English wording with Reply STOP as standard', () => {
+    const old = 'Hi {firstName}, thanks for staying at {locationName}! How did we do? {reviewLink} Reply STOP to opt out';
+    expect(composeText({ ...base, kind: 'initial', stored: old, language: 'sv' }))
+      .toMatch(/^Hej Anna! Tack/);
+  });
+
+  it('keeps an owner’s own wording as written', () => {
+    const own = 'Hallå {firstName}, tack! {reviewLink}';
+    expect(composeText({ ...base, kind: 'initial', stored: own, language: 'en' }))
+      .toBe('Hallå Anna, tack! https://app.reviewsail.com/r/A9Nkw0xlRpKSm9u4kc_T8g');
+  });
+
+  it('reads well without a first name', () => {
+    expect(composeText({ ...base, firstName: '', kind: 'initial', stored: null, language: 'sv' }))
+      .toMatch(/^Hej! Tack/);
+    expect(composeText({ ...base, firstName: '', kind: 'initial', stored: null, language: 'en' }))
+      .toMatch(/^Hi there, thanks/);
+  });
+
+  it('puts a stop link in the Google text, whose link leaves for Google', () => {
+    const text = composeText({
+      ...base, kind: 'google', stored: null, language: 'en',
+      reviewLink: 'https://app.reviewsail.com/g/A9Nkw0xlRpKSm9u4kc_T8g',
+      stopLink: 'https://app.reviewsail.com/u/A9Nkw0xlRpKSm9u4kc_T8g',
+    });
+    expect(text).toContain('https://app.reviewsail.com/u/A9Nkw0xlRpKSm9u4kc_T8g');
+    expect(text).toContain('Google Maps');
+  });
+
+  it('asks the check-in question in the guest’s language', () => {
+    const text = composeText({
+      ...base, kind: 'checkin', stored: null, language: 'sv', question: 'first_night',
+      reviewLink: 'https://app.reviewsail.com/help/stay/A9Nkw0xlRpKSm9u4kc_T8g',
+    });
+    expect(text).toContain('Hur var första natten?');
+    expect(text).toContain('Avsluta sms via länken');
+  });
+
+  it('keeps every standard wording plain enough for one-alphabet texts', () => {
+    for (const language of ['en', 'sv'] as const) {
+      for (const kind of ['initial', 'reminder', 'google', 'checkin'] as const) {
+        expect(analyzeSms(standardText(kind, language)).encoding).toBe('GSM-7');
+      }
+    }
+  });
+});
+
+describe('textSegments', () => {
+  it('agrees with the Settings counter', () => {
+    for (const text of ['Hej', 'x'.repeat(160), 'x'.repeat(161), 'Hej 😀', 'å'.repeat(200), '€'.repeat(90)]) {
+      expect(textSegments(text)).toBe(analyzeSms(text).segments);
+    }
+  });
+});
+
+describe('estimateTextCost', () => {
+  it('prices per segment from the country rate', () => {
+    expect(estimateTextCost('SE', 1)).toBe(0.0646);
+    expect(estimateTextCost('SE', 2)).toBe(0.1292);
+  });
+  it('gives nothing for a country without a rate', () => {
+    expect(estimateTextCost('US', 1)).toBeNull();
+  });
+});
+
+describe('sendInOrder', () => {
+  type O = { status: 'accepted' | 'failed' | 'skipped' | 'configuration_error'; reason?: string; reused?: boolean; recordingFailed?: boolean };
+  const run = async (order: ('sms' | 'email')[], outcomes: Record<string, O>) => {
+    const tried: string[] = [];
+    const result = await sendInOrder<O>(order, async channel => { tried.push(channel); return outcomes[channel]; });
+    return { tried, result };
+  };
+
+  it('stops at the first accepted channel and never sends the second', async () => {
+    const { tried, result } = await run(['sms', 'email'], { sms: { status: 'accepted' }, email: { status: 'accepted' } });
+    expect(tried).toEqual(['sms']);
+    expect(result.email).toEqual({ status: 'skipped', reason: 'not_needed' });
+  });
+
+  it('falls back to email when the number cannot be texted or the provider refused', async () => {
+    for (const sms of [{ status: 'skipped', reason: 'cannot_text_number' }, { status: 'failed', reason: 'provider_rejected' },
+      { status: 'skipped', reason: 'missing_destination' }, { status: 'configuration_error' }, { status: 'failed', reason: 'delivery_failed' }] as O[]) {
+      const { tried } = await run(['sms', 'email'], { sms, email: { status: 'accepted' } });
+      expect(tried).toEqual(['sms', 'email']);
+    }
+  });
+
+  it('never falls back when the first message may already have gone', async () => {
+    for (const sms of [{ status: 'failed', reason: 'outcome_unknown' }, { status: 'failed', reason: 'claim_unavailable' },
+      { status: 'failed', reason: 'previous_attempt_requires_review' }, { status: 'accepted', recordingFailed: true },
+      { status: 'skipped', reason: 'phone_opted_out' }] as O[]) {
+      const { tried } = await run(['sms', 'email'], { sms, email: { status: 'accepted' } });
+      expect(tried).toEqual(['sms']);
+    }
+  });
+});

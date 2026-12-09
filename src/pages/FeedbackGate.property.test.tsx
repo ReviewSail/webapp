@@ -417,7 +417,8 @@ describe('the page behind a guest’s own stay link', () => {
 
   it.each(paths)('mentions no Google before the note is sent, at %s', async path => {
     await open(path);
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    // The only link is the quiet way to stop messages: no Google before the note.
+    expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual(['Stop messages']);
     expect(screen.queryByText(/Google/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send to my host' }).className).toContain('guest-cta');
   });

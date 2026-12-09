@@ -2,8 +2,12 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
 import {
   composeCheckinEmail, composeInviteEmail, composeShareEmail, followUpKind, guestEmail,
-  publicReviewUrl, secondTextTemplate, SMS_REMINDER_TEMPLATE, storedPhotoUrl,
+  publicReviewUrl, storedPhotoUrl,
 } from './inviteEmail.ts'
+import {
+  channelOrder, composeText, estimateTextCost, guestLanguage, sendInOrder, senderNameFor,
+  textCountry, textSegments, toE164,
+} from './textRules.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -34,7 +38,8 @@ serve(async (req) => {
     const resendFromEmail = Deno.env.get('RESEND_FROM_EMAIL') || 'reviews@reviewsail.com';
     const twilioAccountSid = Deno.env.get('TWILIO_ACCOUNT_SID');
     const twilioAuthToken = Deno.env.get('TWILIO_AUTH_TOKEN');
-    const twilioFromNumber = Deno.env.get('TWILIO_FROM_NUMBER');
+    // Texts go from each property's sender name, so no phone number is needed.
+    const textsReady = !!twilioAccountSid && !!twilioAuthToken;
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -184,40 +189,32 @@ serve(async (req) => {
 
     const DEFAULT_EMAIL_TEMPLATE =
       "Hi {firstName}, thanks for staying at {locationName}! If you have a moment, we'd love to hear how it went: {reviewLink}";
-    // GSM-7 only, and short enough to bill as a single segment. An em-dash,
-    // curly apostrophe or emoji here would force UCS-2 and halve capacity.
-    const DEFAULT_SMS_TEMPLATE =
-      'Hi {firstName}, thanks for staying at {locationName}! How did we do? {reviewLink} Reply STOP to opt out';
-
     type TemplateType = 'email' | 'sms' | 'sms_reminder';
 
-    const TEMPLATE_FALLBACKS: Record<TemplateType, string> = {
-      email: DEFAULT_EMAIL_TEMPLATE,
-      sms: DEFAULT_SMS_TEMPLATE,
-      sms_reminder: SMS_REMINDER_TEMPLATE,
-    };
-
-    /** Picks the template for a channel; falls back when no row exists yet. */
-    const templateFor = (location: any, type: TemplateType): string => {
+    /** The owner's stored wording for a channel, or nothing. */
+    const storedTemplate = (location: any, type: TemplateType): string | null => {
       const rows = Array.isArray(location?.message_templates) ? location.message_templates : [];
-      const match = rows.find((t: any) => t?.type === type);
-      if (match?.template_text) return match.template_text;
-      // A location that never customized its reminder still gets reminder copy
-      // rather than the invite wording.
-      return TEMPLATE_FALLBACKS[type];
+      return rows.find((t: any) => t?.type === type)?.template_text || null;
     };
 
-    const fillTemplate = (
-      template: string,
-      customer: any,
-      location: any,
-      reviewLink: string,
-    ): string =>
-      template
-        .replace(/{firstName}/g, customer?.first_name || '')
-        .replace(/{lastName}/g, customer?.last_name || '')
-        .replace(/{locationName}/g, location?.name || '')
-        .replace(/{reviewLink}/g, reviewLink);
+    /** The email wording; the standard one when no row exists yet. */
+    const templateFor = (location: any, type: 'email'): string =>
+      storedTemplate(location, type) || DEFAULT_EMAIL_TEMPLATE;
+
+    /**
+     * A guest's text: in Swedish to a Swedish number, English otherwise, in the
+     * owner's own words if they wrote some. The wording stays GSM-7 so it bills
+     * as one segment.
+     */
+    const textFor = (
+      kind: 'initial' | 'reminder' | 'google' | 'checkin', location: any, customer: any,
+      link: string, extra: { stored?: string | null; stopLink?: string; question?: 'arrival' | 'first_night' | 'general' } = {},
+    ): string => composeText({
+      kind, stored: extra.stored ?? null,
+      language: guestLanguage(toE164(customer?.phone, location?.timezone)),
+      firstName: customer?.first_name || '', locationName: location?.name || '',
+      reviewLink: link, stopLink: extra.stopLink, question: extra.question,
+    });
 
     /** Digits-only phone key, so +1 (555) 010-0 and +15550100 match. */
     const phoneKey = (phone: string | null | undefined): string =>
@@ -280,7 +277,7 @@ serve(async (req) => {
       // pagination loop. Eligibility/fairness are evaluated BEFORE the limit.
       const { data, error } = await supabase.rpc('select_due_guest_messages', {
         p_phase: phase, p_email_ready: !!resendApiKey && !!resendFromEmail,
-        p_sms_ready: !!twilioAccountSid && !!twilioAuthToken && !!twilioFromNumber, p_limit: 50,
+        p_sms_ready: textsReady, p_limit: 50,
       });
       if (error) throw error; // Never fall back to the old unfiltered first page.
       if (!Array.isArray(data) || data.length > 50 || data.some(row =>
@@ -299,24 +296,35 @@ serve(async (req) => {
       recordingFailed?: boolean;
     };
 
+    // Twilio reports delivered or failed here; a failed text then goes by email.
+    const textStatusUrl = `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/twilio-status`;
+
     // Every phase uses the same acceptance rules. HTTP success is not delivery:
     // retain the provider ID and expose per-channel outcomes to manual callers.
+    // One message goes by one channel: the next is tried only when the first
+    // certainly did not reach the guest (see sendInOrder).
     const sendChannels = async (
       orderId: string, requestId: string, phase: 'initial' | 'reminder' | 'midstay' | 'arrival',
       location: any, customer: any, subject: string, emailText: string, smsText: string,
       emailHtml?: string,
     ): Promise<{ email: ChannelOutcome; sms: ChannelOutcome }> => {
+      const textTo = toE164(customer.phone, location.timezone);
+      const textTarget = textCountry(textTo);
       const sendChannel = async (channel: 'email' | 'sms'): Promise<ChannelOutcome> => {
         const enabled = channel === 'email' ? location.enable_email !== false : location.enable_sms !== false;
         const destination = channel === 'email' ? customer.email?.trim() : customer.phone?.trim();
         if (!enabled) return { status: 'skipped', reason: 'channel_disabled' };
         if (!destination) return { status: 'skipped', reason: 'missing_destination' };
-        if (channel === 'sms' && optedOutPhones.has(phoneKey(destination))) {
+        if (channel === 'sms' && (optedOutPhones.has(phoneKey(destination))
+          || (textTo && optedOutPhones.has(phoneKey(textTo))))) {
           return { status: 'skipped', reason: 'phone_opted_out' };
         }
-        const configured = channel === 'email'
-          ? !!resendApiKey && !!resendFromEmail
-          : !!twilioAccountSid && !!twilioAuthToken && !!twilioFromNumber;
+        // A number we cannot read for certain, or a country where a sender name
+        // does not reach phones: the guest gets email instead.
+        if (channel === 'sms' && (!textTo || !textTarget)) {
+          return { status: 'skipped', reason: 'cannot_text_number' };
+        }
+        const configured = channel === 'email' ? !!resendApiKey && !!resendFromEmail : textsReady;
         if (!configured) return { status: 'configuration_error', reason: 'missing_credentials' };
 
         // Durable, non-expiring guard, shared by manual sends and cron workers.
@@ -332,6 +340,8 @@ serve(async (req) => {
             return { status: 'failed', reason: 'claim_unavailable' };
           }
           if (!claim.claimed) {
+            // Accepted earlier, then reported undelivered: the backup channel may go.
+            if (claim.reason === 'delivery_failed') return { status: 'failed', reason: 'delivery_failed' };
             if (claim.state === 'accepted' && typeof claim.providerId === 'string' && claim.providerId.trim()) {
               return { status: 'accepted', providerId: claim.providerId, reused: true, reason: 'already_accepted' };
             }
@@ -366,15 +376,23 @@ serve(async (req) => {
                 Authorization: `Basic ${btoa(`${twilioAccountSid}:${twilioAuthToken}`)}`,
                 'Content-Type': 'application/x-www-form-urlencoded',
               },
-              body: new URLSearchParams({ From: twilioFromNumber!, To: destination, Body: smsText }).toString(),
+              body: new URLSearchParams({
+                From: senderNameFor(location.sms_sender_name, location.name), To: textTo!, Body: smsText,
+                StatusCallback: textStatusUrl,
+              }).toString(),
               signal: AbortSignal.timeout(15000),
             });
           }
           if (!response.ok) {
             console.error(`[process-reviews] ${channel} provider rejected request: HTTP ${response.status}`);
+            // 21610: the guest has blocked this sender. Record it so nothing
+            // reaches them again, by any channel, and send no email instead.
+            const blocked = channel === 'sms' && response.status === 400
+              && (await response.json().catch(() => null))?.code === 21610;
+            if (blocked) await supabase.from('opt_outs').insert({ phone: textTo }).then(() => {}, () => {});
             // 5xx/408 can follow provider-side acceptance, so treat as unknown.
-            outcome = { status: 'failed', reason: response.status >= 500 || response.status === 408
-              ? 'outcome_unknown' : 'provider_rejected' };
+            outcome = { status: 'failed', reason: blocked ? 'phone_opted_out'
+              : response.status >= 500 || response.status === 408 ? 'outcome_unknown' : 'provider_rejected' };
           } else {
             const payload = await response.json();
             const providerId = channel === 'email' ? payload?.id : payload?.sid;
@@ -405,11 +423,21 @@ serve(async (req) => {
         } catch {
           return { ...outcome, recordingFailed: true };
         }
+        if (channel === 'sms' && outcome.status === 'accepted') {
+          // The cost log, per property through the stay. An estimate: Twilio's
+          // final price can differ a little.
+          const segments = textSegments(smsText);
+          await supabase.from('message_send_attempts').update({
+            destination_country: textTarget!.iso, segments,
+            cost_estimate_usd: estimateTextCost(textTarget!.iso, segments),
+          }).eq('order_id', orderId).eq('phase', phase).eq('channel', 'sms').eq('claim_token', claimToken)
+            .then(() => {}, () => {});
+        }
         return outcome;
       };
       // Each channel has its own guard. A partial result never re-sends an
       // accepted channel, even if another worker selected this stay earlier.
-      return { email: await sendChannel('email'), sms: await sendChannel('sms') };
+      return await sendInOrder(channelOrder(phase), sendChannel) as { email: ChannelOutcome; sms: ChannelOutcome };
     };
 
     const hasAcceptance = (channels: { email: ChannelOutcome; sms: ChannelOutcome }) =>
@@ -445,6 +473,7 @@ serve(async (req) => {
             timezone,
             recovery_email,
             photo_path,
+            sms_sender_name,
             message_templates ( type, template_text )
           ),
           customers (
@@ -473,7 +502,8 @@ serve(async (req) => {
       query = query.eq('id', specificRequestId).in('status', RESENDABLE_STATUSES);
     } else {
       const candidates = await dueCandidates('initial');
-      query = query.eq('status', 'pending').in('id', candidates.map(row => row.request_id)).order('id').limit(50);
+      // 'sent' only for an email backup after a failed text; the database decides.
+      query = query.in('status', ['pending', 'sent']).in('id', candidates.map(row => row.request_id)).order('id').limit(50);
     }
 
     const { data: pendingRequests, error: fetchError } = await query;
@@ -577,8 +607,9 @@ serve(async (req) => {
         });
         const emailMessage = invite.text;
 
-        // One link, to the private page. STOP is the SMS-native opt-out and what A2P 10DLC expects.
-        const smsMessage = fillTemplate(templateFor(location, 'sms'), customer, location, smsReviewLink);
+        // One link, to the private page, which also has a Stop messages link:
+        // a sender name cannot receive a STOP reply.
+        const smsMessage = textFor('initial', location, customer, smsReviewLink, { stored: storedTemplate(location, 'sms') });
 
         // SMS bills per 160-character segment, so length is a cost signal worth
         // having in the logs.
@@ -644,6 +675,7 @@ serve(async (req) => {
               timezone,
               recovery_email,
               photo_path,
+              sms_sender_name,
               message_templates ( type, template_text )
             ),
             customers (
@@ -739,10 +771,9 @@ serve(async (req) => {
 
               // No "[Reminder]" prefix on SMS — it wastes 11 of 160 characters
               // and reads oddly in a text. The reminder template says it in prose.
-              const smsMessage = fillTemplate(
-                secondTextTemplate(templateFor(location, 'sms_reminder'), kind === 'google'),
-                customer, location, kind === 'google' ? googleLink : smsReviewLink,
-              );
+              const smsMessage = textFor(kind === 'google' ? 'google' : 'reminder', location, customer,
+                kind === 'google' ? googleLink : smsReviewLink,
+                { stored: storedTemplate(location, 'sms_reminder'), stopLink: code ? `${appUrl}/u/${code}` : unsubUrl });
 
               const channels = await sendChannels(
                 order.id, request.id, 'reminder',
@@ -799,7 +830,8 @@ serve(async (req) => {
               recovery_email,
               photo_path,
               enable_email,
-              enable_sms
+              enable_sms,
+              sms_sender_name
             ),
             review_requests (
               id
@@ -851,22 +883,18 @@ serve(async (req) => {
             const prompt = phase === 'arrival' ? "How are you settling in?" : "How was your first night?";
             const wording = location.checkin_schedule ? prompt : "How is your stay going?";
             // A text message stays one short line; the email gets the photo and a button.
-            const midstaySmsText = `Hi ${customer.first_name || 'there'}, ${wording} If you need anything at ${location.name}, you can reach your host here: ${helpLink} Reply STOP to opt out.`;
+            const midstaySmsText = textFor('checkin', location, customer, helpLink, {
+              question: !location.checkin_schedule ? 'general' : phase === 'arrival' ? 'arrival' : 'first_night',
+            });
             const checkin = composeCheckinEmail({
               firstName: customer.first_name || '', locationName: location.name || '', question: wording,
               helpUrl: helpLink, photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
             });
 
-            // For the new schedules, pick one available channel per check-in.
-            const canText = Boolean(location.enable_sms !== false && customer.phone?.trim()
-              && twilioAccountSid && twilioAuthToken && twilioFromNumber
-              && !optedOutPhones.has(phoneKey(customer.phone)));
-            const checkinChannels = location.checkin_schedule
-              ? { ...location, enable_sms: canText, enable_email: !canText && location.enable_email !== false }
-              : location;
+            // One channel per check-in: a text where the number can be texted, else email.
             const channels = await sendChannels(
               order.id, reviewRequest.id, phase,
-              checkinChannels, customer, checkin.subject, checkin.text, midstaySmsText,
+              location, customer, checkin.subject, checkin.text, midstaySmsText,
               checkin.html,
             );
             if (!hasAcceptance(channels) || Object.values(channels).some(channel => channel.recordingFailed)) {

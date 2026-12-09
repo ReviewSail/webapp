@@ -11,6 +11,7 @@ import { readSendOutcome, type SendOutcome } from '../lib/sendOutcome';
 import { fetchAllPages } from '../lib/pagedFetch';
 import { deletePropertyPhoto, preparePropertyPhoto, propertyPhotoUrl, savePropertyPhoto } from '../lib/propertyPhoto';
 import type { DigestSetting } from '../types/reviewSail';
+import { standardText } from '../../supabase/functions/process-reviews/textRules';
 
 export type { DigestSetting } from '../types/reviewSail';
 
@@ -25,6 +26,8 @@ export type Location = {
   timezone: string;
   enableEmail: boolean;
   enableSms: boolean;
+  /** The name guests see as the sender of texts; empty means one made from the property name. */
+  smsSenderName?: string | null;
   midstayEnabled: boolean;
   /** Day of the stay the check-in goes out on; day 1 is the arrival day. */
   midstayDay: number;
@@ -209,10 +212,12 @@ type ReviewSailContextType = ReviewSailState & {
  */
 export const DEFAULT_TEMPLATES = {
   email: "Hi {firstName}, thanks for staying at {locationName}! If you have a moment, we'd love to hear how it went: {reviewLink}",
-  sms: 'Hi {firstName}, thanks for staying at {locationName}! How did we do? {reviewLink} Reply STOP to opt out',
-  sms_reminder: 'Hi {firstName}, still keen to hear how your stay at {locationName} went: {reviewLink} Reply STOP to opt out',
+  // The English standard texts. Guests with Swedish numbers get the Swedish
+  // ones unless the owner wrote their own (see process-reviews/textRules.ts).
+  sms: standardText('initial', 'en'),
+  sms_reminder: standardText('reminder', 'en'),
   // The second text where a property has a Google link: {reviewLink} opens Google Maps.
-  sms_google: 'Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Reply STOP to opt out',
+  sms_google: standardText('google', 'en'),
 } as const;
 
 const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undefined);
@@ -228,7 +233,7 @@ const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undef
 const COLUMNS = {
   accounts: 'subscription_status, stripe_customer_id, plan_name, current_period_end, cancel_at_period_end',
   locations:
-    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path',
+    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name',
   messageTemplates: 'location_id, type, template_text',
   customers: 'id, first_name, last_name, email, phone',
   orders: 'id, customer_id, location_id, checkout_date, checkin_date, expected_arrival, midstay_sent, midstay_sent_at, source, status',
@@ -350,6 +355,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
           timezone: l.timezone || 'UTC',
           enableEmail: l.enable_email !== false,
           enableSms: l.enable_sms !== false,
+          smsSenderName: l.sms_sender_name ?? null,
           checkinSchedule: l.checkin_schedule,
           usualArrival: l.usual_arrival?.slice(0,5),
           usualCheckout: l.usual_checkout?.slice(0,5),
@@ -822,6 +828,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     if (settings.timezone !== undefined) updateData.timezone = settings.timezone;
     if (settings.enableEmail !== undefined) updateData.enable_email = settings.enableEmail;
     if (settings.enableSms !== undefined) updateData.enable_sms = settings.enableSms;
+    if (settings.smsSenderName !== undefined) updateData.sms_sender_name = settings.smsSenderName || null;
     if (settings.midstayEnabled !== undefined) updateData.midstay_enabled = settings.midstayEnabled;
     if (settings.checkinSchedule !== undefined) updateData.checkin_schedule = settings.checkinSchedule;
     if (settings.usualArrival !== undefined) updateData.usual_arrival = settings.usualArrival;

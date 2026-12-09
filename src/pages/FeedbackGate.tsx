@@ -11,6 +11,7 @@ import { QuickChoices } from '../components/guest/QuickChoices';
 import { propertyPhotoUrl } from '../lib/propertyPhoto';
 import { PropertyHero } from '../components/guest/PropertyHero';
 import { GoogleReviewCard } from '../components/guest/GoogleReviewCard';
+import { StopMessagesLink } from '../components/guest/StopMessagesLink';
 import { readFeedbackOutcome, safeReviewUrl, type FeedbackDraft } from '../lib/feedbackSubmission';
 
 type GateMode = 'request' | 'property';
@@ -53,6 +54,7 @@ export default function FeedbackGate({ mode = 'request' }: { mode?: GateMode }) 
             <button onClick={() => void context.refetch()} disabled={context.isFetching} className="btn-primary">Try loading again</button>
           </div>
             : <GuestFeedbackJourney key={mode + ':' + targetId} mode={mode} targetId={targetId!} location={location} demo={demo} />}
+      {mode === 'request' && valid && location && <StopMessagesLink requestId={targetId} />}
     </div>
   </main>;
 }

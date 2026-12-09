@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { decodeRequestId } from '../lib/shortLink';
 import { supabase } from '../integrations/supabase/client';
 
 /**
@@ -12,20 +13,30 @@ import { supabase } from '../integrations/supabase/client';
  */
 export default function Unsubscribe() {
   const [searchParams] = useSearchParams();
+  const { code } = useParams<{ code?: string }>();
+  // The short /u/ link in a text asks for one tap first: link checkers and
+  // previews open links without anyone tapping.
+  const fromText = code !== undefined;
+  const [confirmed, setConfirmed] = useState(!fromText);
   const [loading, setLoading] = useState(true);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
 
-  const requestId = searchParams.get('request_id');
+  const requestId = fromText ? decodeRequestId(code) : searchParams.get('request_id');
 
   useEffect(() => {
     if (!requestId) {
       setLoading(false);
       setError(
-        'This unsubscribe link is missing its reference. Please use the link from your most recent message, or reply STOP to any text.',
+        'This link is missing its reference. Please use the link from your most recent message.',
       );
       return;
     }
+    if (!confirmed) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
 
     const unsubscribe = async () => {
       try {
@@ -45,7 +56,19 @@ export default function Unsubscribe() {
     };
 
     unsubscribe();
-  }, [requestId]);
+  }, [requestId, confirmed]);
+
+  if (requestId && !confirmed) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-md w-full space-y-6 bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center">
+          <h2 className="text-2xl font-extrabold text-slate-900">Stop messages?</h2>
+          <p className="text-sm text-slate-600">You won’t get any more messages about your stay, by text or email.</p>
+          <button type="button" onClick={() => setConfirmed(true)} className="btn-primary w-full">Stop messages</button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -75,7 +98,7 @@ export default function Unsubscribe() {
               back here — which is the point: the page can act on the guest's
               contact details without ever exposing them. */}
           <p className="mt-2 text-sm text-slate-600">
-            You have been unsubscribed from all future review requests.
+            You won’t get any more messages about your stay, by text or email.
           </p>
         </div>
       </div>
@@ -92,9 +115,6 @@ export default function Unsubscribe() {
         <div className="bg-red-50 text-red-700 p-3 rounded-md text-sm border border-red-200">
           {error || 'We could not process this unsubscribe link.'}
         </div>
-        <p className="text-xs text-slate-400">
-          You can also reply STOP to any text message to opt out of SMS.
-        </p>
       </div>
     </div>
   );

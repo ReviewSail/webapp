@@ -1,0 +1,211 @@
+/**
+ * The rules for guest texts: which numbers can be texted, from which name, in
+ * which language, at what estimated cost. Pure, so Vitest covers it.
+ *
+ * The SQL twins public.phone_e164 and public.can_text_number must stay in step
+ * with toE164 and TEXT_COUNTRIES, or selection and sending disagree.
+ */
+
+export type Language = 'en' | 'sv';
+export type Phase = 'initial' | 'reminder' | 'midstay' | 'arrival';
+export type TextKind = 'initial' | 'reminder' | 'google' | 'checkin';
+
+/** Property timezone -> its calling code and how national numbers are written. */
+const HOME_COUNTRIES: Record<string, { code: string; trunk: boolean }> = {
+  'Europe/Stockholm': { code: '46', trunk: true },
+  'Europe/Helsinki': { code: '358', trunk: true },
+  'Europe/Berlin': { code: '49', trunk: true },
+  'Europe/Amsterdam': { code: '31', trunk: true },
+  'Europe/London': { code: '44', trunk: true },
+  'Europe/Zurich': { code: '41', trunk: true },
+  'Europe/Vienna': { code: '43', trunk: true },
+  'Europe/Oslo': { code: '47', trunk: false },
+  'Europe/Copenhagen': { code: '45', trunk: false },
+};
+
+/** A phone number in +<digits> form, or null when it cannot be read with certainty. */
+export const toE164 = (raw: string | null | undefined, timezone: string | null | undefined): string | null => {
+  const value = (raw || '').trim();
+  const digits = value.replace(/\D/g, '');
+  let international: string | null = null;
+  if (value.startsWith('+')) international = digits;
+  else if (digits.startsWith('00')) international = digits.slice(2);
+  else {
+    const home = HOME_COUNTRIES[timezone || ''];
+    if (!home) return null;
+    if (home.trunk && digits.startsWith('0') && !digits.startsWith('00')) international = home.code + digits.slice(1);
+    else if (!home.trunk && digits.length === 8) international = home.code + digits;
+    else return null;
+  }
+  return /^[1-9]\d{7,14}$/.test(international) ? `+${international}` : null;
+};
+
+/**
+ * Countries where Twilio delivers from a sender name with no registration
+ * ("Yes" on Twilio's Alphanumeric Sender ID list, read 2026-12-08). Rates are
+ * USD per segment: Sweden from Twilio's Sweden page (Nov 2026), the rest from
+ * Twilio's price list, highest carrier. Estimates only.
+ */
+const TEXT_COUNTRIES: Record<string, { iso: string; rate: number }> = {
+  '46': { iso: 'SE', rate: 0.0646 }, '47': { iso: 'NO', rate: 0.0651 }, '45': { iso: 'DK', rate: 0.0524 },
+  '358': { iso: 'FI', rate: 0.0861 }, '354': { iso: 'IS', rate: 0.0661 }, '49': { iso: 'DE', rate: 0.094 },
+  '31': { iso: 'NL', rate: 0.0966 }, '352': { iso: 'LU', rate: 0.074 }, '44': { iso: 'GB', rate: 0.042 },
+  '39': { iso: 'IT', rate: 0.0927 }, '351': { iso: 'PT', rate: 0.0473 }, '41': { iso: 'CH', rate: 0.0725 },
+  '48': { iso: 'PL', rate: 0.0431 }, '372': { iso: 'EE', rate: 0.0958 }, '371': { iso: 'LV', rate: 0.0715 },
+  '370': { iso: 'LT', rate: 0.0545 }, '30': { iso: 'GR', rate: 0.062 }, '357': { iso: 'CY', rate: 0.0864 },
+  '356': { iso: 'MT', rate: 0.065 }, '385': { iso: 'HR', rate: 0.0768 }, '386': { iso: 'SI', rate: 0.1491 },
+  '421': { iso: 'SK', rate: 0.0883 }, '359': { iso: 'BG', rate: 0.1234 }, '423': { iso: 'LI', rate: 0.0334 },
+  '377': { iso: 'MC', rate: 0.1856 }, '298': { iso: 'FO', rate: 0.0676 }, '299': { iso: 'GL', rate: 0.041 },
+  '81': { iso: 'JP', rate: 0.084 }, '380': { iso: 'UA', rate: 0.147 }, '972': { iso: 'IL', rate: 0.1485 },
+  '40': { iso: 'RO', rate: 0.0737 }, '381': { iso: 'RS', rate: 0.1312 },
+};
+
+/** The country of a textable number, or null: then the guest gets email instead. */
+export const textCountry = (e164: string | null | undefined): { iso: string; rate: number } | null => {
+  if (!e164?.startsWith('+')) return null;
+  const digits = e164.slice(1);
+  // Calling codes are prefix-free, so the first match of any length is the one.
+  for (const length of [3, 2, 1]) {
+    const hit = TEXT_COUNTRIES[digits.slice(0, length)];
+    if (hit) return hit;
+  }
+  return null;
+};
+
+export const guestLanguage = (e164: string | null | undefined): Language =>
+  e164?.startsWith('+46') ? 'sv' : 'en';
+
+export const isValidSenderName = (name: string | null | undefined): boolean =>
+  /^[A-Za-z0-9 ]{1,11}$/.test(name || '') && /[A-Za-z]/.test(name || '') && (name || '').trim() === name;
+
+/** The stored sender name, or one made from the property name. */
+export const senderNameFor = (stored: string | null | undefined, propertyName: string | null | undefined): string => {
+  if (stored && isValidSenderName(stored)) return stored;
+  const plain = (propertyName || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[øØ]/g, m => (m === 'ø' ? 'o' : 'O')).replace(/[^A-Za-z0-9 ]/g, ' ');
+  const words = plain.split(/\s+/).filter(Boolean);
+  let name = '';
+  for (const word of words) {
+    const next = name ? `${name} ${word}` : word;
+    if (next.length > 11) break;
+    name = next;
+  }
+  if (!name && words.length) name = words[0].slice(0, 11);
+  return isValidSenderName(name) ? name : 'Your host';
+};
+
+/** Which channel to try first, then the fallback. Never both for one message. */
+export const channelOrder = (phase: Phase): ('sms' | 'email')[] =>
+  phase === 'reminder' ? ['email', 'sms'] : ['sms', 'email'];
+
+const STANDARD: Record<TextKind, Record<Language, string>> = {
+  initial: {
+    en: 'Hi {firstName}, thanks for staying at {locationName}! How was it? {reviewLink} Stop texts via the link',
+    sv: 'Hej {firstName}! Tack för att du bodde på {locationName}. Hur var det? {reviewLink} Avsluta sms via länken',
+  },
+  reminder: {
+    en: "Hi {firstName}, we'd still love to hear how your stay at {locationName} went: {reviewLink} Stop texts via the link",
+    sv: 'Hej {firstName}! Vi vill gärna höra hur din vistelse på {locationName} var: {reviewLink} Avsluta sms via länken',
+  },
+  google: {
+    en: 'Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Stop texts: {stopLink}',
+    sv: 'Hej {firstName}! Hjälp nästa gäst: recensera {locationName} på Google Maps: {reviewLink} Avsluta sms: {stopLink}',
+  },
+  checkin: {
+    en: 'Hi {firstName}, {question} If you need anything at {locationName}, reach your host here: {reviewLink} Stop texts via the link',
+    sv: 'Hej {firstName}! {question} Behöver ni något på {locationName} når ni värden här: {reviewLink} Avsluta sms via länken',
+  },
+};
+
+const QUESTIONS: Record<'arrival' | 'first_night' | 'general', Record<Language, string>> = {
+  arrival: { en: 'How are you settling in?', sv: 'Har ni kommit i ordning?' },
+  first_night: { en: 'How was your first night?', sv: 'Hur var första natten?' },
+  general: { en: 'How is your stay going?', sv: 'Hur går vistelsen?' },
+};
+
+/** Earlier standard wordings; a stored copy of one is not the owner's own text. */
+const OLD_STANDARD = [
+  'Hi {firstName}, thanks for staying at {locationName}! How did we do? {reviewLink} Reply STOP to opt out',
+  'Hi {firstName}, still keen to hear how your stay at {locationName} went: {reviewLink} Reply STOP to opt out',
+  'Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Reply STOP to opt out',
+];
+
+export const standardText = (kind: TextKind, language: Language): string => STANDARD[kind][language];
+
+export const isStandardText = (stored: string): boolean =>
+  OLD_STANDARD.includes(stored) || Object.values(STANDARD).some(byLanguage => Object.values(byLanguage).includes(stored));
+
+export const composeText = (text: {
+  kind: TextKind;
+  stored: string | null | undefined;
+  language: Language;
+  firstName: string;
+  locationName: string;
+  reviewLink: string;
+  stopLink?: string;
+  question?: keyof typeof QUESTIONS;
+}): string => {
+  const stored = (text.stored || '').trim();
+  const template = stored && !isStandardText(stored) ? stored : standardText(text.kind, text.language);
+  const name = text.firstName.trim() || (text.language === 'en' ? 'there' : '');
+  // Function replacements, so a "$" in a name is not read as a pattern.
+  return template
+    .replace(/{firstName}/g, () => name)
+    .replace(/{lastName}/g, () => '')
+    .replace(/{locationName}/g, () => text.locationName)
+    .replace(/{question}/g, () => QUESTIONS[text.question || 'general'][text.language])
+    .replace(/{reviewLink}/g, () => text.reviewLink)
+    .replace(/{stopLink}/g, () => text.stopLink || text.reviewLink)
+    .replace(/ +([!,.])/g, '$1')
+    .replace(/ {2,}/g, ' ')
+    .trim();
+};
+
+// GSM 03.38, mirrored from src/lib/smsSegments.ts (tests compare the two).
+const GSM_BASIC = new Set([...'@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡'
+  + 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà']);
+const GSM_EXTENDED = new Set([...'^{}\\[~]|€']);
+
+export const textSegments = (text: string): number => {
+  const gsm = [...text].every(c => GSM_BASIC.has(c) || GSM_EXTENDED.has(c));
+  const units = gsm ? [...text].reduce((n, c) => n + (GSM_EXTENDED.has(c) ? 2 : 1), 0) : text.length;
+  if (units === 0) return 0;
+  const single = gsm ? 160 : 70;
+  return units <= single ? 1 : Math.ceil(units / (gsm ? 153 : 67));
+};
+
+export const estimateTextCost = (iso: string, segments: number): number | null => {
+  const hit = Object.values(TEXT_COUNTRIES).find(country => country.iso === iso);
+  return hit ? Math.round(hit.rate * segments * 10000) / 10000 : null;
+};
+
+type Attempt = { status: string; reason?: string; recordingFailed?: boolean };
+
+/**
+ * The next channel is tried only when the last one certainly did not reach the
+ * guest. "Outcome unknown", a held claim or an opt-out never lead to a second
+ * message: the first may have gone, or the guest asked for none.
+ */
+const FALLS_THROUGH = new Set(['cannot_text_number', 'missing_destination', 'channel_disabled',
+  'missing_credentials', 'provider_rejected', 'delivery_failed']);
+
+const fallsThrough = (outcome: Attempt): boolean =>
+  !outcome.recordingFailed && outcome.status !== 'accepted'
+  && (outcome.status === 'configuration_error' || FALLS_THROUGH.has(outcome.reason || ''));
+
+/** Tries each channel in turn and stops at the first that reached, or may have reached, the guest. */
+export const sendInOrder = async <O extends Attempt>(
+  order: ('sms' | 'email')[],
+  send: (channel: 'sms' | 'email') => Promise<O>,
+): Promise<Record<'sms' | 'email', O | { status: 'skipped'; reason: 'not_needed' }>> => {
+  const result = {
+    sms: { status: 'skipped', reason: 'not_needed' },
+    email: { status: 'skipped', reason: 'not_needed' },
+  } as Record<'sms' | 'email', O | { status: 'skipped'; reason: 'not_needed' }>;
+  for (const channel of order) {
+    const outcome = await send(channel);
+    result[channel] = outcome;
+    if (!fallsThrough(outcome)) break;
+  }
+  return result;
+};

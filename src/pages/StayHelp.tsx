@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { StopMessagesLink } from '../components/guest/StopMessagesLink';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
@@ -224,6 +225,7 @@ export default function StayHelp({ mode }: { mode: Mode }) {
             whatsappPhone={context.data.whatsapp_phone}
             preview={params.get('preview') === '1'}
           />
+          {mode === 'request' && <StopMessagesLink requestId={legacyId} />}
           </>
         ) : (
           <p role="status">

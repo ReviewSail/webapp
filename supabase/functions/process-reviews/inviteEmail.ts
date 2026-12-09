@@ -3,6 +3,8 @@
  * In the invite, the words above the button stay the owner's own template.
  */
 
+import { standardText } from './textRules.ts';
+
 const BUTTON_LABEL = 'Tell us about your stay';
 const LINK_SLOT = '{reviewLink}';
 // The reviewsail.com button blues. Mail apps without gradients get the solid one.
@@ -80,15 +82,19 @@ export const followUpKind = (guest: { status: string; googleUrl?: string; clicke
   return guest.status === 'sent' && !guest.clicked ? 'reminder' : null;
 };
 
-// GSM-7 only and one segment, like the other text messages.
-export const SMS_REMINDER_TEMPLATE =
-  'Hi {firstName}, still keen to hear how your stay at {locationName} went: {reviewLink} Reply STOP to opt out';
-const SMS_GOOGLE_TEMPLATE =
-  'Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Reply STOP to opt out';
+// GSM-7 only and one segment, like the other text messages. A sender name
+// cannot receive a STOP reply, so the texts point to the link instead.
+export const SMS_REMINDER_TEMPLATE = standardText('reminder', 'en');
+const SMS_GOOGLE_TEMPLATE = standardText('google', 'en');
+// Earlier standard wordings, still stored for some properties.
+const OLD_SECOND_TEXTS = [
+  'Hi {firstName}, still keen to hear how your stay at {locationName} went: {reviewLink} Reply STOP to opt out',
+  'Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Reply STOP to opt out',
+];
 
 /** The owner's own second text; the standard wording follows what the message is for. */
 export const secondTextTemplate = (stored: string, google: boolean): string =>
-  stored === SMS_REMINDER_TEMPLATE || stored === SMS_GOOGLE_TEMPLATE
+  !stored || [SMS_REMINDER_TEMPLATE, SMS_GOOGLE_TEMPLATE, ...OLD_SECOND_TEXTS].includes(stored)
     ? (google ? SMS_GOOGLE_TEMPLATE : SMS_REMINDER_TEMPLATE)
     : stored;
 

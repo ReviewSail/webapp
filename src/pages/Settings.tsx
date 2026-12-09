@@ -44,6 +44,10 @@ import { format, subDays } from 'date-fns';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { isStaff, isAdmin } from '../lib/roles';
 import { publicReviewUrl, secondTextTemplate } from '../../supabase/functions/process-reviews/inviteEmail';
+import { isStandardText, isValidSenderName, senderNameFor, standardText } from '../../supabase/functions/process-reviews/textRules';
+
+/** The first text as it is sent: an older standard wording shows as today's. */
+const firstText = (stored?: string) => !stored || isStandardText(stored) ? standardText('initial', 'en') : stored;
 import { TabNav } from '../components/ui/TabNav';
 import { useToast } from '../components/ui/Toast';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
@@ -95,7 +99,7 @@ export default function SettingsPage() {
   const [addingLocation, setAddingLocation] = useState(false);
 
   const [templateText, setTemplateText] = useState(activeLoc?.templateText || '');
-  const [smsTemplateText, setSmsTemplateText] = useState(activeLoc?.smsTemplateText || '');
+  const [smsTemplateText, setSmsTemplateText] = useState(firstText(activeLoc?.smsTemplateText));
   // Shown as it will be sent: with a Google link the second message is the review invitation.
   const asksForReview = !!publicReviewUrl(activeLoc?.googlePlaceUrl);
   const [smsReminderText, setSmsReminderText] = useState(
@@ -106,6 +110,9 @@ export default function SettingsPage() {
   const [timezone, setTimezone] = useState(activeLoc?.timezone || browserTimezone());
   const [enableEmail, setEnableEmail] = useState(activeLoc?.enableEmail ?? true);
   const [enableSms, setEnableSms] = useState(activeLoc?.enableSms ?? true);
+  const [senderName, setSenderName] = useState(activeLoc?.smsSenderName ?? '');
+  const senderNameOk = !senderName.trim() || isValidSenderName(senderName.trim());
+  const shownSender = senderNameFor(senderNameOk ? senderName.trim() : '', activeLoc?.name);
   const [midstayEnabled, setMidstayEnabled] = useState(activeLoc?.midstayEnabled ?? true);
   const [showAddLocation, setShowAddLocation] = useState(false);
   const [mode, setMode] = useState<ScheduleMode>(activeLoc?.checkinSchedule ?? 'legacy');
@@ -126,13 +133,14 @@ export default function SettingsPage() {
   useEffect(() => {
     if (activeLoc) {
       setTemplateText(activeLoc.templateText || '');
-      setSmsTemplateText(activeLoc.smsTemplateText || '');
+      setSmsTemplateText(firstText(activeLoc.smsTemplateText));
       setSmsReminderText(secondTextTemplate(activeLoc.smsReminderText || '', !!publicReviewUrl(activeLoc.googlePlaceUrl)));
       setGoogleUrl(activeLoc.googlePlaceUrl || '');
       setSendHour(activeLoc.preferredSendHour ?? 10);
       setTimezone(activeLoc.timezone || browserTimezone());
       setEnableEmail(activeLoc.enableEmail ?? true);
       setEnableSms(activeLoc.enableSms ?? true);
+      setSenderName(activeLoc.smsSenderName ?? '');
       setMidstayEnabled(activeLoc.midstayEnabled ?? true);
       setMode(activeLoc.checkinSchedule ?? 'legacy');
       setArrival(activeLoc.usualArrival || '16:00');
@@ -190,6 +198,10 @@ export default function SettingsPage() {
       toast.error('Enter the WhatsApp number with a + and country code, for example +46 70 123 4567.');
       return;
     }
+    if (!senderNameOk) {
+      toast.error('Fix the text sender name first.');
+      return;
+    }
     try {
       await updateLocationSettings(activeLocationId, {
         // Normalized so a pasted Place ID is stored as a usable review link.
@@ -198,6 +210,7 @@ export default function SettingsPage() {
         timezone,
         enableEmail,
         enableSms,
+        smsSenderName: senderName.trim(),
         checkinSchedule: mode === 'legacy' ? null : mode,
         usualArrival: arrival,
         usualCheckout: checkout,
@@ -420,6 +433,29 @@ export default function SettingsPage() {
                     </button>
                   </div>
                 </div>
+                {enableSms && (
+                  <div>
+                    <label htmlFor="sms-sender-name" className="block text-xs font-bold text-ink mb-1">Text sender name</label>
+                    <input
+                      id="sms-sender-name"
+                      type="text"
+                      maxLength={11}
+                      value={senderName}
+                      onChange={(e) => setSenderName(e.target.value)}
+                      placeholder={senderNameFor(null, activeLoc?.name)}
+                      aria-invalid={!senderNameOk}
+                      aria-describedby="sms-sender-name-hint"
+                      className={`w-full rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card ${
+                        senderNameOk ? 'border-line' : 'border-critical'
+                      }`}
+                    />
+                    <p id="sms-sender-name-hint" className={`text-[11px] mt-1 ${senderNameOk ? 'text-ink-faint' : 'text-critical'}`}>
+                      {senderNameOk
+                        ? `Guests see “${shownSender}” as the sender of your texts. Guests can’t reply to a name, so texts link to a page where they can stop them.`
+                        : 'Use up to 11 plain letters, digits or spaces, with no å, ä or ö.'}
+                    </p>
+                  </div>
+                )}
                 <div>
                   <label htmlFor="host-contact-email" className="block text-xs font-bold text-ink mb-1">Your contact email</label>
                   <input
@@ -630,6 +666,9 @@ export default function SettingsPage() {
                   <SmsMeter template={smsTemplateText} locationName={activeLoc?.name} />
                   <p className="text-[11px] text-ink-faint mt-1">
                     Variables: {'{firstName}'}, {'{lastName}'}, {'{locationName}'}, {'{reviewLink}'}
+                  </p>
+                  <p className="text-[11px] text-ink-faint mt-1">
+                    Guests with a Swedish number get the standard texts in Swedish. Wording you write yourself is sent as you wrote it.
                   </p>
                 </div>
                 <div>

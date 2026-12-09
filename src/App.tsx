@@ -83,6 +83,7 @@ function AppRoutes() {
       <Route path="/help/:slug" element={<StayHelp mode="property" />} />
       <Route path="/opt-out" element={<Unsubscribe />} />
       <Route path="/unsubscribe" element={<Unsubscribe />} />
+      <Route path="/u/:code" element={<Unsubscribe />} />
       <Route path="/feedback" element={<Feedback />} />
       <Route path="/feedback-gate" element={<FeedbackGate />} />
       {/* Short form used in SMS, where the long URL costs most of a segment.

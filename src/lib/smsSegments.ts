@@ -77,4 +77,6 @@ export const previewSms = (
     .replace(/{lastName}/g, sample.lastName ?? 'Dubois')
     .replace(/{locationName}/g, sample.locationName ?? 'Seaside Inn')
     // Length of a real short link: origin + "/r/" + 22-char code.
-    .replace(/{reviewLink}/g, sample.reviewLink ?? 'https://webapp-nine-teal.vercel.app/r/A8kQ2mPz9xLm3nRt5vWq7Y');
+    .replace(/{reviewLink}/g, sample.reviewLink ?? 'https://webapp-nine-teal.vercel.app/r/A8kQ2mPz9xLm3nRt5vWq7Y')
+    // The stop link in the Google text is the same length.
+    .replace(/{stopLink}/g, sample.reviewLink ?? 'https://webapp-nine-teal.vercel.app/u/A8kQ2mPz9xLm3nRt5vWq7Y');
