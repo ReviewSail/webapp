@@ -27,6 +27,7 @@ import {
   type ReservationSource,
 } from '../lib/csvImport';
 import { localToday } from '../lib/stayDates';
+import { propertyToday } from '../lib/timezones';
 
 export default function SyncGuests() {
   const { addCustomer, addOrder, addReviewRequest, activeLocationId, locations } = useReviewSail();
@@ -46,6 +47,10 @@ export default function SyncGuests() {
     checkinDate: '', expectedArrival: '',
     source: 'direct' as ReservationSource,
   });
+  // A stay that began before today misses its check-in; only worth saying when check-ins are on.
+  const activeLocation = locations.find(location => location.id === activeLocationId);
+  const arrivedAlready = !!formData.checkinDate && activeLocation?.midstayEnabled !== false
+    && formData.checkinDate < propertyToday(activeLocation?.timezone || 'UTC').slice(0, 10);
 
   const toggleSection = (section: 'booking' | 'airbnb' | 'expedia') => {
     setOpenSection(prev => prev === section ? null : section);
@@ -201,6 +206,7 @@ export default function SyncGuests() {
             <User size={20} className="text-brand-500" />
             Add Guest Manually
           </h3>
+          <p className="-mt-2 mb-4 text-sm text-ink-muted">Needs a name, check-out date, and an email or phone.</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
@@ -270,10 +276,11 @@ export default function SyncGuests() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
+                <label htmlFor="manual-checkin" className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
                   <Calendar size={14} /> Check-in Date
                 </label>
                 <input
+                  id="manual-checkin"
                   type="date"
                   value={formData.checkinDate}
                   onChange={e => setFormData(prev => ({ ...prev, checkinDate: e.target.value }))}
@@ -281,6 +288,7 @@ export default function SyncGuests() {
                   disabled={!activeLocationId}
                 />
                 <p className="text-xs text-ink-faint mt-1">Optional · enables guest check-ins</p>
+                {arrivedAlready && <p className="mt-1 text-xs text-ink-muted">This guest has already arrived, so they won’t get a check-in. They still get the after-checkout messages.</p>}
                 {formData.checkinDate && <label className="mt-2 block text-sm">Expected arrival (optional)
                   <input type="time" className="ml-2 rounded border border-line bg-card p-2" value={formData.expectedArrival}
                     onChange={e => setFormData(prev => ({ ...prev, expectedArrival: e.target.value }))} /></label>}

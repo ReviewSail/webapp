@@ -48,7 +48,7 @@ describe('overview account states', () => {
     fixture.state.locations[0].onboardingComplete = true;
     fixture.state.locations[0].googlePlaceUrl = 'https://g.page/r/example/review'; show();
     expect(screen.getByRole('heading', { name: 'Getting started' })).toBeVisible();
-    expect(screen.getByText('1 of 5 done')).toBeVisible();
+    expect(screen.getByText('1 of 6 done')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Email me a test' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Add guests' })).toHaveAttribute('href', '/import');
     // The list item and the button at the bottom use the same word.
@@ -184,7 +184,7 @@ describe('overview once guests are going through', () => {
 
 describe('getting started, once everything is done', () => {
   it('goes away', () => {
-    Object.assign(fixture.state.locations[0], { onboardingComplete: true, photoPath: 'a/house.jpg', googlePlaceUrl: 'https://g.page/r/example/review' });
+    Object.assign(fixture.state.locations[0], { onboardingComplete: true, photoPath: 'a/house.jpg', googlePlaceUrl: 'https://g.page/r/example/review', bookingComReady: true });
     fixture.state.subscriptionStatus = 'active';
     fixture.state.orders = [{ id: 'test', locationId: 'a', customerId: 'guest', status: 'completed', source: 'reviewsail_test' }, { id: 'stay', locationId: 'a', customerId: 'guest', status: 'completed', source: 'csv' }];
     show();

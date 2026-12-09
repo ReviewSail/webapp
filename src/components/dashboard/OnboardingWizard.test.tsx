@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { OnboardingWizard } from './OnboardingWizard';
 import type { Location } from '../../context/ReviewSailContext';
@@ -91,7 +91,7 @@ describe('property setup', () => {
     expect(mock.sendTest).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Email me a test' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByRole('heading', { name: 'How do bookings reach ReviewSail?' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'How will you add bookings?' })).toBeVisible();
     expect(mock.complete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Add my first booking' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('/import'));
@@ -103,27 +103,36 @@ describe('property setup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Email me a test' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('3 test emails today');
     fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
-    expect(await screen.findByRole('heading', { name: 'How do bookings reach ReviewSail?' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'How will you add bookings?' })).toBeVisible();
   });
-  it('says plainly what the host does and what ReviewSail does', () => {
-    atBookings(); render(content());
-    const yours = screen.getByRole('region', { name: 'Your part' });
-    expect(yours).toHaveTextContent('Add each booking before the guest arrives');
-    expect(yours).toHaveTextContent('upload your reservations list');
-    expect(yours).toHaveTextContent('or type one in');
-    const ours = screen.getByRole('region', { name: 'ReviewSail’s part' });
-    expect(ours).toHaveTextContent('Asks how their stay was, after checkout');
-    expect(ours).toHaveTextContent('Reminds them once to review you on Google');
-    expect(ours).toHaveTextContent('Emails you when a guest writes');
+  it('asks one question and shows what each guest gets, without the long notes', () => {
+    atBookings(); mock.state.locations[0].googlePlaceUrl = ''; render(content());
+    expect(screen.getByRole('heading', { name: 'How will you add bookings?' })).toBeVisible();
+    expect(screen.getByText('Add each booking before the guest arrives. ReviewSail does the rest.')).toBeVisible();
+    const gets = screen.getByRole('region', { name: 'What each guest gets' });
+    expect(gets).toHaveTextContent('After checkout“How was your stay?”');
+    expect(gets).toHaveTextContent('3 days laterOne reminder, if they haven’t replied');
+    expect(gets).toHaveTextContent('When they writeYou get an email');
     // Check-ins are off for this property, so they aren't promised.
-    expect(ours).not.toHaveTextContent('during the stay');
-    expect(screen.getByText(/guest name, check-out date, and an email or phone/)).toBeVisible();
-    expect(screen.getByText(/every Monday/)).toBeVisible();
+    expect(gets).not.toHaveTextContent('During the stay');
+    for (const gone of [/Your part/, /extranet/, /Added after arrival/, /every Monday/, /forwarding email/]) {
+      expect(screen.queryByText(gone)).not.toBeInTheDocument();
+    }
   });
-  it('promises the check-in only when check-ins are on', () => {
-    atBookings(); mock.state.locations[0].midstayEnabled = true; render(content());
-    expect(screen.getByRole('region', { name: 'ReviewSail’s part' })).toHaveTextContent('Checks in with the guest during the stay');
-    expect(screen.getByText(/still gets the after-checkout messages/)).toBeVisible();
+  it('promises the check-in and the Google reminder when the property has them', () => {
+    atBookings();
+    mock.state.locations[0] = { ...mock.state.locations[0], midstayEnabled: true, googlePlaceUrl: 'https://g.page/r/example/review' };
+    render(content());
+    const gets = screen.getByRole('region', { name: 'What each guest gets' });
+    expect(gets).toHaveTextContent('During the stayA check-in');
+    expect(gets).toHaveTextContent('Next morningOne Google review reminder');
+  });
+  it('says in one line that nothing goes out before a plan, and keeps Back apart', () => {
+    atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());
+    expect(screen.getByText('Nothing goes to guests until you subscribe. You can add bookings first.')).toBeVisible();
+    const actions = screen.getByRole('group', { name: 'Finish setup' });
+    expect(within(actions).getAllByRole('button').map(button => button.textContent)).toEqual(['Subscribe', 'Add my first booking', 'I’ll do it later']);
+    expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
   });
   it('records which channel manager the host uses', async () => {
     atBookings(); render(content());
@@ -174,7 +183,7 @@ describe('property setup', () => {
   });
   it('tells a host without a plan that nothing goes out yet, and starts the plan from the last step', async () => {
     atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());
-    expect(screen.getByText(/Nothing is sent to guests until you subscribe/)).toBeVisible();
+    expect(screen.getByText(/Nothing goes to guests until you subscribe/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
     await waitFor(() => expect(mock.leave).toHaveBeenCalledWith('https://checkout.example/session'));
     expect(mock.complete).toHaveBeenCalledWith('a');

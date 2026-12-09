@@ -18,7 +18,7 @@ vi.mock('../context/ReviewSailContext', () => ({
     addOrder,
     addReviewRequest,
     activeLocationId: 'loc-1',
-    locations: [{ id: 'loc-1', name: 'Sea View Hotel' }],
+    locations: [{ id: 'loc-1', name: 'Sea View Hotel', timezone: 'UTC', midstayEnabled: true }],
     // Consumed by the embedded CSV wizard.
     bulkImport: vi.fn(),
   }),
@@ -186,5 +186,19 @@ describe('the default checkout date', () => {
     const { container } = render(<SyncGuests />);
 
     expect(container.querySelector(`input[type="date"][value="${today}"]`)).not.toBeNull();
+  });
+});
+
+describe('what the form tells the host', () => {
+  it('says what a booking needs', () => {
+    render(<SyncGuests />);
+    expect(screen.getByText('Needs a name, check-out date, and an email or phone.')).toBeVisible();
+  });
+
+  it('says a guest who has already arrived misses the check-in', () => {
+    render(<SyncGuests />);
+    expect(screen.queryByText(/already arrived/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Check-in Date'), { target: { value: '2020-01-01' } });
+    expect(screen.getByText('This guest has already arrived, so they won’t get a check-in. They still get the after-checkout messages.')).toBeVisible();
   });
 });

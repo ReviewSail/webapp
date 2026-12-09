@@ -7,15 +7,16 @@ const stay = (id: string, locationId = 'a', source: string | null = 'csv'): Orde
   ({ id, locationId, customerId: 'guest', checkoutDate: '2026-12-07', status: 'completed', source });
 
 describe('the getting-started list', () => {
-  it('lists the five steps in order, none done for a new property', () => {
+  it('lists the six steps in order, none done for a new property', () => {
     const list = gettingStarted({ location, orders: [], paid: false });
     expect(list.map(item => [item.key, item.done])).toEqual([
-      ['google', false], ['photo', false], ['test', false], ['guests', false], ['plan', false],
+      ['google', false], ['photo', false], ['test', false], ['guests', false], ['booking', false], ['plan', false],
     ]);
+    expect(list.find(item => item.key === 'booking')!.label).toBe('Let Booking.com deliver your messages');
   });
   it('ticks each step off from what has actually happened at this property', () => {
     const list = gettingStarted({
-      location: { ...location, googlePlaceUrl: 'https://g.page/r/example/review', photoPath: 'a/house.jpg' },
+      location: { ...location, googlePlaceUrl: 'https://g.page/r/example/review', photoPath: 'a/house.jpg', bookingComReady: true },
       orders: [stay('t', 'a', 'reviewsail_test'), stay('g')], paid: true,
     });
     expect(list.every(item => item.done)).toBe(true);

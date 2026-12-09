@@ -1,7 +1,7 @@
 import { isUsableReviewUrl } from './googleReviewUrl';
 import type { Location, Order } from '../context/ReviewSailContext';
 
-export type GettingStartedKey = 'google' | 'photo' | 'test' | 'guests' | 'plan';
+export type GettingStartedKey = 'google' | 'photo' | 'test' | 'guests' | 'booking' | 'plan';
 export type GettingStartedItem = { key: GettingStartedKey; label: string; done: boolean };
 
 /**
@@ -17,6 +17,9 @@ export function gettingStarted({ location, orders, paid }: {
     { key: 'photo', label: 'Add a photo of your property', done: !!location.photoPath },
     { key: 'test', label: 'Send yourself a test', done: stays.some(order => order.source === 'reviewsail_test') },
     { key: 'guests', label: 'Add your first guests', done: stays.some(order => order.source !== 'reviewsail_test') },
+    // Booking.com holds back messages with links it hasn't approved. Nothing in
+    // ReviewSail can see the extranet, so the host ticks this off themself.
+    { key: 'booking', label: 'Let Booking.com deliver your messages', done: !!location.bookingComReady },
     { key: 'plan', label: 'Subscribe', done: paid },
   ];
 }

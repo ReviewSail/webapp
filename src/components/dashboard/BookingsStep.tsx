@@ -20,9 +20,9 @@ export const chosenChannelManager = ({ route, manager, otherName }: BookingsChoi
 };
 
 /**
- * The last setup step: how bookings get into ReviewSail. Until a channel
- * manager can be connected, every host adds bookings themself, so the split
- * of work is shown to everyone.
+ * The last setup step: how bookings get into ReviewSail, and what each guest
+ * then gets. The finer points live where they matter: what a booking needs on
+ * the add-booking screens, the Booking.com step in Getting started.
  */
 export function BookingsStep({ choice, onChange, checkins, googleReminder, inputClass }: {
   choice: BookingsChoice;
@@ -38,17 +38,17 @@ export function BookingsStep({ choice, onChange, checkins, googleReminder, input
       <span><span className="block font-medium text-ink" aria-hidden="true">{label}</span><span id={`bookings-${route}-hint`} className="text-ink-muted">{hint}</span></span>
     </label>
   );
-  const part = (id: string, title: string, children: React.ReactNode) => (
-    <section aria-labelledby={id} className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink">
-      <h3 id={id} className="font-semibold">{title}</h3>
-      <div className="mt-2">{children}</div>
-    </section>
-  );
+  const timeline = [
+    ...(checkins ? [['During the stay', 'A check-in']] : []),
+    ['After checkout', '“How was your stay?”'],
+    googleReminder ? ['Next morning', 'One Google review reminder'] : ['3 days later', 'One reminder, if they haven’t replied'],
+    ['When they write', 'You get an email'],
+  ];
   return (
     <>
       <fieldset className="space-y-2">
         <legend className="sr-only">How bookings reach ReviewSail</legend>
-        {option('self', 'I’ll add bookings myself', 'Upload your reservations list, or type a booking in.')}
+        {option('self', 'I’ll add them myself', 'Upload your reservations list, or type one in.')}
         {option('manager', 'I use a channel manager', 'Smoobu, Beds24, Hostaway and others.')}
       </fieldset>
       {choice.route === 'manager' && <div className="space-y-3">
@@ -64,30 +64,16 @@ export function BookingsStep({ choice, onChange, checkins, googleReminder, input
           <label htmlFor="channel-manager-name" className="block text-sm font-medium text-ink">Its name</label>
           <input id="channel-manager-name" maxLength={60} value={choice.otherName} onChange={event => onChange({ ...choice, otherName: event.target.value })} className={inputClass} />
         </div>}
-        <p className="text-sm text-ink-muted">Connecting it is coming soon, and we’ll tell you when yours is ready. Until then, add bookings as shown below.</p>
+        <p className="text-sm text-ink-muted">Connecting it is coming soon, and we’ll tell you when yours is ready. Until then, add bookings yourself.</p>
       </div>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {part('bookings-yours', 'Your part', <>
-          <p>Add each booking before the guest arrives:</p>
-          <ul className="mt-1 list-disc space-y-1 pl-5">
-            <li>upload your reservations list from Booking.com or Airbnb</li>
-            <li>or type one in, which takes about 30 seconds</li>
-          </ul>
-          <p className="mt-2 font-medium">That’s all.</p>
-        </>)}
-        {part('bookings-ours', 'ReviewSail’s part', <ul className="list-disc space-y-1 pl-5">
-          {checkins && <li>Checks in with the guest during the stay</li>}
-          <li>Asks how their stay was, after checkout</li>
-          <li>{googleReminder ? 'Reminds them once to review you on Google' : 'Reminds guests who haven’t replied, once'}</li>
-          <li>Emails you when a guest writes</li>
-        </ul>)}
-      </div>
-      <div className="space-y-2 text-sm leading-relaxed text-ink-muted">
-        <p>Each booking needs the guest name, check-out date, and an email or phone. The forwarding email Booking.com and Airbnb give you works.</p>
-        <p>Booking.com guests: in your extranet’s messaging settings, approve emails from reviewsail.com and links to app.reviewsail.com, or Booking.com may hold the messages back.</p>
-        {checkins && <p>Added after arrival? The guest still gets the after-checkout messages, just not the check-in during the stay.</p>}
-        <p className="font-medium text-ink">Easiest habit: add the week’s bookings every Monday.</p>
-      </div>
+      <section aria-labelledby="bookings-guest-gets" className="rounded-lg bg-canvas p-4 text-sm">
+        <h3 id="bookings-guest-gets" className="font-semibold text-ink">What each guest gets</h3>
+        <dl className="mt-3 grid grid-cols-[8.5rem_1fr] gap-x-4 gap-y-2">
+          {timeline.map(([when, what]) => <div key={when} className="contents">
+            <dt className="text-ink-muted">{when}</dt><dd className="text-ink">{what}</dd>
+          </div>)}
+        </dl>
+      </section>
     </>
   );
 }

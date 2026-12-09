@@ -2,7 +2,7 @@ import { CheckinSettings, type ScheduleMode } from '../settings/CheckinSettings'
 import PropertyQrCard from '../import/PropertyQrCard';
 import { PropertyPhotoField } from '../settings/PropertyPhotoField';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, ExternalLink, Mail } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useReviewSail, type Location } from '../../context/ReviewSailContext';
 import { useAuth } from '../../context/AuthContext';
@@ -162,7 +162,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
     ['Share your guest help link', 'Guests can use this link as soon as they arrive.'],
     ['Check in with guests during their stay', 'A short message while they’re there catches problems early.'],
     ['See what your guests get', 'Get the message yourself and tap through it, like a guest would.'],
-    ['How do bookings reach ReviewSail?', 'You add each booking. ReviewSail does everything after that.'],
+    ['How will you add bookings?', 'Add each booking before the guest arrives. ReviewSail does the rest.'],
   ];
   const hasGoogleLink = !['empty', 'invalid'].includes(assessment.kind);
   return (
@@ -214,9 +214,9 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>
             : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
           {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} checkins={enabled} googleReminder={hasGoogleLink} inputClass={inputClass} />}
-          {step === 5 && !paid && <p className="rounded-lg border border-line p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Nothing is sent to guests until you subscribe.</span> You can add bookings first, as long as you subscribe before your guests arrive.</p>}
+          {step === 5 && !paid && <p className="text-sm text-ink">Nothing goes to guests until you subscribe. You can add bookings first.</p>}
           {error && <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div role="group" aria-label={step === 5 ? 'Finish setup' : 'Next step'} className="flex flex-wrap items-center gap-3 pt-1">
             {step < 4 ? <Button type="submit" size="lg" loading={saving} icon={ArrowRight}>{step === 1 ? 'Continue to guest link' : 'Save and continue'}</Button>
               : step === 5 ? (paid
                 ? <Button type="button" size="lg" onClick={() => finish(true)} loading={saving} icon={ArrowRight}>Add my first booking</Button>
@@ -226,8 +226,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
               : <Button type="button" size="lg" onClick={sendTest} loading={saving} icon={Mail}>Email me a test</Button>}
             {step === 4 && !testSent && <Button type="button" variant="ghost" onClick={() => moveTo(5)}>Skip for now</Button>}
             {step === 5 && <Button type="button" variant="ghost" onClick={() => finish(false)}>I’ll do it later</Button>}
-            {step > 1 && <Button type="button" variant="ghost" onClick={() => moveTo(step - 1)}>Back</Button>}
           </div>
+          {step > 1 && <div><Button type="button" variant="ghost" size="sm" icon={ArrowLeft} onClick={() => moveTo(step - 1)}>Back</Button></div>}
         </fieldset>
       </form>
     </section>
