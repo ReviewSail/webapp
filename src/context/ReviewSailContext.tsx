@@ -9,6 +9,7 @@ import { checkoutOutcome } from '../lib/checkoutOutcome';
 import { saveInternalFeedbackNote } from '../lib/feedbackNote';
 import { readSendOutcome, type SendOutcome } from '../lib/sendOutcome';
 import { fetchAllPages } from '../lib/pagedFetch';
+import { propertyToday } from '../lib/timezones';
 import { deletePropertyPhoto, preparePropertyPhoto, propertyPhotoUrl, savePropertyPhoto } from '../lib/propertyPhoto';
 import type { DigestSetting } from '../types/reviewSail';
 import { standardText } from '../../supabase/functions/process-reviews/textRules';
@@ -769,7 +770,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         .insert({
           location_id: activeLocationId,
           customer_id: customer.id,
-          checkout_date: new Date().toISOString(),
+          checkout_date: propertyToday(locations.find(l => l.id === activeLocationId)?.timezone || 'UTC'),
           source: 'reviewsail_test',
           status: 'completed',
         })

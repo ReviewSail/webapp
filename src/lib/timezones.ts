@@ -16,6 +16,26 @@ export const browserTimezone = (): string => {
   }
 };
 
+/**
+ * The zone setup starts from. New properties are created with UTC, which no
+ * host chose, so until they pick one the browser's own zone is the better guess.
+ */
+export const setupTimezone = (saved: string | null | undefined, browser: string): string =>
+  saved && saved !== 'UTC' ? saved : browser;
+
+/**
+ * Today at the property, as midnight UTC: how every stay date is stored. Using
+ * the current instant instead puts an evening stay west of London on tomorrow's
+ * date, so it has "not checked out yet".
+ */
+export const propertyToday = (timezone: string, now: Date = new Date()): string => {
+  let day = now.toISOString().slice(0, 10);
+  try {
+    day = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  } catch { /* An unreadable zone keeps the UTC day. */ }
+  return `${day}T00:00:00.000Z`;
+};
+
 /** Friendly display name while preserving the IANA value for scheduling. */
 export const friendlyTimezone = (timezone: string): string => {
   try {

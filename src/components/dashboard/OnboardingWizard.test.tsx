@@ -3,13 +3,15 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { OnboardingWizard } from './OnboardingWizard';
 import type { Location } from '../../context/ReviewSailContext';
-const mock = vi.hoisted(() => ({ state: {} as any, role: 'admin', update: vi.fn(), complete: vi.fn(), sendTest: vi.fn() }));
-vi.mock('../../context/ReviewSailContext', () => ({ useReviewSail: () => ({ ...mock.state, updateLocationSettings: mock.update, completeOnboarding: mock.complete, sendTestReviewRequest: mock.sendTest }) }));
+const mock = vi.hoisted(() => ({ state: {} as any, role: 'admin', update: vi.fn(), complete: vi.fn(), sendTest: vi.fn(), subscribe: vi.fn(), leave: vi.fn() }));
+vi.mock('../../context/ReviewSailContext', () => ({ useReviewSail: () => ({ ...mock.state, updateLocationSettings: mock.update, completeOnboarding: mock.complete, sendTestReviewRequest: mock.sendTest, subscribe: mock.subscribe }) }));
+vi.mock('../../lib/redirect', () => ({ leaveForCheckout: mock.leave }));
+vi.mock('../../lib/timezones', async importOriginal => ({ ...await importOriginal<typeof import('../../lib/timezones')>(), browserTimezone: () => 'Europe/Stockholm' }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ role: mock.role, session: { user: { email: 'owner@example.com' } } }) }));
 const property: Location = { id: 'a', name: 'Main Location', timezone: 'America/Los_Angeles', googlePlaceUrl: '', onboardingComplete: false, preferredSendHour: 10, enableEmail: true, enableSms: false, midstayEnabled: false, midstayDay: 2, recoveryEmail: '' };
 function Path() { return <output>{useLocation().pathname}</output>; }
 const content = () => <MemoryRouter initialEntries={['/dashboard']}><OnboardingWizard /><Path /></MemoryRouter>;
-beforeEach(() => { localStorage.clear(); mock.role = 'admin'; mock.state = { activeLocationId: 'a', locations: [{ ...property }] }; mock.update.mockReset().mockResolvedValue(undefined); mock.complete.mockReset().mockResolvedValue(undefined); mock.sendTest.mockReset().mockResolvedValue({ success: true }); });
+beforeEach(() => { localStorage.clear(); mock.role = 'admin'; mock.state = { activeLocationId: 'a', locations: [{ ...property }], subscriptionStatus: 'active' }; mock.subscribe.mockReset().mockResolvedValue({ success: true, url: 'https://checkout.example/session' }); mock.leave.mockReset(); mock.update.mockReset().mockResolvedValue(undefined); mock.complete.mockReset().mockResolvedValue(undefined); mock.sendTest.mockReset().mockResolvedValue({ success: true }); });
 const atStep = (step: string) => { mock.state.locations[0] = { ...property, name: 'Harbour Inn', googlePlaceUrl: 'https://g.page/r/example/review' }; localStorage.setItem('reviewsail:setup:v1:a', step); };
 const atTryIt = () => atStep('4');
 const atBookings = () => atStep('5');
@@ -22,7 +24,7 @@ describe('property setup', () => {
     fireEvent.change(screen.getByLabelText('Host contact email'), {target:{value:'host@example.com'}});
     fireEvent.click(screen.getByRole('button', { name: 'Continue to guest link' }));
     await screen.findByRole('heading', { name: 'Share your guest help link' });
-    expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', usualArrival:'16:00', recoveryEmail:'host@example.com' });
+    expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail:'host@example.com' });
     view.unmount(); mock.state.locations[0].name = 'Harbour Inn'; render(content());
     expect(screen.getByLabelText('Google review link (optional)')).toBeVisible();
   });
@@ -150,5 +152,45 @@ describe('property setup', () => {
     await waitFor(() => expect(mock.complete).toHaveBeenCalledWith('a'));
     expect(mock.update).not.toHaveBeenCalled();
     expect(screen.getByRole('status')).toHaveTextContent('/dashboard');
+  });
+  it('starts a new property on the host’s own timezone, not the UTC it was created with', async () => {
+    mock.state.locations[0].timezone = 'UTC'; render(content());
+    expect(screen.getByRole('button', { name: /Change property timezone/ })).toHaveTextContent('Stockholm');
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to guest link' }));
+    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', expect.objectContaining({ timezone: 'Europe/Stockholm' })));
+  });
+  it('asks only what step 1 needs: no arrival time, and the contact email filled in', async () => {
+    render(content());
+    expect(screen.queryByLabelText(/Usual arrival time/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Host contact email')).toHaveValue('owner@example.com');
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to guest link' }));
+    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail: 'owner@example.com' }));
+  });
+  it('keeps a contact email the host saved before', () => {
+    mock.state.locations[0].recoveryEmail = 'host@example.com'; render(content());
+    expect(screen.getByLabelText('Host contact email')).toHaveValue('host@example.com');
+  });
+  it('tells a host without a plan that nothing goes out yet, and starts the plan from the last step', async () => {
+    atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());
+    expect(screen.getByText(/Nothing is sent to guests until your plan is on/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Start my plan' }));
+    await waitFor(() => expect(mock.leave).toHaveBeenCalledWith('https://checkout.example/session'));
+    expect(mock.complete).toHaveBeenCalledWith('a');
+    expect(mock.subscribe.mock.invocationCallOrder[0]).toBeLessThan(mock.complete.mock.invocationCallOrder[0]);
+  });
+  it('keeps the host on the last step when checkout cannot start', async () => {
+    atBookings(); mock.state.subscriptionStatus = 'inactive';
+    mock.subscribe.mockResolvedValue({ success: false, error: 'Checkout is unavailable right now.' });
+    render(content()); fireEvent.click(screen.getByRole('button', { name: 'Start my plan' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Checkout is unavailable right now.');
+    expect(mock.complete).not.toHaveBeenCalled();
+    expect(mock.leave).not.toHaveBeenCalled();
+  });
+  it('says nothing about a plan to a host who already has one', () => {
+    atBookings(); render(content());
+    expect(screen.queryByText(/until your plan is on/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start my plan' })).not.toBeInTheDocument();
   });
 });

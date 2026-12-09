@@ -9,7 +9,8 @@ import { useAuth } from '../../context/AuthContext';
 import { isAdmin } from '../../lib/roles';
 import { assessGoogleReviewUrl } from '../../lib/googleReviewUrl';
 import { ReviewLinkSteps } from '../settings/ReviewLinkHelp';
-import { TIMEZONES, browserTimezone, friendlyTimezone } from '../../lib/timezones';
+import { TIMEZONES, browserTimezone, friendlyTimezone, setupTimezone } from '../../lib/timezones';
+import { leaveForCheckout } from '../../lib/redirect';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { cn } from '../../lib/utils';
@@ -46,18 +47,20 @@ export function OnboardingWizard() {
 }
 
 function PropertySetup({ location, onAddGuests }: { location: Location; onAddGuests: () => void }) {
-  const { updateLocationSettings, completeOnboarding, sendTestReviewRequest } = useReviewSail();
+  const { updateLocationSettings, completeOnboarding, sendTestReviewRequest, subscriptionStatus, subscribe } = useReviewSail();
+  const paid = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
   const { session } = useAuth();
   const ownEmail = session?.user?.email ?? '';
   const [testSent, setTestSent] = useState(false);
   const [step, setStep] = useState(() => initialStep(location));
   const [name, setName] = useState(location.name === 'Main Location' ? '' : location.name);
-  const [timezone, setTimezone] = useState(location.timezone || browserTimezone());
+  const [timezone, setTimezone] = useState(() => setupTimezone(location.timezone, browserTimezone()));
   const [googleUrl, setGoogleUrl] = useState(location.googlePlaceUrl || '');
   const [arrival,setArrival]=useState(location.usualArrival || '16:00');
   const [mode, setMode] = useState<ScheduleMode>(location.checkinSchedule ?? 'legacy');
   const [enabled, setEnabled] = useState(location.midstayEnabled ?? true);
-  const [contact,setContact]=useState(location.recoveryEmail || '');
+  // Most hosts want replies at the address they signed up with.
+  const [contact,setContact]=useState(location.recoveryEmail || ownEmail);
   const [bookings, setBookings] = useState(() => initialBookingsChoice(location.channelManager));
   const [editingTimezone, setEditingTimezone] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -86,7 +89,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
     setError('');
     try {
       if (step === 1) {
-        await updateLocationSettings(location.id, { name: name.trim(), timezone, usualArrival:arrival, recoveryEmail:contact.trim() });
+        // Arrival time is asked with the check-ins, on step 3.
+        await updateLocationSettings(location.id, { name: name.trim(), timezone, recoveryEmail:contact.trim() });
         moveTo(2);
       } else if (step === 2) {
         if (googleUrl.trim()) await updateLocationSettings(location.id, { googlePlaceUrl: assessment.normalized });
@@ -119,19 +123,36 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
       else setError(result.error || 'We couldn’t send the test. Try again in a minute.');
     } finally { if (mounted.current) setSaving(false); }
   };
+  const wrapUp = async () => {
+    // Check-ins were saved when leaving step 3.
+    const channelManager = chosenChannelManager(bookings);
+    if (channelManager !== (location.channelManager ?? null)) await updateLocationSettings(location.id, { channelManager });
+    await completeOnboarding(location.id);
+    try { localStorage.removeItem(progressKey(location.id)); } catch { /* Nonessential progress storage. */ }
+  };
   const finish = async (addGuests: boolean) => {
     if (saving) return;
     setSaving(true);
     setError('');
     try {
-      // Check-ins were saved when leaving step 3.
-      const channelManager = chosenChannelManager(bookings);
-      if (channelManager !== (location.channelManager ?? null)) await updateLocationSettings(location.id, { channelManager });
-      await completeOnboarding(location.id);
-      try { localStorage.removeItem(progressKey(location.id)); } catch { /* Nonessential progress storage. */ }
+      await wrapUp();
       if (addGuests) onAddGuests();
     } catch (err) {
       if (mounted.current) setError(err instanceof Error ? err.message : 'Setup couldn’t be completed. Please try again.');
+    } finally { if (mounted.current) setSaving(false); }
+  };
+  // Checkout opens first: if it can't, the host stays here and can try again.
+  const startPlan = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      const result = await subscribe();
+      if (!result.success || !result.url) throw new Error(result.error || 'Couldn’t start checkout. Please try again.');
+      await wrapUp();
+      leaveForCheckout(result.url);
+    } catch (err) {
+      if (mounted.current) setError(err instanceof Error ? err.message : 'Couldn’t start checkout. Please try again.');
     } finally { if (mounted.current) setSaving(false); }
   };
   const inputClass = 'w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-faint';
@@ -166,7 +187,6 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
               </select> : <button type="button" onClick={() => setEditingTimezone(true)} className="rounded-md py-1 text-left text-sm font-medium text-brand-700 hover:underline" aria-label={`Change property timezone: ${friendlyTimezone(timezone)}`}>{friendlyTimezone(timezone)} · Change</button>}
             </div>
             <PropertyPhotoField property={{ id: location.id, name: name.trim() || 'Your property', photoUrl: location.photoUrl }} />
-            <label className="block text-sm font-medium">Usual arrival time<input required type="time" className={inputClass} value={arrival} onChange={e=>setArrival(e.target.value)} /></label>
             <label className="block text-sm font-medium">Host contact email<input required type="email" className={inputClass} value={contact} onChange={e=>setContact(e.target.value)} /></label>
             <div className="rounded-r-lg border-l-2 border-brand-700 bg-canvas px-4 py-3">
               <p className="text-xs font-medium text-ink-muted">Example guest message</p>
@@ -188,10 +208,14 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>
             : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
           {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} checkins={enabled} googleReminder={hasGoogleLink} inputClass={inputClass} />}
+          {step === 5 && !paid && <p className="rounded-lg border border-line p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Nothing is sent to guests until your plan is on.</span> Start it now, or add bookings first and start it before your guests arrive.</p>}
           {error && <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             {step < 4 ? <Button type="submit" size="lg" loading={saving} icon={ArrowRight}>{step === 1 ? 'Continue to guest link' : 'Save and continue'}</Button>
-              : step === 5 ? <Button type="button" size="lg" onClick={() => finish(true)} loading={saving} icon={ArrowRight}>Add my first booking</Button>
+              : step === 5 ? (paid
+                ? <Button type="button" size="lg" onClick={() => finish(true)} loading={saving} icon={ArrowRight}>Add my first booking</Button>
+                : <><Button type="button" size="lg" onClick={startPlan} loading={saving} icon={ArrowRight}>Start my plan</Button>
+                  <Button type="button" variant="secondary" onClick={() => finish(true)}>Add my first booking</Button></>)
               : testSent ? <Button type="button" size="lg" onClick={() => moveTo(5)} icon={ArrowRight}>Continue</Button>
               : <Button type="button" size="lg" onClick={sendTest} loading={saving} icon={Mail}>Email me a test</Button>}
             {step === 4 && !testSent && <Button type="button" variant="ghost" onClick={() => moveTo(5)}>Skip for now</Button>}
