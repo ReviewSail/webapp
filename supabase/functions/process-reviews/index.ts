@@ -5,8 +5,8 @@ import {
   publicReviewUrl, storedPhotoUrl,
 } from './inviteEmail.ts'
 import {
-  channelOrder, composeText, estimateTextCost, guestLanguage, sendInOrder, senderNameFor,
-  textCountry, textSegments, toE164,
+  channelOrder, checkinText, composeText, estimateTextCost, fillCheckin, guestLanguage, ownCheckinWording,
+  sendInOrder, senderNameFor, textCountry, textSegments, toE164,
 } from './textRules.ts'
 import { isOwnTestSend } from './testSend.ts'
 
@@ -204,7 +204,7 @@ serve(async (req) => {
 
     const DEFAULT_EMAIL_TEMPLATE =
       "Hi {firstName}, thanks for staying at {locationName}! If you have a moment, we'd love to hear how it went: {reviewLink}";
-    type TemplateType = 'email' | 'sms' | 'sms_reminder';
+    type TemplateType = 'email' | 'sms' | 'sms_reminder' | 'checkin';
 
     /** The owner's stored wording for a channel, or nothing. */
     const storedTemplate = (location: any, type: TemplateType): string | null => {
@@ -852,7 +852,8 @@ serve(async (req) => {
               photo_path,
               enable_email,
               enable_sms,
-              sms_sender_name
+              sms_sender_name,
+              message_templates ( type, template_text )
             ),
             review_requests (
               id
@@ -904,12 +905,18 @@ serve(async (req) => {
             const prompt = phase === 'arrival' ? "How are you settling in?" : "How was your first night?";
             const wording = location.checkin_schedule ? prompt : "How is your stay going?";
             // A text message stays one short line; the email gets the photo and a button.
-            const midstaySmsText = textFor('checkin', location, customer, helpLink, {
-              question: !location.checkin_schedule ? 'general' : phase === 'arrival' ? 'arrival' : 'first_night',
-            });
+            const question = !location.checkin_schedule ? 'general' : phase === 'arrival' ? 'arrival' : 'first_night';
+            // The host's own wording, if they wrote some; ReviewSail still adds the link.
+            const ownWording = ownCheckinWording(storedTemplate(location, 'checkin'));
+            const guest = { firstName: customer.first_name || '', locationName: location.name || '', question } as const;
+            const midstaySmsText = ownWording
+              ? checkinText({ ...guest, own: ownWording, link: helpLink,
+                  language: guestLanguage(toE164(customer.phone, location.timezone)) })
+              : textFor('checkin', location, customer, helpLink, { question });
             const checkin = composeCheckinEmail({
               firstName: customer.first_name || '', locationName: location.name || '', question: wording,
               helpUrl: helpLink, photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
+              ownWords: ownWording ? fillCheckin(ownWording, guest) : undefined,
             });
 
             // One channel per check-in: a text where the number can be texted, else email.

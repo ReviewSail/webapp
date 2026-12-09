@@ -202,4 +202,14 @@ describe('property setup', () => {
     expect(await screen.findByText('Step 2 of 5 · Guest link')).toBeVisible();
     expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '2');
   });
+  it('shows the real check-in wording and says where to change it', () => {
+    render(content());
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    expect(screen.getByText('Hi Anna! How are you settling in? If you need anything at Harbour Inn, your host is a tap away.')).toBeVisible();
+    expect(screen.getByText('You can change this wording any time in Settings → Templates.')).toBeVisible();
+  });
+  it('shows the host’s own check-in wording when they have one', () => {
+    mock.state.locations[0].checkinText = 'Hej {firstName}! Välkommen till {locationName}.'; render(content());
+    expect(screen.getByText('Hej Anna! Välkommen till your property.')).toBeVisible();
+  });
 });

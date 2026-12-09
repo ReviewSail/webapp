@@ -15,6 +15,7 @@ import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { cn } from '../../lib/utils';
 import { BookingsStep, chosenChannelManager, initialBookingsChoice } from './BookingsStep';
+import { CHECKIN_WORDING, fillCheckin } from '../../../supabase/functions/process-reviews/textRules';
 
 const STEPS = ['Property', 'Guest link', 'Check-ins', 'Try it', 'Bookings'];
 const progressKey = (id: string) => `reviewsail:setup:v1:${id}`;
@@ -193,7 +194,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             <label className="block text-sm font-medium">Host contact email<input required type="email" className={inputClass} value={contact} onChange={e=>setContact(e.target.value)} /></label>
             <div className="rounded-r-lg border-l-2 border-brand-700 bg-canvas px-4 py-3">
               <p className="text-xs font-medium text-ink-muted">Example guest message</p>
-              <p className="mt-2 text-sm leading-relaxed text-ink">How are you settling in at <strong className="font-semibold">{name.trim() || 'your property'}</strong>? If anything needs attention, you can reach your host here.</p>
+              <p className="mt-2 text-sm leading-relaxed text-ink">{fillCheckin(location.checkinText || CHECKIN_WORDING, { firstName: 'Anna', locationName: name.trim() || 'your property', question: 'arrival' })}</p>
+              <p className="mt-2 text-xs text-ink-muted">You can change this wording any time in Settings → Templates.</p>
             </div>
           </>}
           {step === 2 && <>

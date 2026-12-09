@@ -44,7 +44,7 @@ import { format, subDays } from 'date-fns';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { isStaff, isAdmin } from '../lib/roles';
 import { publicReviewUrl, secondTextTemplate } from '../../supabase/functions/process-reviews/inviteEmail';
-import { isStandardText, isValidSenderName, senderNameFor, standardText } from '../../supabase/functions/process-reviews/textRules';
+import { CHECKIN_WORDING, isStandardText, isValidSenderName, senderNameFor, standardText } from '../../supabase/functions/process-reviews/textRules';
 
 /** The first text as it is sent: an older standard wording shows as today's. */
 const firstText = (stored?: string) => !stored || isStandardText(stored) ? standardText('initial', 'en') : stored;
@@ -100,6 +100,7 @@ export default function SettingsPage() {
 
   const [templateText, setTemplateText] = useState(activeLoc?.templateText || '');
   const [smsTemplateText, setSmsTemplateText] = useState(firstText(activeLoc?.smsTemplateText));
+  const [checkinWording, setCheckinWording] = useState(activeLoc?.checkinText || CHECKIN_WORDING);
   // Shown as it will be sent: with a Google link the second message is the review invitation.
   const asksForReview = !!publicReviewUrl(activeLoc?.googlePlaceUrl);
   const [smsReminderText, setSmsReminderText] = useState(
@@ -134,6 +135,7 @@ export default function SettingsPage() {
     if (activeLoc) {
       setTemplateText(activeLoc.templateText || '');
       setSmsTemplateText(firstText(activeLoc.smsTemplateText));
+      setCheckinWording(activeLoc.checkinText || CHECKIN_WORDING);
       setSmsReminderText(secondTextTemplate(activeLoc.smsReminderText || '', !!publicReviewUrl(activeLoc.googlePlaceUrl)));
       setGoogleUrl(activeLoc.googlePlaceUrl || '');
       setSendHour(activeLoc.preferredSendHour ?? 10);
@@ -184,7 +186,7 @@ export default function SettingsPage() {
   const handleSaveTemplate = async () => {
     if (!activeLocationId) return;
     try {
-      await updateLocationSettings(activeLocationId, { templateText, smsTemplateText, smsReminderText });
+      await updateLocationSettings(activeLocationId, { templateText, smsTemplateText, smsReminderText, checkinText: checkinWording });
       toast.success('Templates saved.');
     } catch (err: any) {
       toast.error(err.message || "Couldn't save the templates. Try again.");
@@ -642,6 +644,21 @@ export default function SettingsPage() {
               </div>
 
               <div className="space-y-4">
+                <div>
+                  <label htmlFor="checkin-message" className="block text-xs font-bold text-ink mb-1">Check-in message</label>
+                  <p className="text-[11px] text-ink-faint mb-1">Sent during the stay, when check-ins are on, by text or email.</p>
+                  <textarea
+                    id="checkin-message"
+                    rows={3}
+                    value={checkinWording}
+                    onChange={(e) => setCheckinWording(e.target.value)}
+                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
+                  />
+                  <SmsMeter template={`${checkinWording.replace(/{question}/g, 'How was your first night?')} {reviewLink} Stop texts via the link`} locationName={activeLoc?.name} />
+                  <p className="text-[11px] text-ink-faint mt-1">
+                    Variables: {'{firstName}'}, {'{locationName}'}, {'{question}'} (“How are you settling in?” or “How was your first night?”). ReviewSail adds the link to reach you, and in a text how to stop texts.
+                  </p>
+                </div>
                 <div>
                   <label className="block text-xs font-bold text-ink mb-1">Email Template</label>
                   <p className="text-[11px] text-ink-faint mb-1">Sent on checkout day, 3 hours after checkout.</p>

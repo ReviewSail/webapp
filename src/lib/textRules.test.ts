@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
-  channelOrder, composeText, estimateTextCost, guestLanguage, isValidSenderName,
+  CHECKIN_WORDING, channelOrder, checkinText, composeText, fillCheckin, ownCheckinWording, estimateTextCost, guestLanguage, isValidSenderName,
   sendInOrder, senderNameFor, standardText, textCountry, textSegments, toE164,
 } from '../../supabase/functions/process-reviews/textRules';
 import { analyzeSms } from './smsSegments';
@@ -208,5 +208,26 @@ describe('sendInOrder', () => {
       const { tried } = await run(['sms', 'email'], { sms, email: { status: 'accepted' } });
       expect(tried).toEqual(['sms']);
     }
+  });
+});
+
+describe('the check-in in the host’s own words', () => {
+  it('counts blank or unchanged wording as the standard one', () => {
+    expect(ownCheckinWording(null)).toBeNull();
+    expect(ownCheckinWording('  ')).toBeNull();
+    expect(ownCheckinWording(CHECKIN_WORDING)).toBeNull();
+    expect(ownCheckinWording(' Hej {firstName}! ')).toBe('Hej {firstName}!');
+  });
+  it('fills in the guest, the property and the question', () => {
+    expect(fillCheckin(CHECKIN_WORDING, { firstName: 'Anna', locationName: 'Gransäng Loft House', question: 'arrival' }))
+      .toBe('Hi Anna! How are you settling in? If you need anything at Gransäng Loft House, your host is a tap away.');
+    expect(fillCheckin('{question} Ring oss.', { firstName: '', locationName: 'X', question: 'first_night' }))
+      .toBe('How was your first night? Ring oss.');
+  });
+  it('adds the link and how to stop texts, in the guest’s language', () => {
+    const text = (language: 'en' | 'sv') => checkinText({ own: 'Hej {firstName}! {question}', language,
+      firstName: 'Anna', locationName: 'X', question: 'general', link: 'https://r.example/h/abc' });
+    expect(text('en')).toBe('Hej Anna! How is your stay going? https://r.example/h/abc Stop texts via the link');
+    expect(text('sv')).toBe('Hej Anna! How is your stay going? https://r.example/h/abc Avsluta sms via länken');
   });
 });

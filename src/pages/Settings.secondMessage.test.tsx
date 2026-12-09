@@ -66,3 +66,22 @@ describe('the usual checkout time', () => {
     expect(screen.getByLabelText('Usual checkout time')).toHaveValue('12:00');
   });
 });
+
+describe('the check-in message', () => {
+  const open = (extra: object = {}) => {
+    property(extra);
+    render(<MemoryRouter initialEntries={['/settings?tab=templates']}><SettingsPage /></MemoryRouter>);
+    return screen.getByLabelText('Check-in message');
+  };
+  it('starts with the standard wording and says ReviewSail adds the link', () => {
+    expect(open()).toHaveValue('Hi {firstName}! {question} If you need anything at {locationName}, your host is a tap away.');
+    expect(screen.getByText(/ReviewSail adds the link to reach you/)).toBeInTheDocument();
+  });
+  it('shows and saves the host’s own wording', async () => {
+    const field = open({ checkinText: 'Hej {firstName}!' });
+    expect(field).toHaveValue('Hej {firstName}!');
+    fireEvent.change(field, { target: { value: 'Hej {firstName}! {question}' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Templates' }));
+    await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ checkinText: 'Hej {firstName}! {question}' })));
+  });
+});

@@ -24,6 +24,8 @@ export type Location = {
   templateText?: string;
   smsTemplateText?: string;
   smsReminderText?: string;
+  /** The host's own check-in wording; empty for the standard one. */
+  checkinText?: string;
   timezone: string;
   enableEmail: boolean;
   enableSms: boolean;
@@ -375,6 +377,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
           templateText: templateFor('email') || DEFAULT_TEMPLATES.email,
           smsTemplateText: templateFor('sms') || DEFAULT_TEMPLATES.sms,
           smsReminderText: templateFor('sms_reminder') || DEFAULT_TEMPLATES.sms_reminder,
+          checkinText: templateFor('checkin') || '',
         };
       });
     },
@@ -848,32 +851,20 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
       if (error) throw error;
     }
 
-    if (settings.templateText !== undefined) {
-      const { data: existing } = await supabase.from('message_templates').select('id').eq('location_id', id).eq('type', 'email').maybeSingle();
-      if (existing) {
-        await supabase.from('message_templates').update({ template_text: settings.templateText }).eq('id', existing.id);
-      } else {
-        await supabase.from('message_templates').insert({ location_id: id, template_text: settings.templateText, type: 'email' });
-      }
-    }
-
-    if (settings.smsTemplateText !== undefined) {
-      const { data: existing } = await supabase.from('message_templates').select('id').eq('location_id', id).eq('type', 'sms').maybeSingle();
-      if (existing) {
-        await supabase.from('message_templates').update({ template_text: settings.smsTemplateText }).eq('id', existing.id);
-      } else {
-        await supabase.from('message_templates').insert({ location_id: id, template_text: settings.smsTemplateText, type: 'sms' });
-      }
-    }
-
-    if (settings.smsReminderText !== undefined) {
-      const { data: existing } = await supabase.from('message_templates').select('id').eq('location_id', id).eq('type', 'sms_reminder').maybeSingle();
-      if (existing) {
-        await supabase.from('message_templates').update({ template_text: settings.smsReminderText }).eq('id', existing.id);
-      } else {
-        await supabase.from('message_templates').insert({ location_id: id, template_text: settings.smsReminderText, type: 'sms_reminder' });
-      }
-    }
+    // One row per wording. Errors used to be ignored, so a failed save said "saved".
+    const saveTemplate = async (type: 'email' | 'sms' | 'sms_reminder' | 'checkin', text: string | undefined) => {
+      if (text === undefined) return;
+      const { data: existing, error: readError } = await supabase.from('message_templates').select('id').eq('location_id', id).eq('type', type).maybeSingle();
+      if (readError) throw readError;
+      const { error } = existing
+        ? await supabase.from('message_templates').update({ template_text: text }).eq('id', existing.id)
+        : await supabase.from('message_templates').insert({ location_id: id, template_text: text, type });
+      if (error) throw error;
+    };
+    await saveTemplate('email', settings.templateText);
+    await saveTemplate('sms', settings.smsTemplateText);
+    await saveTemplate('sms_reminder', settings.smsReminderText);
+    await saveTemplate('checkin', settings.checkinText);
 
     await invalidate('locations');
   };

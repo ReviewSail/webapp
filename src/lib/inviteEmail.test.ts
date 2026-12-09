@@ -308,3 +308,17 @@ describe('the second text message', () => {
     expect(message.length).toBeLessThanOrEqual(160);
   });
 });
+
+describe('a check-in in the host’s own words', () => {
+  it('shows their words above the button instead of the standard ones', () => {
+    const { html, text } = composeCheckinEmail({
+      firstName: 'Anna', locationName: 'Gransäng Loft House', question: 'How are you settling in?',
+      helpUrl: 'https://app.example/help/stay/abc', ownWords: 'Hej Anna! Välkommen.\n\nRing om något saknas.',
+    });
+    expect(text).toBe(['Hej Anna! Välkommen.', 'Ring om något saknas.', 'Message your host: https://app.example/help/stay/abc'].join('\n\n'));
+    const body = new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
+    expect(body).toContain('Ring om något saknas.');
+    expect(body).not.toContain('your host is a tap away');
+    expect(html).toContain('Message your host');
+  });
+});

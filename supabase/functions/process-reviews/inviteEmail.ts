@@ -135,9 +135,24 @@ export const composeCheckinEmail = (email: {
   question: string;
   helpUrl: string;
   photoUrl?: string;
+  /** The host's own wording, filled in; it replaces the greeting, question and offer. */
+  ownWords?: string;
 }): { subject: string; text: string; html: string } => {
   const greeting = `Hi ${email.firstName || 'there'},`;
   const offer = `If you need anything at ${email.locationName}, your host is a tap away.`;
+  const own = email.ownWords?.trim();
+  if (own) {
+    const paragraphs = own.split(/\n{2,}/).map(block => block.trim()).filter(Boolean);
+    return {
+      subject: 'How’s your stay?',
+      text: [...paragraphs, `Message your host: ${email.helpUrl}`].join('\n\n'),
+      html: htmlPage(
+        photoBlock(email.locationName, email.photoUrl)
+        + paragraphs.map(block => `<p style="margin:0 0 16px">${escapeHtml(block).replace(/\n/g, '<br>')}</p>`).join('')
+        + buttonBlock(email.helpUrl, 'Message your host'),
+      ),
+    };
+  }
   return {
     subject: 'How’s your stay?',
     text: [greeting, email.question, offer, `Message your host: ${email.helpUrl}`].join('\n\n'),

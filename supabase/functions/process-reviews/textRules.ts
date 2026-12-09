@@ -161,6 +161,38 @@ export const composeText = (text: {
     .trim();
 };
 
+/**
+ * The check-in a host can reword in Settings. It holds no link: ReviewSail adds
+ * the link to reach the host (a button in the email), and in a text how to stop
+ * texts, so a host's wording can't drop either.
+ */
+export const CHECKIN_WORDING = 'Hi {firstName}! {question} If you need anything at {locationName}, your host is a tap away.';
+
+/** The host's own check-in wording, or null for blank or unchanged wording. */
+export const ownCheckinWording = (stored: string | null | undefined): string | null => {
+  const wording = (stored || '').trim();
+  return wording && wording !== CHECKIN_WORDING ? wording : null;
+};
+
+/** Wording written by the host is sent as written, so its question stays in English. */
+export const fillCheckin = (wording: string, guest: {
+  firstName: string; locationName: string; question: keyof typeof QUESTIONS;
+}): string => wording
+  .replace(/{firstName}/g, () => guest.firstName.trim())
+  .replace(/{locationName}/g, () => guest.locationName)
+  .replace(/{question}/g, () => QUESTIONS[guest.question].en)
+  .replace(/ +([!,.?])/g, '$1')
+  .replace(/ {2,}/g, ' ')
+  .trim();
+
+const STOP_TEXTS: Record<Language, string> = { en: 'Stop texts via the link', sv: 'Avsluta sms via länken' };
+
+/** A check-in text in the host's words, then the link and how to stop texts. */
+export const checkinText = (text: {
+  own: string; language: Language; firstName: string; locationName: string;
+  question: keyof typeof QUESTIONS; link: string;
+}): string => `${fillCheckin(text.own, text)} ${text.link} ${STOP_TEXTS[text.language]}`;
+
 // GSM 03.38, mirrored from src/lib/smsSegments.ts (tests compare the two).
 const GSM_BASIC = new Set([...'@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡'
   + 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà']);
