@@ -18,7 +18,7 @@ vi.mock('../context/ReviewSailContext', () => ({
     addOrder,
     addReviewRequest,
     activeLocationId: 'loc-1',
-    locations: [{ id: 'loc-1', name: 'Sea View Hotel', timezone: 'UTC', midstayEnabled: true }],
+    locations: [{ id: 'loc-1', name: 'Sea View Hotel', timezone: 'UTC', midstayEnabled: true, checkinSchedule: 'arrival' }],
     // Consumed by the embedded CSV wizard.
     bulkImport: vi.fn(),
   }),
@@ -195,11 +195,11 @@ describe('what the form tells the host', () => {
     expect(screen.getByText('Needs a name, check-out date, and an email or phone.')).toBeVisible();
   });
 
-  it('says an Airbnb guest is kept for the record but not messaged', () => {
+  it('says Airbnb guests aren’t messaged, so there’s no need to add them', () => {
     render(<SyncGuests />);
     expect(screen.queryByText(/doesn’t message those guests/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'airbnb' } });
-    expect(screen.getByText('Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests. This stay is kept for your records.')).toBeVisible();
+    expect(screen.getByText('Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests. You don’t need to add Airbnb stays.')).toBeVisible();
   });
 
   it('says a guest who has already arrived misses the check-in', () => {
@@ -207,5 +207,8 @@ describe('what the form tells the host', () => {
     expect(screen.queryByText(/already arrived/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Check-in Date'), { target: { value: '2020-01-01' } });
     expect(screen.getByText('This guest has already arrived, so they won’t get a check-in. They still get the after-checkout messages.')).toBeVisible();
+    // An Airbnb guest gets no messages at all, so the note would mislead.
+    fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'airbnb' } });
+    expect(screen.queryByText(/already arrived/)).not.toBeInTheDocument();
   });
 });

@@ -203,6 +203,8 @@ describe('a recognised Airbnb export', () => {
     await upload(container, noContact, 'reservations.csv');
 
     expect(screen.queryByText(/add a phone column/)).not.toBeInTheDocument();
+    // No contact is needed for guests ReviewSail never messages.
+    expect(screen.queryByText(/can't be contacted yet/)).not.toBeInTheDocument();
     // And it must not pretend the import can proceed.
     expect(screen.getByRole('button', { name: /Check \d+ rows?/ })).toBeDisabled();
   });
@@ -210,7 +212,7 @@ describe('a recognised Airbnb export', () => {
   it('says Airbnb guests won’t be messaged, as soon as the export is recognised and again before import', async () => {
     const { container } = render(<CsvImportWizard />);
     await upload(container, AIRBNB_CSV, 'reservations.csv');
-    expect(screen.getByText(/Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests\./)).toBeInTheDocument();
+    expect(screen.getByText('Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests. You don’t need to upload Airbnb stays.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Check \d+ rows?/ }));
     expect(await screen.findByText(/2 Airbnb stays will be kept for your records, but not messaged\./)).toBeInTheDocument();
   });

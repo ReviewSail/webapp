@@ -176,8 +176,9 @@ export function CheckinSettings(p: Props) {
               )}
             </ul>
             <p className="text-xs leading-relaxed text-ink-muted">
-              Times are {timezoneCity(p.timezone)} time. Nothing is sent between 8 PM and 9 AM.{oneNight}{' '}
-              If a booking has its own arrival time, that’s used instead.
+              Times are {timezoneCity(p.timezone)} time.
+              {p.mode !== 'legacy' && <> Nothing is sent between 8 PM and 9 AM.{oneNight}{' '}
+              If a booking has its own arrival time, that’s used instead.</>}
             </p>
             {p.onEditWording ? (
               <button type="button" onClick={p.onEditWording}

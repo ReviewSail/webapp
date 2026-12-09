@@ -1,3 +1,4 @@
+import { unknownCheckinPlaceholders } from '../lib/checkinWording';
 import { CheckinSettings, type ScheduleMode } from '../components/settings/CheckinSettings';
 import { OwnerFeedbackAlerts } from '../components/dashboard/OwnerFeedbackAlerts';
 import { ReviewLinkField } from '../components/settings/ReviewLinkHelp';
@@ -185,6 +186,11 @@ export default function SettingsPage() {
 
   const handleSaveTemplate = async () => {
     if (!activeLocationId) return;
+    const unknown = unknownCheckinPlaceholders(checkinWording);
+    if (unknown.length) {
+      toast.error(`The check-in can only use {firstName}, {locationName} and {question}. Remove ${unknown.join(', ')}.`);
+      return;
+    }
     try {
       await updateLocationSettings(activeLocationId, { templateText, smsTemplateText, smsReminderText, checkinText: checkinWording });
       toast.success('Templates saved.');
@@ -658,7 +664,7 @@ export default function SettingsPage() {
                   />
                   <SmsMeter template={`${checkinWording.replace(/{question}/g, 'How was your first night?')} {reviewLink} Stop texts via the link`} locationName={activeLoc?.name} />
                   <p className="text-[11px] text-ink-faint mt-1">
-                    Variables: {'{firstName}'}, {'{locationName}'}, {'{question}'} (“How are you settling in?” or “How was your first night?”). ReviewSail adds the link to reach you, and in a text how to stop texts.
+                    Variables: {'{firstName}'}, {'{locationName}'}, {'{question}'} (“How are you settling in?”, “How was your first night?”, or on the old Day-N schedule “How is your stay going?”). ReviewSail adds the link to reach you, and in a text how to stop texts.
                   </p>
                 </div>
                 <div>

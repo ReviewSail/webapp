@@ -29,9 +29,8 @@ export function dashboardSummary({ locationId, timezone, orders, requests, event
   const orderMap = new Map(locationOrders.map(order => [order.id, order]));
   const customerMap = new Map(customers.map(customer => [customer.id, customer]));
   // Asks to real guests: not help-page notes, not the owner's own test emails.
-  // Airbnb stays are never messaged (lib/airbnb), so they are not asks either.
   const outbound = requests.filter(request => request.origin !== 'qr' && orderMap.has(request.orderId)
-    && orderMap.get(request.orderId)!.source !== 'reviewsail_test' && !isAirbnbStay(orderMap.get(request.orderId)!.source));
+    && orderMap.get(request.orderId)!.source !== 'reviewsail_test');
   const requestIds = new Set(outbound.map(request => request.id));
   const firstClicks = new Map<string, string>();
   for (const event of events) {
@@ -40,7 +39,9 @@ export function dashboardSummary({ locationId, timezone, orders, requests, event
     const earlier = firstClicks.get(event.requestId);
     if (!earlier || Date.parse(event.createdAt) < Date.parse(earlier)) firstClicks.set(event.requestId, event.createdAt);
   }
-  const pending = outbound.filter(request => request.status === 'pending' && orderMap.get(request.orderId)?.status === 'completed');
+  // Airbnb stays are never messaged (lib/airbnb), so they wait for nothing.
+  const pending = outbound.filter(request => request.status === 'pending' && orderMap.get(request.orderId)?.status === 'completed'
+    && !isAirbnbStay(orderMap.get(request.orderId)?.source));
   const missingContact = pending.filter(request => {
     const customer = customerMap.get(orderMap.get(request.orderId)!.customerId);
     return !(enableEmail && customer?.email?.trim()) && !(enableSms && customer?.phone?.trim());

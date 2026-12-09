@@ -505,11 +505,11 @@ export default function CsvImportWizard() {
                   <p className="text-xs text-brand-600 mt-0.5">
                     Check the preview below. Nothing is saved until you import.
                   </p>
-                  {platform.key === 'airbnb' && <p className="text-xs text-ink mt-1.5">{AIRBNB_NOTE} These stays are kept for your records.</p>}
-                  {!hasReachableContact(platform.mapping) && (
+                  {platform.key === 'airbnb' && <p className="text-xs text-ink mt-1.5">{AIRBNB_NOTE} You don’t need to upload Airbnb stays.</p>}
+                  {platform.key !== 'airbnb' && !hasReachableContact(platform.mapping) && (
                     <p className="text-xs text-caution mt-1.5">
                       This export has no email or phone column, so these guests can't be contacted yet.
-                      {platform.key === 'airbnb' ? '' : ' Map a contact column below if your file has one.'}
+                      Map a contact column below if your file has one.
                     </p>
                   )}
                 </div>

@@ -150,7 +150,7 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
 
         {/* Pending requests need their first manual send; use the same eligibility
             policy as the dashboard so opted-out/responded requests stay blocked. */}
-        {canResendRequest(request.status) && (
+        {canResendRequest(request.status, order.source) && (
           <button
             onClick={handleResend}
             disabled={sending || resendSuccess}

@@ -15,9 +15,8 @@ import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { cn } from '../../lib/utils';
 import { BookingsStep, chosenChannelManager, initialBookingsChoice } from './BookingsStep';
-import { CHECKIN_WORDING, fillCheckin } from '../../../supabase/functions/process-reviews/textRules';
 
-const STEPS = ['Property', 'Guest link', 'Check-ins', 'Try it', 'Bookings'];
+const STEPS = ['Property', 'Google link', 'Check-ins', 'Try it', 'Bookings'];
 const progressKey = (id: string) => `reviewsail:setup:v1:${id}`;
 
 function initialStep(location: Location): number {
@@ -159,7 +158,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
   const inputClass = 'w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-faint';
   const labels = [
     ['Make it feel like you', 'Use the property name your guests will recognise.'],
-    ['Share your guest help link', 'Guests can use this link as soon as they arrive.'],
+    ['Your Google review link', 'Every guest gets a button to review you on Google. You can add it later.'],
     ['Check in with guests during their stay', 'A short message while they’re there catches problems early.'],
     ['See what your guests get', 'Get the message yourself and tap through it, like a guest would.'],
     ['How will you add bookings?', 'Add each booking before the guest arrives. ReviewSail does the rest.'],
@@ -192,24 +191,18 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             </div>
             <PropertyPhotoField property={{ id: location.id, name: name.trim() || 'Your property', photoUrl: location.photoUrl }} />
             <label className="block text-sm font-medium">Host contact email<input required type="email" className={inputClass} value={contact} onChange={e=>setContact(e.target.value)} /></label>
-            <div className="rounded-r-lg border-l-2 border-brand-700 bg-canvas px-4 py-3">
-              <p className="text-xs font-medium text-ink-muted">Example guest message</p>
-              <p className="mt-2 text-sm leading-relaxed text-ink">{fillCheckin(location.checkinText || CHECKIN_WORDING, { firstName: 'Anna', locationName: name.trim() || 'your property', question: 'arrival' })}</p>
-              <p className="mt-2 text-xs text-ink-muted">You can change this wording any time in Settings → Templates.</p>
-            </div>
           </>}
           {step === 2 && <>
-            <PropertyQrCard locationId={location.id} locationName={name} publicHelpSlug={location.publicHelpSlug} />
             <div className="space-y-1.5"><label htmlFor="onboarding-google" className="block text-sm font-medium text-ink">Google review link (optional)</label><input id="onboarding-google" value={googleUrl} onChange={event => setGoogleUrl(event.target.value)} placeholder="https://g.page/r/…/review" className={inputClass} aria-invalid={assessment.kind === 'invalid' || !!error} aria-describedby={error ? 'setup-error' : undefined} /></div>
             {googleUrl.trim() && assessment.message && <p className={cn('text-sm', assessment.opensReviewComposer ? 'text-positive' : assessment.kind === 'invalid' ? 'text-critical' : 'text-ink-muted')}>{assessment.message}</p>}
             {assessment.normalized && !['empty', 'invalid'].includes(assessment.kind) && <a href={assessment.normalized} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">Preview what guests see <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>}
             <details className="text-sm text-ink-muted"><summary className="cursor-pointer font-medium text-ink">How to get this link</summary><div className="mt-3 rounded-xl border border-line bg-canvas p-4 leading-relaxed"><ReviewLinkSteps /></div></details>
+            <PropertyQrCard locationId={location.id} locationName={name} publicHelpSlug={location.publicHelpSlug} />
           </>}
           {step === 3 && <CheckinSettings enabled={enabled} setEnabled={setEnabled} mode={mode} setMode={setMode}
             arrival={arrival} setArrival={setArrival} timezone={timezone} legacyDay={location.midstayDay ?? 2}
             legacyHour={location.preferredSendHour ?? 10}
             locationName={name} checkinWording={location.checkinText} />}
-          {step === 3 && <div className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted"><h3 className="font-medium text-ink">After checkout</h3><p className="mt-2">After checkout, each guest gets a short message asking how their stay was. {hasGoogleLink ? 'The next morning, guests who haven’t left a Google review yet get one reminder.' : 'Guests who haven’t replied get one reminder three days later.'}</p></div>}
           {step === 4 && (testSent
             ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>
             : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
@@ -217,7 +210,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
           {step === 5 && !paid && <p className="text-sm text-ink">Nothing goes to guests until you subscribe. You can add bookings first.</p>}
           {error && <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
           <div role="group" aria-label={step === 5 ? 'Finish setup' : 'Next step'} className="flex flex-wrap items-center gap-3 pt-1">
-            {step < 4 ? <Button type="submit" size="lg" loading={saving} icon={ArrowRight}>{step === 1 ? 'Continue to guest link' : 'Save and continue'}</Button>
+            {step < 4 ? <Button type="submit" size="lg" loading={saving} icon={ArrowRight}>Save and continue</Button>
               : step === 5 ? (paid
                 ? <Button type="button" size="lg" onClick={() => finish(true)} loading={saving} icon={ArrowRight}>Add my first booking</Button>
                 : <><Button type="button" size="lg" onClick={startPlan} loading={saving} icon={ArrowRight}>Subscribe</Button>

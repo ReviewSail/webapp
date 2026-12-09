@@ -111,10 +111,7 @@ export const isOutboundRequest = (request: Pick<ReviewRequest, 'origin'>): boole
  * rule server-side, since the dashboard is not the only thing that can call it.
  * Keep the two in step.
  */
-export const RESENDABLE_STATUSES: ReadonlyArray<ReviewRequest['status']> = ['pending', 'sent'];
-
-export const canResendRequest = (status: ReviewRequest['status']): boolean =>
-  RESENDABLE_STATUSES.includes(status);
+export { RESENDABLE_STATUSES, canResendRequest } from '../lib/resend';
 
 export type MessageEvent = {
   id: string;

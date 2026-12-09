@@ -22,8 +22,8 @@ describe('property setup', () => {
     expect(screen.getByRole('button', { name: /Change property timezone/ })).toHaveTextContent('Pacific Time');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
     fireEvent.change(screen.getByLabelText('Host contact email'), {target:{value:'host@example.com'}});
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to guest link' }));
-    await screen.findByRole('heading', { name: 'Share your guest help link' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await screen.findByRole('heading', { name: 'Your Google review link' });
     expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail:'host@example.com' });
     view.unmount(); mock.state.locations[0].name = 'Harbour Inn'; render(content());
     expect(screen.getByLabelText('Google review link (optional)')).toBeVisible();
@@ -73,11 +73,11 @@ describe('property setup', () => {
     expect(screen.queryByLabelText('Property name')).not.toBeInTheDocument();
     expect(screen.getByText(/administrator needs to finish/)).toBeVisible();
   });
-  it('says in plain words when guests are messaged, then saves check-ins and moves on', async () => {
+  it('keeps the check-in step to check-ins, then saves them and moves on', async () => {
     mock.state.locations[0] = { ...property, name: 'Harbour Inn', googlePlaceUrl: 'https://g.page/r/example/review' };
     render(content());
-    expect(screen.getByText(/After checkout, each guest gets a short message asking how their stay was/)).toBeVisible();
-    expect(screen.getByText(/The next morning, guests who haven’t left a Google review yet get one reminder/)).toBeVisible();
+    // What happens after checkout is shown once, on the last step.
+    expect(screen.queryByText(/After checkout, each guest gets/)).not.toBeInTheDocument();
     expect(screen.queryByText(/queued invites/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     expect(await screen.findByRole('heading', { name: 'See what your guests get' })).toBeVisible();
@@ -167,7 +167,7 @@ describe('property setup', () => {
     mock.state.locations[0].timezone = 'UTC'; render(content());
     expect(screen.getByRole('button', { name: /Change property timezone/ })).toHaveTextContent('Stockholm');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to guest link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', expect.objectContaining({ timezone: 'Europe/Stockholm' })));
   });
   it('asks only what step 1 needs: no arrival time, and the contact email filled in', async () => {
@@ -175,7 +175,7 @@ describe('property setup', () => {
     expect(screen.queryByLabelText(/Usual arrival time/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Host contact email')).toHaveValue('owner@example.com');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to guest link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail: 'owner@example.com' }));
   });
   it('keeps a contact email the host saved before', () => {
@@ -208,18 +208,28 @@ describe('property setup', () => {
     expect(screen.getByText('Step 1 of 5 · Property')).toBeVisible();
     expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '1');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to guest link' }));
-    expect(await screen.findByText('Step 2 of 5 · Guest link')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(await screen.findByText('Step 2 of 5 · Google link')).toBeVisible();
     expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '2');
   });
-  it('shows the real check-in wording and says where to change it', () => {
+  it('keeps step 1 short: the check-in wording is shown once, with the check-ins', () => {
     render(content());
-    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
-    expect(screen.getByText('Hi Anna! How are you settling in? If you need anything at Harbour Inn, your host is a tap away.')).toBeVisible();
-    expect(screen.getByText('You can change this wording any time in Settings → Templates.')).toBeVisible();
+    expect(screen.queryByText('Example guest message')).not.toBeInTheDocument();
   });
-  it('shows the host’s own check-in wording when they have one', () => {
-    mock.state.locations[0].checkinText = 'Hej {firstName}! Välkommen till {locationName}.'; render(content());
-    expect(screen.getByText('Hej Anna! Välkommen till your property.')).toBeVisible();
+  it('shows the real check-in wording, or the host’s own, on the check-in step', () => {
+    atStep('3');
+    mock.state.locations[0] = { ...mock.state.locations[0], midstayEnabled: true, checkinSchedule: 'arrival' };
+    const view = render(content());
+    expect(screen.getAllByText('“Hi Anna! How are you settling in? If you need anything at Harbour Inn, your host is a tap away.”').length).toBeGreaterThan(0);
+    view.unmount();
+    mock.state.locations[0] = { ...mock.state.locations[0], checkinText: 'Hej {firstName}! Välkommen till {locationName}.' };
+    render(content());
+    expect(screen.getAllByText('“Hej Anna! Välkommen till Harbour Inn.”').length).toBeGreaterThan(0);
+  });
+  it('leads step 2 with the Google review link, then the help code', () => {
+    atStep('2'); render(content());
+    const google = screen.getByLabelText('Google review link (optional)');
+    const help = screen.getByRole('heading', { name: 'Guest help link' });
+    expect(google.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

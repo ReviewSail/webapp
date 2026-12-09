@@ -172,7 +172,7 @@ export function RecentRequestsTable({
                             left Resend live on already_reviewed and opted_out —
                             the two statuses that exist because the guest asked
                             not to be contacted again. */}
-                        {canResendRequest(req.status) && (
+                        {canResendRequest(req.status, orders.find(order => order.id === req.orderId)?.source) && (
                           <button
                             onClick={() => handleResend(req.id)}
                             disabled={isSending || isSuccess}

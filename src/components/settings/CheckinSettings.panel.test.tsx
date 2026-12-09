@@ -71,3 +71,10 @@ it('says where the wording is changed when there is no link', () => {
   render(<Panel />);
   expect(screen.getByText('You can change the wording later in Settings → Templates.')).toBeVisible();
 });
+
+it('keeps the quiet-hours and arrival-time rules to the new schedules', () => {
+  // The old schedule sends at the property's send hour, whatever it is.
+  render(<Panel mode="legacy" />);
+  expect(screen.queryByText(/Nothing is sent between 8 PM and 9 AM/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/its own arrival time/)).not.toBeInTheDocument();
+});

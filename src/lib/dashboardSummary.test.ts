@@ -55,6 +55,11 @@ describe('property dashboard metrics', () => {
     const result = dashboardSummary({ ...base, orders: [airbnb], requests: [{ ...request, orderId: 'airbnb', status: 'pending' }] });
     expect(result).toMatchObject({ queued: 0, missingContact: 0 });
   });
+  it('keeps invites sent to Airbnb guests before the rule in the numbers', () => {
+    const airbnb = { ...order, id: 'airbnb', source: 'airbnb' };
+    const result = dashboardSummary({ ...base, orders: [airbnb], requests: [{ ...request, orderId: 'airbnb' }] });
+    expect(result).toMatchObject({ sent: 1, hasActivity: true });
+  });
   it('shows the three latest notes with a name, newest first', () => {
     const notes = [
       { ...feedback, id: 'oldest', createdAt: '2026-09-01T00:00:00Z' },

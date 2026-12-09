@@ -50,7 +50,10 @@ export default function SyncGuests() {
   });
   // A stay that began before today misses its check-in; only worth saying when check-ins are on.
   const activeLocation = locations.find(location => location.id === activeLocationId);
+  // Not on the old Day-N schedule, which doesn't look at when a booking was
+  // added, and not for an Airbnb stay, which gets no messages at all.
   const arrivedAlready = !!formData.checkinDate && activeLocation?.midstayEnabled !== false
+    && activeLocation?.checkinSchedule != null && !isAirbnbStay(formData.source)
     && formData.checkinDate < propertyToday(activeLocation?.timezone || 'UTC').slice(0, 10);
 
   const toggleSection = (section: 'booking' | 'airbnb' | 'expedia') => {
@@ -311,7 +314,7 @@ export default function SyncGuests() {
                   <option key={s.value} value={s.value}>{s.label}</option>
                 ))}
               </select>
-              {isAirbnbStay(formData.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_NOTE} This stay is kept for your records.</p>}
+              {isAirbnbStay(formData.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_NOTE} You don’t need to add Airbnb stays.</p>}
             </div>
 
             <button
@@ -417,7 +420,7 @@ export default function SyncGuests() {
                 {openSection === 'airbnb' && (
                   <div className="px-4 py-3 space-y-2 text-sm text-ink-muted">
                     <p>In Airbnb, open <strong>Reservations</strong>, choose <strong>Export</strong>, then download the CSV file and upload it here as it is.</p>
-                    <p>{AIRBNB_NOTE} The stays are kept for your records.</p>
+                    <p>{AIRBNB_NOTE} You don’t need to upload Airbnb stays.</p>
                   </div>
                 )}
               </div>
