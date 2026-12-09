@@ -1,5 +1,6 @@
--- Airbnb's Off-Platform Policy: hosts may not ask guests to review an Airbnb
--- stay, or fill in a survey about it, outside Airbnb. Every ReviewSail message
+-- Airbnb's rules (Help Center article 4169, formerly the Off-Platform Policy):
+-- hosts may not ask guests to review an Airbnb stay, or fill in a survey about
+-- it, on another website. Every ReviewSail message
 -- does one or the other, so an Airbnb stay is never due, for any phase or
 -- channel, automatic or manual. Selection, the send claim and the upcoming
 -- list all ask this function, so this one line covers them all.

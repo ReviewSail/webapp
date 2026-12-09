@@ -260,7 +260,6 @@ function ReportForm({
   preview: boolean;
 }) {
   const [message, setMessage] = useState('');
-  const [email, setEmail] = useState('');
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
@@ -302,7 +301,9 @@ function ReportForm({
         p_target_id: id,
         p_submission_id: attempt.current,
         p_message: message.trim(),
-        p_email: email.trim() || null,
+        // Never asked for: Airbnb bars hosts from asking its guests for contact
+        // details, and a printed code can't tell who booked where.
+        p_email: null,
       });
       const outcome = readFeedbackOutcome(result.error ? null : result.data, attempt.current);
       setSaved(outcome.saved);
@@ -317,8 +318,16 @@ function ReportForm({
       setBusy(false);
     }
   }
+  // The printed code is seen by every guest, Airbnb's too. Airbnb wants its
+  // guests to reach the host in the Airbnb app (help article 4169).
+  const directHelp = mode === 'property' ? 'Not booked on Airbnb? Contact your host directly:' : 'Need direct help?';
   return (
     <section className="space-y-5 rounded-2xl border border-line bg-card p-4 shadow-sm sm:p-8">
+      {mode === 'property' && (
+        <p role="note" className="rounded-lg bg-brand-50 p-3 text-sm font-medium text-brand-700">
+          Booked on Airbnb? Message your host in the Airbnb app.
+        </p>
+      )}
       {preview && (
         <p className="text-sm text-ink-muted">Guest preview · reports here are simulated.</p>
       )}
@@ -391,21 +400,6 @@ function ReportForm({
             />
           </div>
           {quickChoiceNotice && <p aria-live="polite" className="text-xs text-ink-muted">{quickChoiceNotice}</p>}
-          {mode === 'property' && (
-            <label className="block text-sm font-medium">
-              Email where your host can reach you
-              <input
-                required
-                type="email"
-                autoComplete="email"
-                maxLength={320}
-                readOnly={uncertain || busy}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-2 block w-full rounded-lg border border-line bg-canvas p-3 text-base"
-              />
-            </label>
-          )}
           {error && (
             <p role="alert" className="text-sm text-critical">
               {error}
@@ -414,11 +408,12 @@ function ReportForm({
           <button disabled={busy || !message.trim()} className="btn-primary min-h-11 w-full">
             {busy ? 'Sending…' : uncertain ? 'Retry same report' : 'Send to host'}
           </button>
+          {mode === 'property' && <p className="text-center text-xs text-ink-muted">No contact details needed.</p>}
         </form>
       )}
       {contact && (
         <div className="border-t border-line pt-4 text-sm">
-          <p className="mb-2">Need direct help?</p>
+          <p className="mb-2">{directHelp}</p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <a href={'mailto:' + contact} className="break-all text-brand-700 underline">Email the host</a>
             <WhatsAppLink phone={whatsappPhone} message={`Hi, I’m staying at ${name} and need help.`} />
@@ -427,7 +422,7 @@ function ReportForm({
       )}
       {!contact && whatsappPhone && (
         <div className="border-t border-line pt-4 text-sm">
-          <p className="mb-2">Need direct help?</p>
+          <p className="mb-2">{directHelp}</p>
           <WhatsAppLink phone={whatsappPhone} message={`Hi, I’m staying at ${name} and need help.`} />
         </div>
       )}

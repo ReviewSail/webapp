@@ -28,7 +28,6 @@ function open(path: string) {
 it('resolves a readable address and submits to its returned property ID', async () => {
   open('/help/gransang-loft-house');
   fireEvent.change(await screen.findByLabelText('Your message'), { target: { value: 'Please help with the heater.' } });
-  fireEvent.change(screen.getByLabelText('Email where your host can reach you'), { target: { value: 'guest@example.invalid' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send to host' }));
   await waitFor(() => expect(fixture.rpc).toHaveBeenCalledWith('report_stay_issue', expect.objectContaining({ p_mode: 'property', p_target_id: id })));
   expect(fixture.rpc).toHaveBeenCalledWith('get_property_help_context', { p_slug: 'gransang-loft-house' });
@@ -48,7 +47,6 @@ it('adds multiple specific symptoms to editable text and submits the complete me
   expect((message as HTMLTextAreaElement).value).toContain('The water pressure is low');
   expect((message as HTMLTextAreaElement).value).toContain('The Wi-Fi is slow or keeps disconnecting');
   expect((message as HTMLTextAreaElement).value).toContain('The shower pressure is especially low');
-  fireEvent.change(screen.getByLabelText('Email where your host can reach you'), { target: { value: 'guest@example.invalid' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send to host' }));
   await waitFor(() => expect(fixture.rpc).toHaveBeenCalledWith('report_stay_issue', expect.objectContaining({
     p_message: expect.stringContaining('The shower pressure is especially low.'),
@@ -88,7 +86,6 @@ it('preserves stay-specific links', async () => {
 it('does not write a guest report in preview mode', async () => {
   open('/help/gransang-loft-house?preview=1');
   fireEvent.change(await screen.findByLabelText('Your message'), { target: { value: 'Simulated help request' } });
-  fireEvent.change(screen.getByLabelText('Email where your host can reach you'), { target: { value: 'guest@example.invalid' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send to host' }));
   expect(await screen.findByRole('heading', { name: 'Preview complete' })).toBeVisible();
   expect(fixture.rpc).not.toHaveBeenCalledWith('report_stay_issue', expect.anything());
@@ -179,4 +176,24 @@ it('covers questions about arriving, leaving and the booking', async () => {
   expect(show('stay').map(button => button.textContent)).toEqual(expect.arrayContaining([
     'Can I check in early?', 'Can I check out late?', 'Can I stay longer?', 'I left something behind',
   ]));
+});
+
+it('asks a guest at the property for no contact details, and sends Airbnb guests to the Airbnb app', async () => {
+  // Airbnb bars hosts from asking its guests for an email or phone, and a
+  // printed code can't tell an Airbnb guest from anyone else.
+  open('/help/gransang-loft-house');
+  fireEvent.change(await screen.findByLabelText('Your message'), { target: { value: 'The heater is off.' } });
+  expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument();
+  expect(screen.getByRole('note')).toHaveTextContent('Booked on Airbnb? Message your host in the Airbnb app.');
+  expect(screen.getByText('No contact details needed.')).toBeVisible();
+  expect(screen.getByText('Not booked on Airbnb? Contact your host directly:')).toBeVisible();
+  expect(screen.queryByText('Need direct help?')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Send to host' }));
+  await waitFor(() => expect(fixture.rpc).toHaveBeenCalledWith('report_stay_issue', expect.objectContaining({ p_mode: 'property', p_email: null })));
+});
+it('keeps a stay link, sent only to non-Airbnb guests, as it was', async () => {
+  open('/help/stay/' + encodeShortId(id));
+  await screen.findByLabelText('Your message');
+  expect(screen.queryByText(/Booked on Airbnb/)).not.toBeInTheDocument();
+  expect(screen.getByText('Need direct help?')).toBeVisible();
 });

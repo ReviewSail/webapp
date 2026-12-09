@@ -4,13 +4,9 @@ import { QrCode, Copy, Check, Download } from 'lucide-react';
 import { propertyHelpPath } from '../../lib/propertyHelpLink';
 
 /**
- * The path that works when there is no guest list to import.
- *
- * Airbnb never releases a guest's real email — it issues an alias that stops
- * forwarding shortly after checkout, which is exactly when a review request
- * goes out. Booking.com masks addresses too. For those hosts a CSV import can
- * be perfectly mapped and still deliver nothing, so the poster is not a
- * convenience feature: it is the only thing that reaches those guests.
+ * The property's printed help code: any guest can report a problem during the
+ * stay. Every guest sees it, Airbnb's too, so the page it opens asks for no
+ * contact details and sends Airbnb guests to the Airbnb app (lib/airbnb).
  */
 export default function PropertyQrCard({
   locationId,
@@ -66,7 +62,7 @@ export default function PropertyQrCard({
         Guest help link
       </h3>
       <p className="text-sm text-ink-muted mb-4">
-        Share this link in your arrival instructions or print the code for your property. Guests can ask for help as soon as they arrive.
+        Print this code for your property, so guests can report a problem as soon as they arrive. Don’t send the link in Airbnb messages: Airbnb doesn’t allow links that take guests off Airbnb.
       </p>
 
       <div className="flex flex-col sm:flex-row gap-5 items-start">

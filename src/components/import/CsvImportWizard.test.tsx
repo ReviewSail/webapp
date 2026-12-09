@@ -210,7 +210,7 @@ describe('a recognised Airbnb export', () => {
   it('says Airbnb guests won’t be messaged, as soon as the export is recognised and again before import', async () => {
     const { container } = render(<CsvImportWizard />);
     await upload(container, AIRBNB_CSV, 'reservations.csv');
-    expect(screen.getByText(/Airbnb guests get nothing from ReviewSail\. Airbnb doesn’t allow review requests or surveys outside Airbnb\./)).toBeInTheDocument();
+    expect(screen.getByText(/Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Check \d+ rows?/ }));
     expect(await screen.findByText(/2 Airbnb stays will be kept for your records, but not messaged\./)).toBeInTheDocument();
   });
