@@ -20,6 +20,10 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders })
   }
 
+  // The hourly sweep notes how it ended, so a separate worker can tell the
+  // operator when sending stops (see owner-feedback-alerts/healthAlert.ts).
+  let recordSweep: ((ok: boolean) => Promise<void>) | null = null;
+
   try {
     let specificRequestId: string | null = null;
 
@@ -104,6 +108,13 @@ serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
+    }
+
+    if (isCronCaller && !specificRequestId) {
+      recordSweep = async (ok: boolean) => {
+        const { error } = await supabase.rpc('record_sending_run', { p_ok: ok });
+        if (error) console.error('[process-reviews] Could not record the run for the health check.');
+      };
     }
 
     console.log("[process-reviews] Starting to process pending review requests & reminders");
@@ -915,6 +926,7 @@ serve(async (req) => {
     }
 
     console.log(`[process-reviews] Successfully completed processing. Total actions logged: ${processedResults.length}`);
+    await recordSweep?.(true).catch(() => {});
 
     const singleResult = specificRequestId ? processedResults.find(result => result.id === specificRequestId) : null;
     const singleSuccess = singleResult?.status === 'sent';
@@ -944,6 +956,7 @@ serve(async (req) => {
 
   } catch (error: any) {
     console.error("[process-reviews] Unexpected error processing requests:", error);
+    await recordSweep?.(false).catch(() => {});
     return new Response(JSON.stringify({ error: error.message }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 500,
