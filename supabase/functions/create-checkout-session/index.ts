@@ -76,6 +76,9 @@ serve(async (req) => {
       return url.href
     }
 
+    // Set when Stripe shows this customer has ever held a subscription, so the
+    // one-time free trial is only offered to a first checkout.
+    let hadSubscription = false
     const checkExistingSubscription = async (attempt: any): Promise<boolean> => {
       const customerId = attempt.customer_id
       const subscriptions = await stripe('subscriptions?' + new URLSearchParams({
@@ -87,6 +90,7 @@ serve(async (req) => {
       if (subscriptions.data.some((s: any) => idOf(s.customer) !== customerId || typeof s.status !== 'string')) {
         throw new Error('Subscription history identity mismatch')
       }
+      hadSubscription = subscriptions.data.length > 0 || !!attempt.subscription_id
       if (subscriptions.data.some((s: any) => !ended(s.status))) return true
       if (attempt.subscription_id) {
         const bound = await stripe('subscriptions/' + encodeURIComponent(attempt.subscription_id))
@@ -141,13 +145,24 @@ serve(async (req) => {
       'subscription_data[metadata][account_id]': member.account_id,
       'line_items[0][price_data][currency]': 'usd',
       'line_items[0][price_data][product_data][name]': 'ReviewSail Premium Pro Plan',
-      'line_items[0][price_data][unit_amount]': '4900',
+      // Must match the price on the marketing site.
+      'line_items[0][price_data][unit_amount]': '1500',
       'line_items[0][price_data][recurring][interval]': 'month',
       'line_items[0][quantity]': '1',
       success_url: attempt.snapshot.app_url + '/dashboard?checkout_success=true',
       cancel_url: attempt.snapshot.app_url + '/settings',
       expires_at: String(Math.floor(new Date(attempt.created_at).getTime() / 1000) + 23 * 60 * 60),
     })
+    // 14-day free trial with no card up front, as the marketing site promises.
+    // One per customer: anyone who has held a subscription before pays from the
+    // start. If no card is added by day 14, Stripe cancels the subscription and
+    // the webhook marks the account canceled. The decision is deterministic for
+    // a given attempt, so the idempotency key below still sees identical params.
+    if (!hadSubscription) {
+      params.set('subscription_data[trial_period_days]', '14')
+      params.set('subscription_data[trial_settings][end_behavior][missing_payment_method]', 'cancel')
+      params.set('payment_method_collection', 'if_required')
+    }
     const session = await stripe('checkout/sessions', params, 'reviewsail-checkout-' + attempt.operation_id)
     if (typeof session.id !== 'string' || !session.id.startsWith('cs_')) throw new Error('Invalid checkout response')
     sessionIdentity(session, attempt)
