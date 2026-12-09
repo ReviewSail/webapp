@@ -29,6 +29,7 @@ import {
 import { localToday } from '../lib/stayDates';
 import { propertyToday } from '../lib/timezones';
 import { AIRBNB_NOTE, isAirbnbStay, looksLikeAirbnb } from '../lib/airbnb';
+import { AirbnbFaq, AirbnbMessages } from '../components/airbnb/AirbnbMessages';
 
 export default function SyncGuests() {
   const { addCustomer, addOrder, addReviewRequest, activeLocationId, locations } = useReviewSail();
@@ -359,6 +360,16 @@ export default function SyncGuests() {
         </div>
       )}
 
+      {/* Airbnb guests are never messaged (lib/airbnb): what the host can do instead. */}
+      <details className="rounded-xl border border-line bg-card px-6 py-4">
+        <summary className="cursor-pointer text-sm font-semibold text-ink">Airbnb guests</summary>
+        <div className="mt-3 space-y-3 text-sm text-ink-muted">
+          <p>{AIRBNB_NOTE} You don’t need to add Airbnb stays. Message those guests in Airbnb instead:</p>
+          <AirbnbMessages locationName={activeLocation?.name || ''} />
+          <AirbnbFaq />
+        </div>
+      </details>
+
       {/* Guide Modal */}
       {isGuideOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setIsGuideOpen(false)}>
@@ -427,8 +438,7 @@ export default function SyncGuests() {
                 </button>
                 {openSection === 'airbnb' && (
                   <div className="px-4 py-3 space-y-2 text-sm text-ink-muted">
-                    <p>In Airbnb, open <strong>Reservations</strong>, choose <strong>Export</strong>, then download the CSV file and upload it here as it is.</p>
-                    <p>{AIRBNB_NOTE} You don’t need to upload Airbnb stays.</p>
+                    <p>{AIRBNB_NOTE} You don’t need to upload Airbnb stays. Ready-made messages to send in Airbnb are under <strong>Airbnb guests</strong> on this page.</p>
                   </div>
                 )}
               </div>

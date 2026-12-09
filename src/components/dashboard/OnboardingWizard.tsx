@@ -206,7 +206,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
           {step === 4 && (testSent
             ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>
             : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
-          {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} checkins={enabled} googleReminder={hasGoogleLink} inputClass={inputClass} />}
+          {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} locationName={name} checkins={enabled} googleReminder={hasGoogleLink} inputClass={inputClass} />}
           {step === 5 && !paid && <p className="text-sm text-ink">Nothing goes to guests until you subscribe. You can add bookings first.</p>}
           {error && <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
           <div role="group" aria-label={step === 5 ? 'Finish setup' : 'Next step'} className="flex flex-wrap items-center gap-3 pt-1">

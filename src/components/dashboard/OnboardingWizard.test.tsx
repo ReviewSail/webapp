@@ -233,3 +233,12 @@ describe('property setup', () => {
     expect(google.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
+
+describe('Airbnb guests in setup', () => {
+  it('offers ready-made Airbnb messages with the property’s name, folded away', () => {
+    atBookings(); render(content());
+    const fold = screen.getByText('Ready-made messages for Airbnb guests');
+    fireEvent.click(fold);
+    expect(screen.getByText(/Hi! Welcome to Harbour Inn\./)).toBeVisible();
+  });
+});

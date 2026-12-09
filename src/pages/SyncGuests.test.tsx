@@ -207,9 +207,17 @@ describe('what the form tells the host', () => {
 
   it('says Airbnb guests aren’t messaged, so there’s no need to add them', () => {
     render(<SyncGuests />);
-    expect(screen.queryByText(/doesn’t message those guests/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests. You don’t need to add Airbnb stays.')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'airbnb' } });
     expect(screen.getByText('Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests. You don’t need to add Airbnb stays.')).toBeVisible();
+  });
+
+  it('gives ready-made Airbnb messages and answers, where hosts look for Airbnb', () => {
+    render(<SyncGuests />);
+    expect(screen.getByText(/Hi! Welcome to Sea View Hotel\./)).not.toBeVisible();
+    fireEvent.click(screen.getByText('Airbnb guests'));
+    expect(screen.getByText(/Hi! Welcome to Sea View Hotel\./)).toBeVisible();
+    expect(screen.getByText('Why doesn’t ReviewSail message Airbnb guests?')).toBeVisible();
   });
 
   it('says a guest who has already arrived misses the check-in', () => {
