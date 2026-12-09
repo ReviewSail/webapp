@@ -207,7 +207,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
           </>}
           {step === 3 && <CheckinSettings enabled={enabled} setEnabled={setEnabled} mode={mode} setMode={setMode}
             arrival={arrival} setArrival={setArrival} timezone={timezone} legacyDay={location.midstayDay ?? 2}
-            legacyHour={location.preferredSendHour ?? 10} />}
+            legacyHour={location.preferredSendHour ?? 10}
+            locationName={name} checkinWording={location.checkinText} />}
           {step === 3 && <div className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted"><h3 className="font-medium text-ink">After checkout</h3><p className="mt-2">After checkout, each guest gets a short message asking how their stay was. {hasGoogleLink ? 'The next morning, guests who haven’t left a Google review yet get one reminder.' : 'Guests who haven’t replied get one reminder three days later.'}</p></div>}
           {step === 4 && (testSent
             ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>

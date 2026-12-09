@@ -1,0 +1,73 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { expect, it, vi } from 'vitest';
+import { CheckinSettings, type ScheduleMode } from './CheckinSettings';
+
+function Panel(props: { on?: boolean; mode?: ScheduleMode; wording?: string; onEditWording?: () => void }) {
+  const [enabled, setEnabled] = useState(props.on ?? true);
+  const [mode, setMode] = useState<ScheduleMode>(props.mode ?? 'both');
+  const [arrival, setArrival] = useState('16:00');
+  return <CheckinSettings enabled={enabled} setEnabled={setEnabled} mode={mode} setMode={setMode}
+    arrival={arrival} setArrival={setArrival} timezone="America/New_York" legacyDay={2} legacyHour={10}
+    locationName="Harbour Inn" checkinWording={props.wording} onEditWording={props.onEditWording} />;
+}
+
+it('names each choice by when it goes', () => {
+  render(<Panel />);
+  expect(screen.getByRole('radio', { name: /^Arrival day/ })).toHaveAccessibleDescription('2 hours after check-in');
+  expect(screen.getByRole('radio', { name: /^Next day/ })).toHaveAccessibleDescription('Around noon');
+  expect(screen.getByRole('radio', { name: /^Both/ })).toBeChecked();
+  expect(screen.queryByText(/Day 2/)).not.toBeInTheDocument();
+});
+
+it('previews each message with its time and the words guests get', () => {
+  render(<Panel />);
+  expect(screen.getByText('Friday, 6:00 PM')).toBeVisible();
+  expect(screen.getByText('“Hi Anna! How are you settling in? If you need anything at Harbour Inn, your host is a tap away.”')).toBeVisible();
+  expect(screen.getByText('Saturday, 12:00 PM')).toBeVisible();
+  expect(screen.getByText(/How was your first night\?/)).toBeVisible();
+});
+
+it('previews the host’s own wording', () => {
+  render(<Panel wording="Hej {firstName}! Välkommen till {locationName}." />);
+  expect(screen.getAllByText('“Hej Anna! Välkommen till Harbour Inn.”')).toHaveLength(2);
+});
+
+it('says the rules in plain words', () => {
+  render(<Panel />);
+  expect(screen.getByText(/Nothing is sent between 8 PM and 9 AM\./)).toBeVisible();
+  expect(screen.getByText(/One-night stays get only the arrival check-in\./)).toBeVisible();
+  expect(screen.getByText(/If a booking has its own arrival time, that’s used instead\./)).toBeVisible();
+  expect(screen.getByText(/Times are New York time\./)).toBeVisible();
+  expect(screen.queryByText(/scheduled run|takes precedence/)).not.toBeInTheDocument();
+});
+
+it('lets the host try a one-night stay', () => {
+  render(<Panel />);
+  fireEvent.change(screen.getByLabelText('Example stay length'), { target: { value: '1' } });
+  expect(screen.getByText('Friday, 6:00 PM')).toBeVisible();
+  expect(screen.queryByText('Saturday, 12:00 PM')).not.toBeInTheDocument();
+});
+
+it('says a one-night stay gets nothing when only the next day is chosen', () => {
+  render(<Panel mode="day2" />);
+  expect(screen.getByText(/One-night stays get no check-in\./)).toBeVisible();
+});
+
+it('says plainly when check-ins are off', () => {
+  render(<Panel on={false} />);
+  expect(screen.getByText('Guests get no message during their stay.')).toBeVisible();
+  expect(screen.queryByLabelText('Example stay length')).not.toBeInTheDocument();
+});
+
+it('links to the wording where it can be changed', () => {
+  const edit = vi.fn();
+  render(<Panel onEditWording={edit} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Change the wording' }));
+  expect(edit).toHaveBeenCalled();
+});
+
+it('says where the wording is changed when there is no link', () => {
+  render(<Panel />);
+  expect(screen.getByText('You can change the wording later in Settings → Templates.')).toBeVisible();
+});

@@ -396,7 +396,9 @@ export default function SettingsPage() {
                 <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}
                   mode={mode} setMode={setMode} arrival={arrival} setArrival={setArrival}
                   timezone={timezone} legacyDay={midstayDay} legacyHour={sendHour}
-                  offerLegacy={!activeLoc?.checkinSchedule} />
+                  offerLegacy={!activeLoc?.checkinSchedule}
+                  locationName={activeLoc?.name} checkinWording={checkinWording}
+                  onEditWording={() => setActiveTab('templates')} />
               </SettingsGroup>
               <SettingsGroup title="How guests reach you" note="How messages are sent, and how guests can contact you.">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

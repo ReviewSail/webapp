@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { CHECKIN_WORDING, fillCheckin } from '../../../supabase/functions/process-reviews/textRules';
+import { timezoneCity } from '../../lib/timezones';
 
 export type ScheduleMode = 'legacy' | 'both' | 'arrival' | 'day2';
+// Named by when each message goes, the way a host thinks of the stay.
 const options = [
-  ['both', 'Arrival + Day 2'],
-  ['arrival', 'Arrival only'],
-  ['day2', 'Day 2 only'],
+  ['arrival', 'Arrival day', '2 hours after check-in'],
+  ['day2', 'Next day', 'Around noon'],
+  ['both', 'Both', 'Arrival day and the next day'],
 ] as const;
+
+export type PreviewEvent = { day: string; time: string; question: 'arrival' | 'first_night' | 'general' };
 
 function legacyHourLabel(hour: number) {
   return `${hour % 12 || 12} ${hour >= 12 ? 'pm' : 'am'}`;
@@ -23,7 +28,7 @@ export function previewStay(
   legacyDay: number,
   legacyHour: number,
   timezone = 'UTC',
-) {
+): PreviewEvent[] {
   const [hour, minute] = arrival.split(':').map(Number);
   const due = hour * 60 + minute + 120;
   // In half-hour and quarter-hour zones the hourly worker runs off the local hour.
@@ -40,18 +45,20 @@ export function previewStay(
   const nextRun = due + ((workerMinute - (due % 60) + 60) % 60);
   const nextDay = nextRun >= 20 * 60;
   const arrivalDay = nextDay ? 1 : 0;
-  const events: string[] = [];
+  const events: PreviewEvent[] = [];
   if (mode === 'legacy') {
     if (legacyDay <= nights)
-      events.push(`Day ${legacyDay} · ${displayTime(legacyHour * 60)} · Stay check-in`);
+      events.push({ day: `Day ${legacyDay}`, time: displayTime(legacyHour * 60), question: 'general' });
   } else {
     if (mode !== 'day2' && arrivalDay < nights) {
-      events.push(
-        `${nextDay ? 'Saturday' : 'Friday'} · ${displayTime(nextDay ? 540 : Math.max(540, due))} · Arrival check-in`,
-      );
+      events.push({
+        day: nextDay ? 'Saturday' : 'Friday',
+        time: displayTime(nextDay ? 540 : Math.max(540, due)),
+        question: 'arrival',
+      });
     }
     if (mode !== 'arrival' && nights > 1 && !(mode === 'both' && nextDay))
-      events.push('Saturday · 12:00 PM · First-night follow-up');
+      events.push({ day: 'Saturday', time: '12:00 PM', question: 'first_night' });
   }
   return events;
 }
@@ -68,12 +75,30 @@ type Props = {
   legacyHour: number;
   /** Show the property's older schedule as a choice, marked "(current)". */
   offerLegacy?: boolean;
+  /** For the preview: the property's name and the host's own wording, if any. */
+  locationName?: string;
+  checkinWording?: string;
+  /** Opens the wording editor; without it the panel says where to find it. */
+  onEditWording?: () => void;
 };
+
 export function CheckinSettings(p: Props) {
   const [nights, setNights] = useState(2);
+  const id = useId();
   const events = p.enabled
     ? previewStay(p.mode, p.arrival, nights, p.legacyDay, p.legacyHour, p.timezone)
     : [];
+  const wording = p.checkinWording?.trim() || CHECKIN_WORDING;
+  const message = (question: PreviewEvent['question']) =>
+    `“${fillCheckin(wording, { firstName: 'Anna', locationName: p.locationName?.trim() || 'your property', question })}”`;
+  const oneNight = p.mode === 'both' ? ' One-night stays get only the arrival check-in.'
+    : p.mode === 'day2' ? ' One-night stays get no check-in.' : '';
+  const choices = [
+    ...(p.offerLegacy || p.mode === 'legacy'
+      ? [['legacy', `Day ${p.legacyDay} at ${legacyHourLabel(p.legacyHour)} (current)`, ''] as const]
+      : []),
+    ...options,
+  ];
   return (
     <section
       aria-label="Guest check-ins"
@@ -87,68 +112,84 @@ export function CheckinSettings(p: Props) {
         />
         Guest check-ins
       </label>
+      {!p.enabled && <p className="text-sm text-ink-muted">Guests get no message during their stay.</p>}
       {p.enabled && (
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-sm">When to check in</legend>
-          <div className="flex flex-wrap gap-2">
-            {[
-              ...(p.offerLegacy || p.mode === 'legacy'
-                ? [['legacy', `Day ${p.legacyDay} at ${legacyHourLabel(p.legacyHour)} (current)`] as const]
-                : []),
-              ...options,
-            ].map(([value, label]) => (
-              <label
-                key={value}
-                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${p.mode === value ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line bg-card'}`}
-              >
+        <>
+          <fieldset className="space-y-3">
+            <legend className="mb-2 text-sm">When to check in</legend>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {choices.map(([value, label, hint]) => (
+                <label
+                  key={value}
+                  className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2.5 text-sm ${p.mode === value ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line bg-card'}`}
+                >
+                  <input
+                    type="radio"
+                    name="stay-schedule"
+                    className="mt-0.5"
+                    checked={p.mode === value}
+                    onChange={() => p.setMode(value)}
+                    aria-describedby={hint ? `${id}-${value}` : undefined}
+                  />
+                  <span>
+                    <span className="block font-medium">{label}</span>
+                    {hint && <span id={`${id}-${value}`} className="block text-xs text-ink-muted">{hint}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+            {p.mode !== 'legacy' && (
+              <label className="block text-sm">
+                Usual check-in time
                 <input
-                  type="radio"
-                  name="stay-schedule"
-                  checked={p.mode === value}
-                  onChange={() => p.setMode(value)}
+                  type="time"
+                  value={p.arrival}
+                  onChange={(e) => e.target.value && p.setArrival(e.target.value)}
+                  className="ml-2 rounded border border-line bg-card px-2 py-2"
                 />
-                {label}
               </label>
-            ))}
-          </div>
-          {p.mode !== 'legacy' && (
-            <label className="block text-sm">
-              Usual check-in time
-              <input
-                type="time"
-                value={p.arrival}
-                onChange={(e) => e.target.value && p.setArrival(e.target.value)}
-                className="ml-2 rounded border border-line bg-card px-2 py-2"
-              />
+            )}
+          </fieldset>
+          <div className="rounded-lg border border-line bg-card p-3 text-sm">
+            <label className="flex flex-wrap items-center gap-2 text-ink-muted">
+              A Friday arrival, staying
+              <select
+                aria-label="Example stay length"
+                className="rounded border border-line bg-canvas px-2 py-1 text-ink"
+                value={nights}
+                onChange={(e) => setNights(Number(e.target.value))}
+              >
+                <option value={1}>1 night</option>
+                <option value={2}>2 nights</option>
+              </select>
             </label>
-          )}
-        </fieldset>
+            <ul aria-live="polite" className="my-3 space-y-3">
+              {events.length ? (
+                events.map((event) => (
+                  <li key={`${event.day}-${event.question}`}>
+                    <span className="block font-medium text-ink">{event.day}, {event.time}</span>
+                    <span className="block text-ink-muted">{message(event.question)}</span>
+                  </li>
+                ))
+              ) : (
+                <li className="font-medium">No check-in for this stay</li>
+              )}
+            </ul>
+            <p className="text-xs leading-relaxed text-ink-muted">
+              Times are {timezoneCity(p.timezone)} time. Nothing is sent between 8 PM and 9 AM.{oneNight}{' '}
+              If a booking has its own arrival time, that’s used instead.
+            </p>
+            {p.onEditWording ? (
+              <button type="button" onClick={p.onEditWording}
+                className="mt-2 text-xs font-medium text-brand-700 hover:underline">
+                Change the wording
+              </button>
+            ) : (
+              <p className="mt-2 text-xs text-ink-muted">You can change the wording later in Settings → Templates.</p>
+            )}
+          </div>
+        </>
       )}
-      <div className="rounded-lg border border-line bg-card p-3 text-sm">
-        <label>
-          Example Friday arrival ·{' '}
-          <select
-            aria-label="Example stay length"
-            className="bg-card"
-            value={nights}
-            onChange={(e) => setNights(Number(e.target.value))}
-          >
-            <option value={1}>One night</option>
-            <option value={2}>Two nights</option>
-          </select>
-        </label>
-        <ul aria-live="polite" className="my-2 space-y-1 font-medium">
-          {events.length ? (
-            events.map((event) => <li key={event}>{event}</li>)
-          ) : (
-            <li>No scheduled check-in for this stay</li>
-          )}
-        </ul>
-        <p className="text-xs text-ink-muted">
-          Earliest send times in {p.timezone}. Messages go on the next scheduled run. A booking’s
-          own arrival time takes precedence.
-        </p>
-      </div>
     </section>
   );
 }
