@@ -18,7 +18,8 @@ vi.mock('../context/ReviewSailContext', () => ({
     addOrder,
     addReviewRequest,
     activeLocationId: 'loc-1',
-    locations: [{ id: 'loc-1', name: 'Sea View Hotel', timezone: 'UTC', midstayEnabled: true, checkinSchedule: 'arrival' }],
+    locations: [{ id: 'loc-1', name: 'Sea View Hotel', timezone: 'UTC', midstayEnabled: true, checkinSchedule: 'arrival', guestLinkCode: 'a1b2c3d4e5f60718' }],
+    resetGuestLink: vi.fn(),
     // Consumed by the embedded CSV wizard.
     bulkImport: vi.fn(),
   }),
@@ -39,6 +40,12 @@ beforeEach(() => {
 const setField = (placeholder: string, value: string) => {
   fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });
 };
+
+it('offers the guest details link above everything else', () => {
+  render(<SyncGuests />);
+  expect(screen.getByRole('heading', { name: 'Guest details link' })).toBeVisible();
+  expect(screen.getByText(`${window.location.origin}/stay/a1b2c3d4e5f60718`)).toBeVisible();
+});
 
 describe('the manual add-guest form', () => {
   it('records the reservation source on the stay', async () => {

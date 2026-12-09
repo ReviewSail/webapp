@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useReviewSail } from '../context/ReviewSailContext';
 import CsvImportWizard from '../components/import/CsvImportWizard';
 import PropertyQrCard from '../components/import/PropertyQrCard';
+import GuestLinkCard from '../components/import/GuestLinkCard';
 import {
   CheckCircle,
   AlertTriangle,
@@ -32,7 +33,7 @@ import { AIRBNB_NOTE, isAirbnbStay, looksLikeAirbnb } from '../lib/airbnb';
 import { AirbnbFaq, AirbnbMessages } from '../components/airbnb/AirbnbMessages';
 
 export default function SyncGuests() {
-  const { addCustomer, addOrder, addReviewRequest, activeLocationId, locations } = useReviewSail();
+  const { addCustomer, addOrder, addReviewRequest, activeLocationId, locations, resetGuestLink } = useReviewSail();
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -201,6 +202,10 @@ export default function SyncGuests() {
           <span>Please select a property location from the dropdown in the header before importing guests.</span>
         </div>
       )}
+
+      {/* Direct-booking guests add their own stay through this link. */}
+      {activeLocationId && <GuestLinkCard code={locations.find(l => l.id === activeLocationId)?.guestLinkCode}
+        onReset={() => resetGuestLink(activeLocationId)} />}
 
       {/* Above the import on purpose: for an Airbnb or Booking.com host this is
           the only route that actually reaches a guest, so it shouldn't be the

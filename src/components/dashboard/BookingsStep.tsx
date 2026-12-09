@@ -51,7 +51,7 @@ export function BookingsStep({ choice, onChange, checkins, googleReminder, input
     <>
       <fieldset className="space-y-2">
         <legend className="sr-only">How bookings reach ReviewSail</legend>
-        {option('self', 'I’ll add them myself', 'Upload your reservations list, or type one in.')}
+        {option('self', 'I’ll add them myself', 'Upload your reservations list, type one in, or send guests your link.')}
         {option('manager', 'I use a channel manager', 'Smoobu, Beds24, Hostaway and others.')}
       </fieldset>
       {choice.route === 'manager' && <div className="space-y-3">

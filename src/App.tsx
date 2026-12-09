@@ -26,6 +26,7 @@ import { ToastProvider } from "./components/ui/Toast"
 import { ThemeProvider } from "./context/ThemeContext"
 import { SailMark } from "./components/brand/SailMark"
 import StayHelp from './pages/StayHelp';
+import GuestStay from './pages/GuestStay';
 import { isAdmin } from "./lib/roles"
 
 /** The first thing a returning user sees. Branded, and quiet about it. */
@@ -78,6 +79,7 @@ function AppRoutes() {
   return (
     <Suspense fallback={<RouteLoader />}>
     <Routes>
+      <Route path="/stay/:code" element={<GuestStay />} />
       <Route path="/help/stay/:code" element={<StayHelp mode="request" />} />
       <Route path="/help/property/:code" element={<StayHelp mode="property" />} />
       <Route path="/help/:slug" element={<StayHelp mode="property" />} />

@@ -21,6 +21,8 @@ export type Location = {
   name: string;
   googlePlaceUrl: string;
   publicHelpSlug?: string | null;
+  /** The secret code in the guest details link (/stay/:code). */
+  guestLinkCode?: string | null;
   templateText?: string;
   smsTemplateText?: string;
   smsReminderText?: string;
@@ -193,6 +195,8 @@ type ReviewSailContextType = ReviewSailState & {
   addOrder: (order: Omit<Order, 'id'>) => Promise<Order | null>;
   addReviewRequest: (orderId: string) => Promise<void>;
   updateLocationSettings: (id: string, settings: Partial<Location>) => Promise<void>;
+  /** A new guest details link; the old one stops working. Admins only. */
+  resetGuestLink: (locationId: string) => Promise<void>;
   setPropertyPhoto: (id: string, file: File) => Promise<void>;
   removePropertyPhoto: (id: string) => Promise<void>;
   saveFeedbackNote: (id: string, text: string) => Promise<void>;
@@ -237,7 +241,7 @@ const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undef
 const COLUMNS = {
   accounts: 'subscription_status, stripe_customer_id, plan_name, current_period_end, cancel_at_period_end',
   locations:
-    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready',
+    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready, guest_link_code',
   messageTemplates: 'location_id, type, template_text',
   customers: 'id, first_name, last_name, email, phone',
   orders: 'id, customer_id, location_id, checkout_date, checkin_date, expected_arrival, midstay_sent, midstay_sent_at, source, status',
@@ -369,6 +373,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
           preferredSendHour: l.preferred_send_hour != null ? l.preferred_send_hour : 10,
           recoveryEmail: l.recovery_email || '',
           publicHelpSlug: l.public_help_slug,
+          guestLinkCode: l.guest_link_code ?? null,
           whatsappPhone: l.whatsapp_phone || '',
           photoPath: l.photo_path,
           photoUrl: propertyPhotoUrl(l.photo_path),
@@ -828,6 +833,13 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     return result;
   };
 
+  const resetGuestLink = async (locationId: string) => {
+    const { data, error } = await supabase.rpc('reset_guest_link', { p_location_id: locationId });
+    if (error) throw error;
+    if (!data) throw new Error('Only an admin can make a new link.');
+    await invalidate('locations');
+  };
+
   const updateLocationSettings = async (id: string, settings: Partial<Location>) => {
     const updateData: any = {};
     if (settings.name !== undefined) updateData.name = settings.name;
@@ -997,6 +1009,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         addOrder,
         addReviewRequest,
         updateLocationSettings,
+        resetGuestLink,
         setPropertyPhoto,
         removePropertyPhoto,
         saveFeedbackNote,

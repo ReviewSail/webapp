@@ -135,6 +135,10 @@ describe('property setup', () => {
     expect(within(actions).getAllByRole('button').map(button => button.textContent)).toEqual(['Subscribe', 'Add my first booking', 'I’ll do it later']);
     expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
   });
+  it('mentions the guest details link for hosts who add bookings themselves', () => {
+    atBookings(); render(content());
+    expect(screen.getByText('Upload your reservations list, type one in, or send guests your link.')).toBeVisible();
+  });
   it('records which channel manager the host uses', async () => {
     atBookings(); render(content());
     expect(screen.queryByLabelText('Which one?')).not.toBeInTheDocument();
