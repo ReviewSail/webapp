@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, Settings, MessageSquare, MessageCircle, BarChart3, type LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Users, Settings, MessageSquare, Star, BarChart3, type LucideIcon } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useAuth } from '../context/AuthContext';
 import { useReviewSail } from '../context/ReviewSailContext';
@@ -102,10 +102,12 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   // used to point at /dashboard?tab=feedback, which NavLink can't tell apart
   // from /dashboard — both items lit up at once and needed a manual override.
   const navigation = [
+    // What needs the owner first: new feedback, then reviews to answer.
+    // Guests (mostly imports) and Analytics are visited less often.
     { name: 'Overview', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Guests', href: '/guests', icon: Users },
     { name: 'Guest feedback', href: '/inbox', icon: MessageSquare, badge: unreadPrivateFeedbackCount },
-    { name: 'Review replies', href: '/reply', icon: MessageCircle },
+    { name: 'Review replies', href: '/reply', icon: Star },
+    { name: 'Guests', href: '/guests', icon: Users },
     { name: 'Analytics', href: '/analytics', icon: BarChart3 },
   ];
 
