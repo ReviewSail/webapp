@@ -8,6 +8,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
 import { formatInviteTime } from '../lib/timezones';
 import { guestDisplayName, guestStatus } from '../lib/guestStatus';
+import { isAirbnbStay } from '../lib/airbnb';
 import { GuestStatusPill } from '../components/ui/GuestStatusPill';
 import { useToast } from '../components/ui/Toast';
 import { WhatsAppLink } from '../components/WhatsAppLink';
@@ -25,7 +26,7 @@ export default function Guests() {
   const locationCustomerIds = new Set(locationOrders.map(order => order.customerId));
   const pendingCustomerIds = new Set(reviewRequests.filter(request => request.status === 'pending' && request.origin !== 'qr').flatMap(request => {
     const order = locationOrders.find(order => order.id === request.orderId && order.status === 'completed');
-    return order ? [order.customerId] : [];
+    return order && !isAirbnbStay(order.source) ? [order.customerId] : [];
   }));
   const [search, setSearch] = useState('');
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
@@ -86,7 +87,7 @@ export default function Guests() {
     return {
       customer, request,
       name: guestDisplayName(customer, request?.origin),
-      status: request ? guestStatus(request, messageEvents, feedbacks) : null,
+      status: request ? guestStatus(request, messageEvents, feedbacks, orders.find(order => order.id === request.orderId)?.source) : null,
     };
   // Most recent activity first; guests with none yet go last.
   }).sort((a, b) => (Date.parse(b.status?.lastActivity ?? '') || 0) - (Date.parse(a.status?.lastActivity ?? '') || 0));

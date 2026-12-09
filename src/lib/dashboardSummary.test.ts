@@ -50,6 +50,11 @@ describe('property dashboard metrics', () => {
     expect(result).toMatchObject({ queued: 1, missingContact: 1 });
     expect(dashboardSummary({ ...base, requests: [{ ...request, status: 'pending' }], enableSms: true, customers: [{ ...base.customers[0], phone: '+15555550123' }] }).missingContact).toBe(0);
   });
+  it('never asks for contact details of Airbnb guests, who get no messages', () => {
+    const airbnb = { ...order, id: 'airbnb', source: 'airbnb' };
+    const result = dashboardSummary({ ...base, orders: [airbnb], requests: [{ ...request, orderId: 'airbnb', status: 'pending' }] });
+    expect(result).toMatchObject({ queued: 0, missingContact: 0 });
+  });
   it('shows the three latest notes with a name, newest first', () => {
     const notes = [
       { ...feedback, id: 'oldest', createdAt: '2026-09-01T00:00:00Z' },

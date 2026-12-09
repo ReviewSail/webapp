@@ -1,12 +1,14 @@
+import { isAirbnbStay } from './airbnb';
 import type { Customer, GuestFeedback, MessageEvent, ReviewRequest } from '../context/ReviewSailContext';
 
-export type GuestStatusKey = 'waiting' | 'asked' | 'replied' | 'help' | 'unhappy' | 'tapped_google' | 'already_reviewed' | 'unsubscribed';
+export type GuestStatusKey = 'airbnb' | 'waiting' | 'asked' | 'replied' | 'help' | 'unhappy' | 'tapped_google' | 'already_reviewed' | 'unsubscribed';
 
 /**
  * Colour is spent on the two outcomes the owner wants (a private reply, a
  * Google tap) and the one that needs a reaction; the rest stay neutral.
  */
 export const GUEST_STATUS_STYLE: Record<GuestStatusKey, string> = {
+  airbnb: 'bg-canvas text-ink-muted border-line',
   waiting: 'bg-caution-soft text-caution border-caution/20',
   asked: 'bg-canvas text-ink-muted border-line',
   replied: 'bg-brand-50 text-brand-700 border-brand-100',
@@ -19,6 +21,7 @@ export const GUEST_STATUS_STYLE: Record<GuestStatusKey, string> = {
 };
 
 const LABELS: Record<GuestStatusKey, string> = {
+  airbnb: 'Not messaged (Airbnb)',
   waiting: 'Waiting to send',
   asked: 'Asked',
   replied: 'Replied privately',
@@ -40,6 +43,8 @@ export function guestStatus(
   request: Pick<ReviewRequest, 'id' | 'status' | 'sentAt'>,
   events: Pick<MessageEvent, 'requestId' | 'eventType' | 'createdAt'>[],
   feedbacks: (Pick<GuestFeedback, 'requestId' | 'kind' | 'createdAt'> & Partial<Pick<GuestFeedback, 'starRating'>>)[],
+  /** The stay's booking source: an Airbnb stay is never messaged (see lib/airbnb). */
+  source?: string | null,
 ): { key: GuestStatusKey; label: string; lastActivity?: string } {
   const mine = events.filter(event => event.requestId === request.id);
   const replies = feedbacks.filter(feedback => feedback.requestId === request.id);
@@ -54,7 +59,7 @@ export function guestStatus(
     : request.status === 'already_reviewed' ? 'already_reviewed'
     : replies.length && replies.every(feedback => feedback.kind === 'recovery') ? 'help'
     : replies.length || request.status === 'private_feedback' || request.status === 'clicked' ? 'replied'
-    : request.status === 'pending' ? 'waiting'
+    : request.status === 'pending' ? (isAirbnbStay(source) ? 'airbnb' : 'waiting')
     : 'asked';
   const moments = [request.sentAt, ...mine.map(event => event.createdAt), ...replies.map(feedback => feedback.createdAt)]
     .filter((value): value is string => !!value && Number.isFinite(Date.parse(value)));

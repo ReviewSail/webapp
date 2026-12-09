@@ -28,6 +28,7 @@ import {
 } from '../lib/csvImport';
 import { localToday } from '../lib/stayDates';
 import { propertyToday } from '../lib/timezones';
+import { AIRBNB_NOTE, isAirbnbStay } from '../lib/airbnb';
 
 export default function SyncGuests() {
   const { addCustomer, addOrder, addReviewRequest, activeLocationId, locations } = useReviewSail();
@@ -310,6 +311,7 @@ export default function SyncGuests() {
                   <option key={s.value} value={s.value}>{s.label}</option>
                 ))}
               </select>
+              {isAirbnbStay(formData.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_NOTE} This stay is kept for your records.</p>}
             </div>
 
             <button
@@ -415,7 +417,7 @@ export default function SyncGuests() {
                 {openSection === 'airbnb' && (
                   <div className="px-4 py-3 space-y-2 text-sm text-ink-muted">
                     <p>In Airbnb, open <strong>Reservations</strong>, choose <strong>Export</strong>, then download the CSV file and upload it here as it is.</p>
-                    <p>If the list has no guest emails, copy each guest’s contact from the booking in Airbnb and add them by hand on this page.</p>
+                    <p>{AIRBNB_NOTE} The stays are kept for your records.</p>
                   </div>
                 )}
               </div>

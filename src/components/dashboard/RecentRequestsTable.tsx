@@ -30,7 +30,8 @@ export function RecentRequestsTable({
 }: RecentRequestsTableProps) {
   const { toast } = useToast();
   const { messageEvents, feedbacks = [], triggerSingleResend } = useReviewSail();
-  const statusOf = (request: ReviewRequest) => guestStatus(request, messageEvents, feedbacks);
+  const statusOf = (request: ReviewRequest) =>
+    guestStatus(request, messageEvents, feedbacks, orders.find(order => order.id === request.orderId)?.source);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);

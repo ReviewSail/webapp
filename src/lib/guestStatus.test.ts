@@ -50,3 +50,13 @@ describe('guest names', () => {
     expect(guestDisplayName({ firstName: '', lastName: '' } as any, 'email')).toBe('Guest');
   });
 });
+
+describe('an Airbnb stay', () => {
+  it('shows a waiting Airbnb guest as not messaged, with the reason', () => {
+    const status = guestStatus({ id: 'r', status: 'pending', sentAt: undefined }, [], [], 'airbnb');
+    expect(status).toMatchObject({ key: 'airbnb', label: 'Not messaged (Airbnb)' });
+  });
+  it('keeps what really happened for anything already sent', () => {
+    expect(guestStatus({ id: 'r', status: 'sent', sentAt: '2026-09-01T10:00:00Z' }, [], [], 'airbnb').key).toBe('asked');
+  });
+});

@@ -195,6 +195,13 @@ describe('what the form tells the host', () => {
     expect(screen.getByText('Needs a name, check-out date, and an email or phone.')).toBeVisible();
   });
 
+  it('says an Airbnb guest is kept for the record but not messaged', () => {
+    render(<SyncGuests />);
+    expect(screen.queryByText(/Airbnb guests get nothing/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'airbnb' } });
+    expect(screen.getByText('Airbnb guests get nothing from ReviewSail. Airbnb doesn’t allow review requests or surveys outside Airbnb. This stay is kept for your records.')).toBeVisible();
+  });
+
   it('says a guest who has already arrived misses the check-in', () => {
     render(<SyncGuests />);
     expect(screen.queryByText(/already arrived/)).not.toBeInTheDocument();

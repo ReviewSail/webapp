@@ -202,9 +202,17 @@ describe('a recognised Airbnb export', () => {
     const { container } = render(<CsvImportWizard />);
     await upload(container, noContact, 'reservations.csv');
 
-    expect(screen.getByText(/Airbnb hides guest addresses/)).toBeInTheDocument();
+    expect(screen.queryByText(/add a phone column/)).not.toBeInTheDocument();
     // And it must not pretend the import can proceed.
     expect(screen.getByRole('button', { name: /Check \d+ rows?/ })).toBeDisabled();
+  });
+
+  it('says Airbnb guests won’t be messaged, as soon as the export is recognised and again before import', async () => {
+    const { container } = render(<CsvImportWizard />);
+    await upload(container, AIRBNB_CSV, 'reservations.csv');
+    expect(screen.getByText(/Airbnb guests get nothing from ReviewSail\. Airbnb doesn’t allow review requests or surveys outside Airbnb\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Check \d+ rows?/ }));
+    expect(await screen.findByText(/2 Airbnb stays will be kept for your records, but not messaged\./)).toBeInTheDocument();
   });
 
   it('stamps the detected platform onto every imported row', async () => {

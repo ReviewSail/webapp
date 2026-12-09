@@ -44,6 +44,7 @@ import {
   type ValidatedRow,
 } from '../../lib/csvImport';
 import { detectPlatform, hasReachableContact, type PlatformDetection } from '../../lib/csvFingerprints';
+import { AIRBNB_NOTE, isAirbnbStay } from '../../lib/airbnb';
 
 type Step = 'upload' | 'map' | 'review' | 'result';
 
@@ -325,7 +326,9 @@ export default function CsvImportWizard() {
     // Stays that have not finished yet. Counted from the issue rather than the
     // status, because an upcoming stay is a perfectly healthy row.
     upcoming: validated.filter(r => r.issues.some(i => i.level === 'info')).length,
-  }), [validated, excluded, importableRows]);
+    // Kept for the record, never messaged (lib/airbnb).
+    airbnb: importableRows.filter(r => isAirbnbStay(r.source || fallbackSource)).length,
+  }), [validated, excluded, importableRows, fallbackSource]);
 
   const issueGroups = useMemo(() => groupIssues(validated), [validated]);
 
@@ -502,12 +505,11 @@ export default function CsvImportWizard() {
                   <p className="text-xs text-brand-600 mt-0.5">
                     Check the preview below. Nothing is saved until you import.
                   </p>
+                  {platform.key === 'airbnb' && <p className="text-xs text-ink mt-1.5">{AIRBNB_NOTE} These stays are kept for your records.</p>}
                   {!hasReachableContact(platform.mapping) && (
                     <p className="text-xs text-caution mt-1.5">
                       This export has no email or phone column, so these guests can't be contacted yet.
-                      {platform.key === 'airbnb'
-                        ? ' Airbnb hides guest addresses — add a phone column, or export from your channel manager instead.'
-                        : ' Map a contact column below if your file has one.'}
+                      {platform.key === 'airbnb' ? '' : ' Map a contact column below if your file has one.'}
                     </p>
                   )}
                 </div>
@@ -703,6 +705,12 @@ export default function CsvImportWizard() {
           {/* Most of an OTA export is stays that have not happened yet. Saying
               so up front is the difference between "this worked" and "why has
               nothing sent?" a week later. */}
+          {counts.airbnb > 0 && (
+            <p className="text-sm text-ink-muted">
+              {counts.airbnb} Airbnb {counts.airbnb === 1 ? 'stay' : 'stays'} will be kept for your records, but not messaged. {AIRBNB_NOTE}
+            </p>
+          )}
+
           {counts.upcoming > 0 && (
             <p className="text-sm text-ink-muted flex items-start gap-2">
               <CalendarClock size={16} className="mt-0.5 shrink-0 text-ink-faint" />

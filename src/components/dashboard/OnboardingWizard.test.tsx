@@ -115,6 +115,7 @@ describe('property setup', () => {
     expect(gets).toHaveTextContent('When they writeYou get an email');
     // Check-ins are off for this property, so they aren't promised.
     expect(gets).not.toHaveTextContent('During the stay');
+    expect(gets).toHaveTextContent('Airbnb guests get nothing from ReviewSail. Airbnb doesn’t allow review requests or surveys outside Airbnb.');
     for (const gone of [/Your part/, /extranet/, /Added after arrival/, /every Monday/, /forwarding email/]) {
       expect(screen.queryByText(gone)).not.toBeInTheDocument();
     }

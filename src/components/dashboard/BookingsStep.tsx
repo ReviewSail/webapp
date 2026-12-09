@@ -1,4 +1,5 @@
 import { cn } from '../../lib/utils';
+import { AIRBNB_NOTE } from '../../lib/airbnb';
 
 /** Listed by how often small hosts use them. Nothing connects to any of them yet. */
 export const CHANNEL_MANAGERS = ['Smoobu', 'Beds24', 'Hostaway', 'Lodgify', 'Guesty'];
@@ -73,6 +74,7 @@ export function BookingsStep({ choice, onChange, checkins, googleReminder, input
             <dt className="text-ink-muted">{when}</dt><dd className="text-ink">{what}</dd>
           </div>)}
         </dl>
+        <p className="mt-3 text-xs text-ink-muted">{AIRBNB_NOTE}</p>
       </section>
     </>
   );
