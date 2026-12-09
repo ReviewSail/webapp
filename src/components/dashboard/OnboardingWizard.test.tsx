@@ -174,8 +174,8 @@ describe('property setup', () => {
   });
   it('tells a host without a plan that nothing goes out yet, and starts the plan from the last step', async () => {
     atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());
-    expect(screen.getByText(/Nothing is sent to guests until your plan is on/)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Start my plan' }));
+    expect(screen.getByText(/Nothing is sent to guests until you subscribe/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
     await waitFor(() => expect(mock.leave).toHaveBeenCalledWith('https://checkout.example/session'));
     expect(mock.complete).toHaveBeenCalledWith('a');
     expect(mock.subscribe.mock.invocationCallOrder[0]).toBeLessThan(mock.complete.mock.invocationCallOrder[0]);
@@ -183,14 +183,14 @@ describe('property setup', () => {
   it('keeps the host on the last step when checkout cannot start', async () => {
     atBookings(); mock.state.subscriptionStatus = 'inactive';
     mock.subscribe.mockResolvedValue({ success: false, error: 'Checkout is unavailable right now.' });
-    render(content()); fireEvent.click(screen.getByRole('button', { name: 'Start my plan' }));
+    render(content()); fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Checkout is unavailable right now.');
     expect(mock.complete).not.toHaveBeenCalled();
     expect(mock.leave).not.toHaveBeenCalled();
   });
   it('says nothing about a plan to a host who already has one', () => {
     atBookings(); render(content());
-    expect(screen.queryByText(/until your plan is on/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Start my plan' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/until you subscribe/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
   });
 });

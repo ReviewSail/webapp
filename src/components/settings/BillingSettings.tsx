@@ -56,7 +56,7 @@ export function BillingSettings() {
       }
       // The account has no Stripe customer yet, so there is nothing to manage.
       if (result.error === 'no_customer') {
-        toast.info('There is no active subscription to manage yet. Upgrade to get started.');
+        toast.info('There is no active subscription to manage yet. Subscribe to get started.');
         return;
       }
       toast.error(result.error || "Couldn't open the billing portal. Try again in a moment.");
@@ -72,7 +72,7 @@ export function BillingSettings() {
       className="inline-flex items-center space-x-2 bg-brand-600 text-white font-semibold py-2.5 px-6 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50"
     >
       {upgrading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-      <span>{upgrading ? 'Connecting…' : `Upgrade to ${plan} — ${PLAN_PRICE}`}</span>
+      <span>{upgrading ? 'Connecting…' : `Subscribe to ${plan} — ${PLAN_PRICE}`}</span>
     </button>
   );
 

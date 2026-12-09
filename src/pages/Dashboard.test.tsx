@@ -30,7 +30,7 @@ describe('overview account states', () => {
     show(); expect(screen.getByRole('heading', { name: 'Welcome to ReviewSail' })).toBeVisible();
     expect(screen.getByLabelText('Property name')).toBeVisible();
     expect(screen.queryByText('Your results')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Set up Premium Pro' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
   });
   it('asks an administrator for a property photo until there is one', () => {
     fixture.state.locations[0].onboardingComplete = true;
@@ -48,7 +48,10 @@ describe('overview account states', () => {
     expect(screen.getByText('1 of 5 done')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Email me a test' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Add guests' })).toHaveAttribute('href', '/import');
-    expect(screen.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/settings?tab=billing');
+    // The list item and the button at the bottom use the same word.
+    expect(screen.getAllByText('Subscribe')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'See price' })).toHaveAttribute('href', '/settings?tab=billing');
+    expect(screen.getByRole('button', { name: 'Subscribe' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Add link' })).not.toBeInTheDocument();
     // The list replaces the separate photo prompt and first-guests card.
     expect(screen.queryByRole('heading', { name: 'Needs your attention' })).not.toBeInTheDocument();
@@ -83,7 +86,7 @@ describe('overview account states', () => {
   it('keeps admin billing actions out of staff views', () => {
     fixture.role = 'staff'; fixture.state.locations[0].onboardingComplete = true;
     fixture.state.locations[0].enableEmail = false; show();
-    expect(screen.queryByRole('button', { name: 'Set up Premium Pro' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Update review link' })).not.toBeInTheDocument();
     expect(screen.getByText('Ask your administrator')).toBeVisible();
   });

@@ -63,7 +63,7 @@ export function TrialBanner({ status, onUpgrade, upgrading }: TrialBannerProps) 
       onDismiss={dismiss}
       action={
         <Button size="sm" onClick={onUpgrade} loading={upgrading}>
-          {upgrading ? 'Connecting…' : isCanceled ? 'Restart Premium Pro' : 'Upgrade'}
+          {upgrading ? 'Connecting…' : isCanceled ? 'Restart Premium Pro' : 'Subscribe'}
         </Button>
       }
     >

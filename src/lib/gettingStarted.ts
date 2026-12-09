@@ -17,6 +17,6 @@ export function gettingStarted({ location, orders, paid }: {
     { key: 'photo', label: 'Add a photo of your property', done: !!location.photoPath },
     { key: 'test', label: 'Send yourself a test', done: stays.some(order => order.source === 'reviewsail_test') },
     { key: 'guests', label: 'Add your first guests', done: stays.some(order => order.source !== 'reviewsail_test') },
-    { key: 'plan', label: 'Start your plan', done: paid },
+    { key: 'plan', label: 'Subscribe', done: paid },
   ];
 }

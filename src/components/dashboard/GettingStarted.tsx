@@ -10,7 +10,7 @@ const ACTIONS: Record<Exclude<GettingStartedKey, 'test'>, { label: string; href:
   google: { label: 'Add link', href: '/settings?tab=locations' },
   photo: { label: 'Add a photo', href: '/settings?tab=locations' },
   guests: { label: 'Add guests', href: '/import' },
-  plan: { label: 'See plans', href: '/settings?tab=billing' },
+  plan: { label: 'See price', href: '/settings?tab=billing' },
 };
 
 /** Shown to administrators after setup, until every step is done. */

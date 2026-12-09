@@ -125,7 +125,7 @@ export default function Dashboard() {
           </li>)}</ul>
         </section>}
       </>}
-      {ready && admin && !paid && subscriptionStatus !== 'past_due' && <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5"><div><h2 className="text-sm font-medium">{subscriptionStatus === 'canceled' ? 'Resume automated invites' : 'Ready for automated invites?'}</h2><p className="mt-1 text-sm text-ink-muted">Premium Pro includes automatic sending and follow-ups.</p></div><Button variant="secondary" onClick={handleUpgrade} loading={upgrading}>{subscriptionStatus === 'canceled' ? 'Restart Premium Pro' : 'Set up Premium Pro'}</Button></div>}
+      {ready && admin && !paid && subscriptionStatus !== 'past_due' && <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5"><div><h2 className="text-sm font-medium">{subscriptionStatus === 'canceled' ? 'Resume automated invites' : 'Ready for automated invites?'}</h2><p className="mt-1 text-sm text-ink-muted">Premium Pro includes automatic sending and follow-ups.</p></div><Button variant="secondary" onClick={handleUpgrade} loading={upgrading}>{subscriptionStatus === 'canceled' ? 'Restart Premium Pro' : 'Subscribe'}</Button></div>}
     </div>
   );
 }
