@@ -19,4 +19,12 @@ describe('provider acceptance contract', () => {
   it('rejects persistence failure after provider acceptance', () => {
     expect(readSendOutcome({ success: false, error: 'Do not resend', results: [{ id: 'a', status: 'recording_failed', channels: { email: { status: 'accepted', providerId: 'id' } } }] }, 'a')).toEqual({ success: false, error: 'Do not resend' });
   });
+  it('says plainly when the day’s test emails are used up', () => {
+    expect(readSendOutcome({ success: true, results: [{ id: 'a', status: 'send_skipped', channels: { email: { status: 'skipped', reason: 'test_limit' } } }] }, 'a'))
+      .toEqual({ success: false, error: 'You’ve sent 3 test emails today. You can send another tomorrow.' });
+  });
+  it('says plainly when sending needs a plan', () => {
+    expect(readSendOutcome({ success: true, results: [{ id: 'a', status: 'billing_blocked' }] }, 'a'))
+      .toEqual({ success: false, error: 'Sending needs an active plan.' });
+  });
 });

@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { gettingStarted } from './gettingStarted';
+import type { Location, Order } from '../context/ReviewSailContext';
+
+const location = { id: 'a', googlePlaceUrl: '', photoPath: null } as unknown as Location;
+const stay = (id: string, locationId = 'a', source: string | null = 'csv'): Order =>
+  ({ id, locationId, customerId: 'guest', checkoutDate: '2026-12-07', status: 'completed', source });
+
+describe('the getting-started list', () => {
+  it('lists the five steps in order, none done for a new property', () => {
+    const list = gettingStarted({ location, orders: [], paid: false });
+    expect(list.map(item => [item.key, item.done])).toEqual([
+      ['google', false], ['photo', false], ['test', false], ['guests', false], ['plan', false],
+    ]);
+  });
+  it('ticks each step off from what has actually happened at this property', () => {
+    const list = gettingStarted({
+      location: { ...location, googlePlaceUrl: 'https://g.page/r/example/review', photoPath: 'a/house.jpg' },
+      orders: [stay('t', 'a', 'reviewsail_test'), stay('g')], paid: true,
+    });
+    expect(list.every(item => item.done)).toBe(true);
+  });
+  it('does not count a test as a first guest, or another property’s stays', () => {
+    const list = gettingStarted({ location, orders: [stay('t', 'a', 'reviewsail_test'), stay('other', 'b')], paid: false });
+    expect(list.find(item => item.key === 'test')!.done).toBe(true);
+    expect(list.find(item => item.key === 'guests')!.done).toBe(false);
+  });
+  it('does not tick a Google link that would not open the review page', () => {
+    const list = gettingStarted({ location: { ...location, googlePlaceUrl: 'not a link' }, orders: [], paid: false });
+    expect(list.find(item => item.key === 'google')!.done).toBe(false);
+  });
+});

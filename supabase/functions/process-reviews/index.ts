@@ -8,6 +8,7 @@ import {
   channelOrder, composeText, estimateTextCost, guestLanguage, sendInOrder, senderNameFor,
   textCountry, textSegments, toE164,
 } from './textRules.ts'
+import { isOwnTestSend } from './testSend.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -53,6 +54,8 @@ serve(async (req) => {
     const cronSecret = Deno.env.get('CRON_SECRET');
     const authHeader = req.headers.get('Authorization');
     const isCronCaller = !!cronSecret && authHeader === `Bearer ${cronSecret}`;
+    // The signed-in caller's own email, for "Email me a test" before a plan.
+    let callerEmail: string | null = null;
 
     if (!isCronCaller) {
       if (!authHeader) {
@@ -83,6 +86,7 @@ serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
+      callerEmail = user.email ?? null;
 
       // The service-role client below bypasses RLS, so ownership must be
       // checked explicitly — otherwise any signed-in user could resend any
@@ -568,7 +572,9 @@ serve(async (req) => {
         // A manual resend from the dashboard still respects billing — the
         // button is only reachable by an account that can see the dashboard,
         // but the plan is what authorises the send.
-        if (specificRequestId && !await canSend(location)) {
+        // Except the owner's own test email, which may show them the guest
+        // message before they pay; the database re-checks and limits it.
+        if (specificRequestId && !isOwnTestSend(order, customer, callerEmail) && !await canSend(location)) {
           if (specificRequestId) processedResults.push({ id: request.id, status: 'billing_blocked' });
           console.log(`[process-reviews] Request ${request.id} held: account ${location.account_id} has no active plan.`);
           continue;

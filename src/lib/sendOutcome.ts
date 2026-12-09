@@ -14,6 +14,10 @@ export function readSendOutcome(data: unknown, requestId: string): SendOutcome {
       && typeof result.channels[channel].providerId === 'string'
       && !!result.channels[channel].providerId?.trim(),
   );
+  if (accepted.length === 0 && Object.values(result?.channels ?? {}).some(channel => channel?.reason === 'test_limit')) {
+    return { success: false, error: 'You’ve sent 3 test emails today. You can send another tomorrow.' };
+  }
+  if (result?.status === 'billing_blocked') return { success: false, error: 'Sending needs an active plan.' };
   if (payload?.success !== true || result?.status !== 'sent' || accepted.length === 0) {
     return {
       success: false,

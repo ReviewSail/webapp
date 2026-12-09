@@ -2,19 +2,19 @@ import { CheckinSettings, type ScheduleMode } from '../settings/CheckinSettings'
 import PropertyQrCard from '../import/PropertyQrCard';
 import { PropertyPhotoField } from '../settings/PropertyPhotoField';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, Check, ExternalLink } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useReviewSail, type Location } from '../../context/ReviewSailContext';
 import { useAuth } from '../../context/AuthContext';
 import { isAdmin } from '../../lib/roles';
 import { assessGoogleReviewUrl } from '../../lib/googleReviewUrl';
 import { ReviewLinkSteps } from '../settings/ReviewLinkHelp';
-import { TIMEZONES, browserTimezone, friendlyTimezone, friendlySendHour } from '../../lib/timezones';
+import { TIMEZONES, browserTimezone, friendlyTimezone } from '../../lib/timezones';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { cn } from '../../lib/utils';
 
-const STEPS = ['Property', 'Guest link', 'Add guests'];
+const STEPS = ['Property', 'Guest link', 'Check-ins', 'Try it'];
 const progressKey = (id: string) => `reviewsail:setup:v1:${id}`;
 
 function initialStep(location: Location): number {
@@ -24,7 +24,7 @@ function initialStep(location: Location): number {
   const inferred = !hasProperty ? 1 : hasLink ? 3 : 2;
   try {
     const saved = Number(localStorage.getItem(progressKey(location.id)));
-    return Number.isInteger(saved) && saved >= 1 && saved <= 3 ? (hasProperty ? saved : 1) : inferred;
+    return Number.isInteger(saved) && saved >= 1 && saved <= STEPS.length ? (hasProperty ? saved : 1) : inferred;
   } catch { return inferred; }
 }
 
@@ -45,7 +45,10 @@ export function OnboardingWizard() {
 }
 
 function PropertySetup({ location, onAddGuests }: { location: Location; onAddGuests: () => void }) {
-  const { updateLocationSettings, completeOnboarding } = useReviewSail();
+  const { updateLocationSettings, completeOnboarding, sendTestReviewRequest } = useReviewSail();
+  const { session } = useAuth();
+  const ownEmail = session?.user?.email ?? '';
+  const [testSent, setTestSent] = useState(false);
   const [step, setStep] = useState(() => initialStep(location));
   const [name, setName] = useState(location.name === 'Main Location' ? '' : location.name);
   const [timezone, setTimezone] = useState(location.timezone || browserTimezone());
@@ -86,9 +89,32 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
       } else if (step === 2) {
         if (googleUrl.trim()) await updateLocationSettings(location.id, { googlePlaceUrl: assessment.normalized });
         moveTo(3);
+      } else if (step === 3) {
+        await saveCheckins();
+        moveTo(4);
       }
     } catch (err) {
       if (mounted.current) setError(err instanceof Error ? err.message : 'We couldn’t save your changes. Please try again.');
+    } finally { if (mounted.current) setSaving(false); }
+  };
+  const saveCheckins = async () => {
+    const checkinSchedule = mode === 'legacy' ? null : mode;
+    if (checkinSchedule !== (location.checkinSchedule ?? null) || enabled !== (location.midstayEnabled ?? true)
+      || arrival !== (location.usualArrival || '16:00')) {
+      await updateLocationSettings(location.id, { checkinSchedule, midstayEnabled: enabled, usualArrival: arrival });
+    }
+  };
+  // The real first message, to the signed-in person's own email. It works
+  // before a plan; the sender and the database allow a few a day.
+  const sendTest = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      const result = await sendTestReviewRequest();
+      if (!mounted.current) return;
+      if (result.success) setTestSent(true);
+      else setError(result.error || 'We couldn’t send the test. Try again in a minute.');
     } finally { if (mounted.current) setSaving(false); }
   };
   const finish = async (addGuests: boolean) => {
@@ -96,11 +122,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
     setSaving(true);
     setError('');
     try {
-      const checkinSchedule = mode === 'legacy' ? null : mode;
-      if (checkinSchedule !== (location.checkinSchedule ?? null) || enabled !== (location.midstayEnabled ?? true)
-        || arrival !== (location.usualArrival || '16:00')) {
-        await updateLocationSettings(location.id, { checkinSchedule, midstayEnabled: enabled, usualArrival: arrival });
-      }
+      // Check-ins were saved when leaving step 3.
       await completeOnboarding(location.id);
       try { localStorage.removeItem(progressKey(location.id)); } catch { /* Nonessential progress storage. */ }
       if (addGuests) onAddGuests();
@@ -112,11 +134,13 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
   const labels = [
     ['Make it feel like you', 'Use the property name your guests will recognise.'],
     ['Share your guest help link', 'Guests can use this link as soon as they arrive.'],
-    ['Bring in your first guests', 'Upload a checkout report or add a guest by hand.'],
+    ['Check in with guests during their stay', 'A short message while they’re there catches problems early.'],
+    ['See what your guests get', 'Get the message yourself and tap through it, like a guest would.'],
   ];
+  const hasGoogleLink = !['empty', 'invalid'].includes(assessment.kind);
   return (
     <section className="max-w-[660px] overflow-hidden rounded-xl border border-line bg-card" aria-label="Property setup">
-      <ol className="grid grid-cols-3 gap-2 border-b border-line px-4 py-4 sm:px-6" aria-label="Setup progress">
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 border-b border-line px-4 py-4 sm:px-6" aria-label="Setup progress">
         {STEPS.map((label, i) => <li key={label} aria-current={step === i + 1 ? 'step' : undefined} className={cn('flex items-center gap-1.5 text-xs sm:text-sm', step === i + 1 ? 'font-semibold text-brand-700' : 'text-ink-muted')}>
           {i + 1 < step ? <Check className="h-3.5 w-3.5 shrink-0" aria-label="Completed" /> : <span className="tnum">{i + 1}.</span>}{label}
         </li>)}
@@ -154,12 +178,18 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
           {step === 3 && <CheckinSettings enabled={enabled} setEnabled={setEnabled} mode={mode} setMode={setMode}
             arrival={arrival} setArrival={setArrival} timezone={timezone} legacyDay={location.midstayDay ?? 2}
             legacyHour={location.preferredSendHour ?? 10} />}
-          {step === 3 && <div className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted"><h3 className="font-medium text-ink">What happens after you add guests</h3><p className="mt-2">Importing creates queued invites. With an active plan and a sending channel enabled, eligible invites are sent from {friendlySendHour(location.preferredSendHour ?? 10)} after checkout, in {friendlyTimezone(timezone)}. Past checkouts may be picked up on the next scheduled run.</p><p className="mt-2">Check your message and sending preferences in Settings before importing.</p></div>}
+          {step === 3 && <div className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted"><h3 className="font-medium text-ink">After checkout</h3><p className="mt-2">After checkout, each guest gets a short message asking how their stay was. {hasGoogleLink ? 'The next morning, guests who haven’t left a Google review yet get one reminder.' : 'Guests who haven’t replied get one reminder three days later.'}</p></div>}
+          {step === 4 && (testSent
+            ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>
+            : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
           {error && <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            {step < 3 ? <Button type="submit" size="lg" loading={saving} icon={ArrowRight}>{step === 1 ? 'Continue to guest link' : 'Save and continue'}</Button> : <Button type="button" size="lg" onClick={() => finish(true)} loading={saving} icon={ArrowRight}>Finish and add guests</Button>}
+            {step < 4 ? <Button type="submit" size="lg" loading={saving} icon={ArrowRight}>{step === 1 ? 'Continue to guest link' : 'Save and continue'}</Button>
+              : testSent ? <Button type="button" size="lg" onClick={() => finish(true)} loading={saving} icon={ArrowRight}>Finish and add guests</Button>
+              : <Button type="button" size="lg" onClick={sendTest} loading={saving} icon={Mail}>Email me a test</Button>}
+            {step === 4 && !testSent && <Button type="button" variant="ghost" onClick={() => finish(true)}>Skip for now</Button>}
+            {step === 4 && testSent && <Button type="button" variant="ghost" onClick={() => finish(false)}>I’ll add guests later</Button>}
             {step > 1 && <Button type="button" variant="ghost" onClick={() => moveTo(step - 1)}>Back</Button>}
-            {step === 3 && <Button type="button" variant="ghost" onClick={() => finish(false)}>I’ll add guests later</Button>}
           </div>
         </fieldset>
       </form>

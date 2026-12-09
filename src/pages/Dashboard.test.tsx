@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import { ToastProvider } from '../components/ui/Toast';
-const fixture = vi.hoisted(() => ({ state: {} as any, role: 'admin' }));
-vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => fixture.state }));
-vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: fixture.role }) }));
+const fixture = vi.hoisted(() => ({ state: {} as any, role: 'admin', sendTest: vi.fn() }));
+vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ ...fixture.state, sendTestReviewRequest: fixture.sendTest }) }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: fixture.role, session: { user: { email: 'owner@example.com' } } }) }));
 vi.mock('../components/dashboard/ComingUp', () => ({ ComingUp: ({ locationId }: { locationId: string }) => <div>Coming up for {locationId}</div> }));
 const show = () => render(<MemoryRouter><ToastProvider><Dashboard /></ToastProvider></MemoryRouter>);
 beforeEach(() => {
-  fixture.role = 'admin'; localStorage.clear();
+  fixture.role = 'admin'; localStorage.clear(); fixture.sendTest.mockReset().mockResolvedValue({ success: true });
   fixture.state = { activeLocationId: 'a', locations: [{ id: 'a', name: 'Main Location', timezone: 'UTC', googlePlaceUrl: '', onboardingComplete: false, preferredSendHour: 10, enableEmail: true, enableSms: false }], reviewRequests: [], orders: [], customers: [], feedbacks: [], messageEvents: [], subscriptionStatus: 'inactive', loading: false, dashboardLoading: false, dashboardError: false };
 });
 describe('overview account states', () => {
@@ -41,11 +41,29 @@ describe('overview account states', () => {
     show();
     expect(screen.queryByRole('link', { name: 'Add a photo' })).not.toBeInTheDocument();
   });
-  it('shows one first-guest action once setup is complete', () => {
+  it('guides an administrator through getting started once setup is done', () => {
     fixture.state.locations[0].onboardingComplete = true;
     fixture.state.locations[0].googlePlaceUrl = 'https://g.page/r/example/review'; show();
-    expect(screen.getByRole('button', { name: 'Add your first guests' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Getting started' })).toBeVisible();
+    expect(screen.getByText('1 of 5 done')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Email me a test' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Add guests' })).toHaveAttribute('href', '/import');
+    expect(screen.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/settings?tab=billing');
+    expect(screen.queryByRole('link', { name: 'Add link' })).not.toBeInTheDocument();
+    // The list replaces the separate photo prompt and first-guests card.
+    expect(screen.queryByRole('heading', { name: 'Needs your attention' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Start with your first guests')).not.toBeInTheDocument();
     expect(screen.queryByText('Your results')).not.toBeInTheDocument();
+  });
+  it('emails the owner a test from the list', async () => {
+    fixture.state.locations[0].onboardingComplete = true; show();
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a test' }));
+    expect(await screen.findByText(/Test sent to owner@example\.com/)).toBeVisible();
+    expect(fixture.sendTest).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the getting-started list from staff', () => {
+    fixture.role = 'staff'; fixture.state.locations[0].onboardingComplete = true; show();
+    expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
   });
   it('keeps unread guest feedback visible during unfinished setup', () => {
     fixture.state.feedbacks = [{ id: 'f', locationId: 'a', kind: 'recovery', isRead: false, createdAt: new Date().toISOString() }]; show();
@@ -155,5 +173,15 @@ describe('overview once guests are going through', () => {
     live(); fixture.state.customers = [{ id: 'guest' }]; show();
     expect(screen.getByText('1 guest has no email or phone yet')).toBeVisible();
     expect(screen.queryByText(/queued/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('getting started, once everything is done', () => {
+  it('goes away', () => {
+    Object.assign(fixture.state.locations[0], { onboardingComplete: true, photoPath: 'a/house.jpg', googlePlaceUrl: 'https://g.page/r/example/review' });
+    fixture.state.subscriptionStatus = 'active';
+    fixture.state.orders = [{ id: 'test', locationId: 'a', customerId: 'guest', status: 'completed', source: 'reviewsail_test' }, { id: 'stay', locationId: 'a', customerId: 'guest', status: 'completed', source: 'csv' }];
+    show();
+    expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
   });
 });

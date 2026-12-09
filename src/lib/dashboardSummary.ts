@@ -27,7 +27,9 @@ export function dashboardSummary({ locationId, timezone, orders, requests, event
   const locationOrders = orders.filter(order => order.locationId === locationId);
   const orderMap = new Map(locationOrders.map(order => [order.id, order]));
   const customerMap = new Map(customers.map(customer => [customer.id, customer]));
-  const outbound = requests.filter(request => request.origin !== 'qr' && orderMap.has(request.orderId));
+  // Asks to real guests: not help-page notes, not the owner's own test emails.
+  const outbound = requests.filter(request => request.origin !== 'qr' && orderMap.has(request.orderId)
+    && orderMap.get(request.orderId)!.source !== 'reviewsail_test');
   const requestIds = new Set(outbound.map(request => request.id));
   const firstClicks = new Map<string, string>();
   for (const event of events) {

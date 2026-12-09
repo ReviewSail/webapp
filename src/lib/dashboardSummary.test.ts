@@ -62,4 +62,9 @@ describe('property dashboard metrics', () => {
     expect(latest.map(note => [note.id, note.writer])).toEqual([['named', 'Anna'], ['stars', 'Test Guest'], ['nobody', 'A guest']]);
     expect(notes[0].id).toBe('oldest');
   });
+  it('does not count the owner’s own test emails as guests asked', () => {
+    const result = dashboardSummary({ ...base, orders: [order, { ...order, id: 'test', source: 'reviewsail_test' }],
+      requests: [request, { ...request, id: 'test-ask', orderId: 'test' }] });
+    expect(result.sent).toBe(1);
+  });
 });

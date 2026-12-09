@@ -13,6 +13,8 @@ import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { OnboardingWizard } from '../components/dashboard/OnboardingWizard';
 import { ComingUp } from '../components/dashboard/ComingUp';
+import { GettingStarted } from '../components/dashboard/GettingStarted';
+import { gettingStarted } from '../lib/gettingStarted';
 
 export default function Dashboard() {
   const { role } = useAuth();
@@ -57,10 +59,14 @@ export default function Dashboard() {
   if (dashboardError) return <div className="space-y-6"><PageHeader title="Overview" /><Notice tone="critical" title="We couldn’t load your overview" action={<Button onClick={retry} loading={refreshing}>Try again</Button>}>Your saved information hasn’t changed. Refresh to try loading it again.</Notice></div>;
   if (!activeLoc || !summary) return <div className="space-y-6"><PageHeader title="Overview" /><Notice title="Choose a property to get started" action={admin ? <Button onClick={() => navigate('/settings?tab=locations')}>Manage properties</Button> : undefined}>Select a property from the header{admin ? ' or add one in Settings.' : ', or ask your administrator for access.'}</Notice></div>;
 
+  // Until every step is done, one list guides an administrator; it stands in
+  // for the separate photo prompt and the first-guests card.
+  const steps = ready && admin ? gettingStarted({ location: activeLoc, orders, paid }) : [];
+  const showSteps = steps.some(step => !step.done);
   const attention = [
     ...(summary.unread > 0 ? [{ title: `${summary.unread} unread guest ${summary.unread === 1 ? 'message' : 'messages'}`, description: 'Guests wrote to you privately.', href: '/inbox', action: 'Read messages' }] : []),
     ...(ready && activeLoc.googlePlaceUrl?.trim() && !isUsableReviewUrl(activeLoc.googlePlaceUrl) ? [{ title: 'Your Google review link needs attention', description: 'Guests need a valid link to reach your review page.', href: admin ? '/settings?tab=locations' : '/inbox', action: admin ? 'Update review link' : 'Ask your administrator', adminOnlyAction: !admin }] : []),
-    ...(ready && admin && !activeLoc.photoPath ? [{ title: 'Add a photo of your property', description: 'Guests see it on your review page and in their emails.', href: '/settings?tab=locations', action: 'Add a photo' }] : []),
+    ...(ready && admin && !showSteps && !activeLoc.photoPath ? [{ title: 'Add a photo of your property', description: 'Guests see it on your review page and in their emails.', href: '/settings?tab=locations', action: 'Add a photo' }] : []),
     ...(ready && !channelsEnabled ? [{ title: 'Email and text messages are off', description: 'Turn one on so guests get their messages.', href: '/settings?tab=locations', action: admin ? 'Open settings' : 'Ask your administrator', adminOnlyAction: !admin }] : []),
     ...(ready && channelsEnabled && summary.missingContact > 0 ? [{ title: `${summary.missingContact} ${summary.missingContact === 1 ? 'guest has' : 'guests have'} no email or phone yet`, description: 'Add their contact details so their message can go out.', href: '/guests?filter=contact', action: 'Check guests' }] : []),
     ...(admin && subscriptionStatus === 'past_due' ? [{ title: 'Your payment needs attention', description: 'Review billing to check whether automated sending can continue.', href: '/settings?tab=billing', action: 'Review billing' }] : []),
@@ -81,12 +87,13 @@ export default function Dashboard() {
       </section> : null}
 
       <OnboardingWizard />
+      {showSteps && <GettingStarted items={steps} />}
       {!ready && admin && !paid && <p className="max-w-[660px] text-sm text-ink-muted">Automatic sending requires Premium Pro. <Link to="/settings?tab=billing" className="font-medium text-brand-700 hover:underline">View plan details</Link> before adding guests.</p>}
 
-      {ready && !summary.hasActivity && <section className="max-w-[660px] rounded-xl border border-line bg-card p-6 sm:p-8">
+      {ready && !summary.hasActivity && !showSteps && <section className="max-w-[660px] rounded-xl border border-line bg-card p-6 sm:p-8">
         <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><MessageSquare className="h-5 w-5" aria-hidden="true" /></div>
-        <h2 className="text-2xl font-semibold tracking-tight">Start with your first guests</h2><p className="mt-2 max-w-lg text-sm leading-relaxed text-ink-muted">Add a checkout report or enter a guest by hand. Their invites and feedback will appear here.</p>
-        <div className="my-5 rounded-lg bg-canvas p-4 text-sm text-ink-muted">Importing creates queued invites. With an active plan and an enabled channel, eligible invites enter the sending schedule automatically. Review your message and schedule before importing.</div>
+        <h2 className="text-2xl font-semibold tracking-tight">Start with your first guests</h2><p className="mt-2 max-w-lg text-sm leading-relaxed text-ink-muted">Upload a checkout report or add a guest by hand. What they tell you will appear here.</p>
+        <div className="my-5 rounded-lg bg-canvas p-4 text-sm text-ink-muted">After checkout, each guest you add gets a short message asking how their stay was.</div>
         <div className="flex flex-wrap items-center gap-4"><Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add your first guests</Button>{admin && <Link to="/settings?tab=locations" className="text-sm font-medium text-brand-700 hover:underline">Review sending settings</Link>}</div>
       </section>}
 
