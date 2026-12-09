@@ -357,6 +357,9 @@ serve(async (req) => {
           if (!claim.claimed) {
             // Accepted earlier, then reported undelivered: the backup channel may go.
             if (claim.reason === 'delivery_failed') return { status: 'failed', reason: 'delivery_failed' };
+            // This guest already had this message today, for another stay. Not
+            // a failure, and never a reason to try the other channel.
+            if (claim.reason === 'duplicate_recent') return { status: 'skipped', reason: 'duplicate_recent' };
             if (claim.state === 'accepted' && typeof claim.providerId === 'string' && claim.providerId.trim()) {
               return { status: 'accepted', providerId: claim.providerId, reused: true, reason: 'already_accepted' };
             }
@@ -464,6 +467,7 @@ serve(async (req) => {
         : Object.values(channels).some(channel => ['claim_unavailable', 'previous_attempt_requires_review',
           'historical_send_requires_review'].includes(channel.reason || '')) ? 'send_held'
         : Object.values(channels).some(channel => channel.reason === 'not_eligible') ? 'eligibility_changed'
+        : Object.values(channels).some(channel => channel.reason === 'duplicate_recent') ? 'duplicate_skipped'
         : Object.values(channels).some(channel => channel.status === 'failed') ? 'send_failed'
         : Object.values(channels).some(channel => channel.status === 'configuration_error') ? 'configuration_error'
         : 'send_skipped';
@@ -937,6 +941,7 @@ serve(async (req) => {
       eligibility_changed: 'Nothing more was sent: this stay, account, channel or guest is no longer eligible. Refresh the page.',
       configuration_error: 'Sending is not configured for the available contact channels.',
       send_skipped: 'Nothing was sent: channels are disabled, contact details are missing, or the phone has opted out.',
+      duplicate_skipped: 'Nothing was sent: this guest got the same message for another stay in the last day.',
       send_failed: 'Provider acceptance could not be confirmed. Check the provider logs before retrying.',
       billing_blocked: 'Nothing was sent: this account needs an active plan.',
       not_due: 'Nothing was sent: this stay has not checked out yet.',

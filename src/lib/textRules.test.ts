@@ -181,6 +181,12 @@ describe('sendInOrder', () => {
     return { tried, result };
   };
 
+  it('never sends by the other channel when the same message already reached this guest today', async () => {
+    const { tried, result } = await run(['sms', 'email'], { sms: { status: 'skipped', reason: 'duplicate_recent' }, email: { status: 'accepted' } });
+    expect(tried).toEqual(['sms']);
+    expect(result.email).toEqual({ status: 'skipped', reason: 'not_needed' });
+  });
+
   it('stops at the first accepted channel and never sends the second', async () => {
     const { tried, result } = await run(['sms', 'email'], { sms: { status: 'accepted' }, email: { status: 'accepted' } });
     expect(tried).toEqual(['sms']);
