@@ -41,6 +41,8 @@ export type Location = {
   whatsappPhone?: string;
   photoPath?: string | null;
   photoUrl?: string;
+  /** The channel manager the host said they use at setup; nothing connects to it yet. */
+  channelManager?: string | null;
 };
 
 export type Customer = {
@@ -233,7 +235,7 @@ const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undef
 const COLUMNS = {
   accounts: 'subscription_status, stripe_customer_id, plan_name, current_period_end, cancel_at_period_end',
   locations:
-    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name',
+    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager',
   messageTemplates: 'location_id, type, template_text',
   customers: 'id, first_name, last_name, email, phone',
   orders: 'id, customer_id, location_id, checkout_date, checkin_date, expected_arrival, midstay_sent, midstay_sent_at, source, status',
@@ -368,6 +370,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
           whatsappPhone: l.whatsapp_phone || '',
           photoPath: l.photo_path,
           photoUrl: propertyPhotoUrl(l.photo_path),
+          channelManager: l.channel_manager ?? null,
           templateText: templateFor('email') || DEFAULT_TEMPLATES.email,
           smsTemplateText: templateFor('sms') || DEFAULT_TEMPLATES.sms,
           smsReminderText: templateFor('sms_reminder') || DEFAULT_TEMPLATES.sms_reminder,
@@ -837,6 +840,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     if (settings.preferredSendHour !== undefined) updateData.preferred_send_hour = settings.preferredSendHour;
     if (settings.recoveryEmail !== undefined) updateData.recovery_email = settings.recoveryEmail;
     if (settings.whatsappPhone !== undefined) updateData.whatsapp_phone = settings.whatsappPhone || null;
+    if (settings.channelManager !== undefined) updateData.channel_manager = settings.channelManager?.trim() || null;
 
     if (Object.keys(updateData).length > 0) {
       const { error } = await supabase.from('locations').update(updateData).eq('id', id);

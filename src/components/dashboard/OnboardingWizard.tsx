@@ -13,8 +13,9 @@ import { TIMEZONES, browserTimezone, friendlyTimezone } from '../../lib/timezone
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { cn } from '../../lib/utils';
+import { BookingsStep, chosenChannelManager, initialBookingsChoice } from './BookingsStep';
 
-const STEPS = ['Property', 'Guest link', 'Check-ins', 'Try it'];
+const STEPS = ['Property', 'Guest link', 'Check-ins', 'Try it', 'Bookings'];
 const progressKey = (id: string) => `reviewsail:setup:v1:${id}`;
 
 function initialStep(location: Location): number {
@@ -57,6 +58,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
   const [mode, setMode] = useState<ScheduleMode>(location.checkinSchedule ?? 'legacy');
   const [enabled, setEnabled] = useState(location.midstayEnabled ?? true);
   const [contact,setContact]=useState(location.recoveryEmail || '');
+  const [bookings, setBookings] = useState(() => initialBookingsChoice(location.channelManager));
   const [editingTimezone, setEditingTimezone] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -123,6 +125,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
     setError('');
     try {
       // Check-ins were saved when leaving step 3.
+      const channelManager = chosenChannelManager(bookings);
+      if (channelManager !== (location.channelManager ?? null)) await updateLocationSettings(location.id, { channelManager });
       await completeOnboarding(location.id);
       try { localStorage.removeItem(progressKey(location.id)); } catch { /* Nonessential progress storage. */ }
       if (addGuests) onAddGuests();
@@ -136,11 +140,12 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
     ['Share your guest help link', 'Guests can use this link as soon as they arrive.'],
     ['Check in with guests during their stay', 'A short message while they’re there catches problems early.'],
     ['See what your guests get', 'Get the message yourself and tap through it, like a guest would.'],
+    ['How do bookings reach ReviewSail?', 'You add each booking. ReviewSail does everything after that.'],
   ];
   const hasGoogleLink = !['empty', 'invalid'].includes(assessment.kind);
   return (
     <section className="max-w-[660px] overflow-hidden rounded-xl border border-line bg-card" aria-label="Property setup">
-      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 border-b border-line px-4 py-4 sm:px-6" aria-label="Setup progress">
+      <ol className="grid grid-cols-3 gap-2 sm:grid-cols-5 border-b border-line px-4 py-4 sm:px-6" aria-label="Setup progress">
         {STEPS.map((label, i) => <li key={label} aria-current={step === i + 1 ? 'step' : undefined} className={cn('flex items-center gap-1.5 text-xs sm:text-sm', step === i + 1 ? 'font-semibold text-brand-700' : 'text-ink-muted')}>
           {i + 1 < step ? <Check className="h-3.5 w-3.5 shrink-0" aria-label="Completed" /> : <span className="tnum">{i + 1}.</span>}{label}
         </li>)}
@@ -182,13 +187,15 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
           {step === 4 && (testSent
             ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>
             : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
+          {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} checkins={enabled} googleReminder={hasGoogleLink} inputClass={inputClass} />}
           {error && <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             {step < 4 ? <Button type="submit" size="lg" loading={saving} icon={ArrowRight}>{step === 1 ? 'Continue to guest link' : 'Save and continue'}</Button>
-              : testSent ? <Button type="button" size="lg" onClick={() => finish(true)} loading={saving} icon={ArrowRight}>Finish and add guests</Button>
+              : step === 5 ? <Button type="button" size="lg" onClick={() => finish(true)} loading={saving} icon={ArrowRight}>Add my first booking</Button>
+              : testSent ? <Button type="button" size="lg" onClick={() => moveTo(5)} icon={ArrowRight}>Continue</Button>
               : <Button type="button" size="lg" onClick={sendTest} loading={saving} icon={Mail}>Email me a test</Button>}
-            {step === 4 && !testSent && <Button type="button" variant="ghost" onClick={() => finish(true)}>Skip for now</Button>}
-            {step === 4 && testSent && <Button type="button" variant="ghost" onClick={() => finish(false)}>I’ll add guests later</Button>}
+            {step === 4 && !testSent && <Button type="button" variant="ghost" onClick={() => moveTo(5)}>Skip for now</Button>}
+            {step === 5 && <Button type="button" variant="ghost" onClick={() => finish(false)}>I’ll do it later</Button>}
             {step > 1 && <Button type="button" variant="ghost" onClick={() => moveTo(step - 1)}>Back</Button>}
           </div>
         </fieldset>

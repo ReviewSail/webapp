@@ -1,5 +1,6 @@
 import { useState, useRef, useMemo } from 'react';
 import Papa from 'papaparse';
+import { isSpreadsheetFile, readSpreadsheet } from '../../lib/spreadsheetFile';
 import {
   FileUp,
   CheckCircle,
@@ -114,8 +115,18 @@ export default function CsvImportWizard() {
   const handleFile = (file: File) => {
     setError('');
 
+    if (isSpreadsheetFile(file.name)) {
+      // Booking.com's download is an Excel file; read it as it comes.
+      setBusy(true);
+      file.arrayBuffer()
+        .then(readSpreadsheet)
+        .then(sheet => { setBusy(false); acceptRows(file.name, sheet.headers, sheet.records); })
+        .catch(() => { setBusy(false); setError('We couldn’t read that Excel file. Open it and save it as CSV, then upload that.'); });
+      return;
+    }
+
     if (file.type !== 'text/csv' && !file.name.toLowerCase().endsWith('.csv')) {
-      setError('Please upload a .csv file.');
+      setError('Please upload your reservations list as a .csv, .xls or .xlsx file.');
       return;
     }
 
@@ -125,10 +136,16 @@ export default function CsvImportWizard() {
       skipEmptyLines: true,
       complete: results => {
         setBusy(false);
+        acceptRows(file.name, results.meta.fields || [], results.data as Record<string, string>[]);
+      },
+      error: err => {
+        setBusy(false);
+        setError(`Could not read that file: ${err.message}`);
+      },
+    });
+  };
 
-        const headers = results.meta.fields || [];
-        const records = results.data as Record<string, string>[];
-
+  const acceptRows = (fileName: string, headers: string[], records: Record<string, string>[]) => {
         if (headers.length === 0 || records.length === 0) {
           setError('That file has no readable rows. Make sure the first line contains column headers.');
           return;
@@ -163,15 +180,9 @@ export default function CsvImportWizard() {
           );
         }
 
-        setParsed({ fileName: file.name, headers, records });
+        setParsed({ fileName, headers, records });
         setMapping(detected);
         setStep('map');
-      },
-      error: err => {
-        setBusy(false);
-        setError(`Could not read that file: ${err.message}`);
-      },
-    });
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -393,7 +404,7 @@ export default function CsvImportWizard() {
       })),
     );
 
-    downloadCsv(parsed.fileName.replace(/\.csv$/i, '') + '-errors.csv', csv);
+    downloadCsv(parsed.fileName.replace(/\.(csv|xlsx?)$/i, '') + '-errors.csv', csv);
   };
 
   // --- Render -------------------------------------------------------------
@@ -405,7 +416,7 @@ export default function CsvImportWizard() {
       <div className="flex items-center justify-between mb-1">
         <h3 className="text-lg font-semibold text-ink flex items-center gap-2">
           <FileUp size={20} className="text-brand-500" />
-          Bulk Import (CSV)
+          Upload your reservations list
         </h3>
         {step !== 'upload' && (
           <button
@@ -451,7 +462,7 @@ export default function CsvImportWizard() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv"
+            accept=".csv,.xls,.xlsx"
             onChange={e => e.target.files?.[0] && handleFile(e.target.files[0])}
             className="hidden"
           />
@@ -461,10 +472,10 @@ export default function CsvImportWizard() {
             <FileUp size={40} className="mx-auto mb-3 text-ink-faint" />
           )}
           <p className="text-sm font-medium text-ink">
-            {busy ? 'Reading your file…' : dragActive ? 'Drop your CSV here' : 'Drag & drop a CSV file, or click to browse'}
+            {busy ? 'Reading your file…' : dragActive ? 'Drop your file here' : 'Drag & drop your reservations list, or click to browse'}
           </p>
           <p className="text-xs text-ink-muted mt-1">
-            You'll be able to check the columns before anything is imported.
+            Excel or CSV, straight from Booking.com or Airbnb. You'll check the columns before anything is added.
           </p>
         </div>
       )}

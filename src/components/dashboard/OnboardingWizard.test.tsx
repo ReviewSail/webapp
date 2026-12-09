@@ -10,7 +10,9 @@ const property: Location = { id: 'a', name: 'Main Location', timezone: 'America/
 function Path() { return <output>{useLocation().pathname}</output>; }
 const content = () => <MemoryRouter initialEntries={['/dashboard']}><OnboardingWizard /><Path /></MemoryRouter>;
 beforeEach(() => { localStorage.clear(); mock.role = 'admin'; mock.state = { activeLocationId: 'a', locations: [{ ...property }] }; mock.update.mockReset().mockResolvedValue(undefined); mock.complete.mockReset().mockResolvedValue(undefined); mock.sendTest.mockReset().mockResolvedValue({ success: true }); });
-const atTryIt = () => { mock.state.locations[0] = { ...property, name: 'Harbour Inn', googlePlaceUrl: 'https://g.page/r/example/review' }; localStorage.setItem('reviewsail:setup:v1:a', '4'); };
+const atStep = (step: string) => { mock.state.locations[0] = { ...property, name: 'Harbour Inn', googlePlaceUrl: 'https://g.page/r/example/review' }; localStorage.setItem('reviewsail:setup:v1:a', step); };
+const atTryIt = () => atStep('4');
+const atBookings = () => atStep('5');
 
 describe('property setup', () => {
   it('saves the persisted timezone and resumes after a reload', async () => {
@@ -40,25 +42,25 @@ describe('property setup', () => {
     expect(mock.update).not.toHaveBeenCalled();
   });
   it('shows final-step errors and lets the user retry', async () => {
-    atTryIt();
+    atBookings();
     mock.complete.mockRejectedValueOnce(new Error('Connection failed. Try again.'));
-    render(content()); fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    render(content()); fireEvent.click(screen.getByRole('button', { name: 'Add my first booking' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Connection failed');
-    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add my first booking' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('/import'));
   });
   it('navigates after the completed form disappears during cache refresh', async () => {
-    atTryIt();
+    atBookings();
     let resolve!: () => void; mock.complete.mockImplementation(() => new Promise<void>(done => { resolve = done; }));
-    const view = render(content()); fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    const view = render(content()); fireEvent.click(screen.getByRole('button', { name: 'Add my first booking' }));
     mock.state.locations[0].onboardingComplete = true; view.rerender(content());
     await act(async () => { resolve(); });
     expect(screen.getByRole('status')).toHaveTextContent('/import');
   });
   it('does not navigate to import for a different property after a pending completion', async () => {
-    atTryIt();
+    atBookings();
     let resolve!: () => void; mock.complete.mockImplementation(() => new Promise<void>(done => { resolve = done; }));
-    const view = render(content()); fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    const view = render(content()); fireEvent.click(screen.getByRole('button', { name: 'Add my first booking' }));
     mock.state = { activeLocationId: 'b', locations: [{ ...property, id: 'b' }] }; view.rerender(content());
     await act(async () => { resolve(); });
     expect(screen.getByRole('status')).toHaveTextContent('/dashboard');
@@ -79,14 +81,17 @@ describe('property setup', () => {
     expect(await screen.findByRole('heading', { name: 'See what your guests get' })).toBeVisible();
     expect(mock.complete).not.toHaveBeenCalled();
   });
-  it('emails the owner a test, then finishes and goes to add guests', async () => {
+  it('emails the owner a test, then moves on to bookings', async () => {
     atTryIt(); render(content());
     expect(screen.getByText(/owner@example\.com/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Email me a test' }));
     expect(await screen.findByText(/Sent\. Check your inbox/)).toBeVisible();
     expect(mock.sendTest).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Email me a test' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Finish and add guests' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('heading', { name: 'How do bookings reach ReviewSail?' })).toBeVisible();
+    expect(mock.complete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add my first booking' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('/import'));
     expect(mock.complete).toHaveBeenCalledWith('a');
   });
@@ -96,6 +101,54 @@ describe('property setup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Email me a test' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('3 test emails today');
     fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    expect(await screen.findByRole('heading', { name: 'How do bookings reach ReviewSail?' })).toBeVisible();
+  });
+  it('says plainly what the host does and what ReviewSail does', () => {
+    atBookings(); render(content());
+    const yours = screen.getByRole('region', { name: 'Your part' });
+    expect(yours).toHaveTextContent('Add each booking before the guest arrives');
+    expect(yours).toHaveTextContent('upload your reservations list');
+    expect(yours).toHaveTextContent('or type one in');
+    const ours = screen.getByRole('region', { name: 'ReviewSail’s part' });
+    expect(ours).toHaveTextContent('Asks how their stay was, after checkout');
+    expect(ours).toHaveTextContent('Reminds them once to review you on Google');
+    expect(ours).toHaveTextContent('Emails you when a guest writes');
+    // Check-ins are off for this property, so they aren't promised.
+    expect(ours).not.toHaveTextContent('during the stay');
+    expect(screen.getByText(/guest name, check-out date, and an email or phone/)).toBeVisible();
+    expect(screen.getByText(/every Monday/)).toBeVisible();
+  });
+  it('promises the check-in only when check-ins are on', () => {
+    atBookings(); mock.state.locations[0].midstayEnabled = true; render(content());
+    expect(screen.getByRole('region', { name: 'ReviewSail’s part' })).toHaveTextContent('Checks in with the guest during the stay');
+    expect(screen.getByText(/still gets the after-checkout messages/)).toBeVisible();
+  });
+  it('records which channel manager the host uses', async () => {
+    atBookings(); render(content());
+    expect(screen.queryByLabelText('Which one?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('I use a channel manager'));
+    fireEvent.change(screen.getByLabelText('Which one?'), { target: { value: 'Smoobu' } });
+    expect(screen.getByText(/Connecting it is coming soon/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Add my first booking' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('/import'));
+    expect(mock.update).toHaveBeenCalledWith('a', { channelManager: 'Smoobu' });
+    expect(mock.complete).toHaveBeenCalledWith('a');
+  });
+  it('lets the host name a channel manager that is not listed', async () => {
+    atBookings(); render(content());
+    fireEvent.click(screen.getByLabelText('I use a channel manager'));
+    fireEvent.change(screen.getByLabelText('Which one?'), { target: { value: 'other' } });
+    fireEvent.change(screen.getByLabelText('Its name'), { target: { value: '  Cloudbeds ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'I’ll do it later' }));
+    await waitFor(() => expect(mock.complete).toHaveBeenCalledWith('a'));
+    expect(mock.update).toHaveBeenCalledWith('a', { channelManager: 'Cloudbeds' });
+    expect(screen.getByRole('status')).toHaveTextContent('/dashboard');
+  });
+  it('saves nothing extra for a host who adds bookings themself', async () => {
+    atBookings(); render(content());
+    fireEvent.click(screen.getByRole('button', { name: 'I’ll do it later' }));
+    await waitFor(() => expect(mock.complete).toHaveBeenCalledWith('a'));
+    expect(mock.update).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('/dashboard');
   });
 });

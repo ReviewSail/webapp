@@ -145,11 +145,11 @@ describe('the manual add-guest form', () => {
 });
 
 describe('the template download', () => {
-  it('offers a template button next to the format guide', () => {
+  it('offers a template button next to the download help', () => {
     render(<SyncGuests />);
 
     expect(screen.getByRole('button', { name: /Download Template/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /CSV Format Guide/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /How to download your list/ })).toBeInTheDocument();
   });
 
   it('generates a real CSV file client-side with no backend call', () => {

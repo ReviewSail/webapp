@@ -157,7 +157,7 @@ export default function SyncGuests() {
         <div>
           <h1 className="text-[28px] font-semibold tracking-tight text-ink">Add guests</h1>
           <p className="text-sm text-ink-muted mt-1">
-            Add guests manually or upload a CSV file to queue review requests.
+            Add each booking before the guest arrives. ReviewSail sends every message after that.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -173,7 +173,7 @@ export default function SyncGuests() {
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 transition-colors"
           >
             <BookOpen size={16} />
-            CSV Format Guide
+            How to download your list
           </button>
         </div>
       </div>
@@ -348,7 +348,7 @@ export default function SyncGuests() {
             <div className="sticky top-0 bg-card border-b border-line px-6 py-4 flex items-center justify-between rounded-t-2xl">
               <h3 className="text-lg font-semibold text-ink flex items-center gap-2">
                 <BookOpen size={20} className="text-brand-500" />
-                CSV Import Format Guide
+                How to download your list
               </h3>
               <button onClick={() => setIsGuideOpen(false)} className="p-1 hover:bg-muted rounded-lg transition-colors">
                 <X size={20} />
@@ -357,7 +357,7 @@ export default function SyncGuests() {
 
             <div className="px-6 py-4 space-y-4">
               <p className="text-sm text-ink-muted">
-                Your CSV file must include column headers. We recognise exports from the major booking platforms and
+                Upload the Excel or CSV file your booking site gives you. We recognise downloads from the major booking platforms and
                 match their columns automatically — but every match is only a suggestion, and you can correct any of
                 them in the import step before anything is saved.
               </p>
@@ -380,13 +380,17 @@ export default function SyncGuests() {
                   onClick={() => toggleSection('booking')}
                   className="w-full flex items-center justify-between px-4 py-3 bg-canvas hover:bg-muted transition-colors"
                 >
-                  <span className="font-medium text-sm text-ink">Booking.com Export</span>
+                  <span className="font-medium text-sm text-ink">From Booking.com</span>
                   {openSection === 'booking' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                 </button>
                 {openSection === 'booking' && (
                   <div className="px-4 py-3 space-y-2 text-sm text-ink-muted">
-                    <p>Export your reservations from Booking.com as CSV and upload directly.</p>
-                    <p className="text-xs text-ink-faint">Supported columns: Guest first name, Guest last name, Email, Phone, Check-out, Check-in</p>
+                    <ol className="list-decimal space-y-1 pl-5">
+                      <li>In your Booking.com extranet, open <strong>Reservations</strong>.</li>
+                      <li>Choose the dates of your upcoming stays, then <strong>Show</strong> and <strong>Download</strong>.</li>
+                      <li>Upload the Excel file here as it is.</li>
+                    </ol>
+                    <p>If the list has no guest emails, open each booking in the extranet, copy the guest’s email, and add them by hand on this page. The forwarding address Booking.com gives you works fine.</p>
                   </div>
                 )}
               </div>
@@ -397,13 +401,13 @@ export default function SyncGuests() {
                   onClick={() => toggleSection('airbnb')}
                   className="w-full flex items-center justify-between px-4 py-3 bg-canvas hover:bg-muted transition-colors"
                 >
-                  <span className="font-medium text-sm text-ink">Airbnb Export</span>
+                  <span className="font-medium text-sm text-ink">From Airbnb</span>
                   {openSection === 'airbnb' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                 </button>
                 {openSection === 'airbnb' && (
                   <div className="px-4 py-3 space-y-2 text-sm text-ink-muted">
-                    <p>Export your reservations from Airbnb as CSV and upload directly.</p>
-                    <p className="text-xs text-ink-faint">Supported columns: First Name, Last Name, Email, Phone Number, Checkout, Check-in</p>
+                    <p>In Airbnb, open <strong>Reservations</strong>, choose <strong>Export</strong>, then download the CSV file and upload it here as it is.</p>
+                    <p>If the list has no guest emails, copy each guest’s contact from the booking in Airbnb and add them by hand on this page.</p>
                   </div>
                 )}
               </div>
