@@ -154,6 +154,25 @@ describe('a CSV with mismatched headers', () => {
   });
 });
 
+describe('Airbnb bookings in any other file', () => {
+  it('marks a stay Airbnb by its email or confirmation code, and says so before import', async () => {
+    const csv = [
+      'First Name,Last Name,Email,Check-out Date,Booking Reference,Reservation Source',
+      'Ada,Lovelace,ada@example.com,2026-12-01,R1,Direct',
+      'Maria,Fernandez,k3x9a@guest.airbnb.com,2026-12-01,R2,Direct',
+      'James,Okafor,james@example.com,2026-12-01,HMKZ9N3RTA,Direct',
+    ].join('\n');
+    const { container } = render(<CsvImportWizard />);
+    await upload(container, csv);
+    fireEvent.click(screen.getByRole('button', { name: /Check \d+ rows?/ }));
+    expect(await screen.findByText(/2 Airbnb stays will be kept for your records, but not messaged\./)).toBeInTheDocument();
+    expect(screen.getByText('2 were marked Airbnb because of an Airbnb email address or confirmation code.')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Import \d+ guests?/ }));
+    await waitFor(() => expect(bulkImport).toHaveBeenCalled());
+    expect(bulkImport.mock.calls[0][0].map((row: { source: string }) => row.source)).toEqual(['direct', 'airbnb', 'airbnb']);
+  });
+});
+
 describe('a recognised Airbnb export', () => {
   it('announces the detection and applies the mapping without asking', async () => {
     const { container } = render(<CsvImportWizard />);

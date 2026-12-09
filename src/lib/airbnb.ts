@@ -8,6 +8,18 @@
  */
 export const isAirbnbStay = (source?: string | null): boolean => (source ?? '').trim().toLowerCase() === 'airbnb';
 
+/** Airbnb's forwarding address, as in a1b2c3@guest.airbnb.com. */
+const AIRBNB_EMAIL = /@([^@\s]+\.)?airbnb\.com$/i;
+/** An Airbnb confirmation code: HM and eight letters or digits, as in HMKZ9N3RTA. */
+const AIRBNB_CODE = /^HM[A-Z0-9]{8}$/i;
+
+/**
+ * A booking made on Airbnb, whatever source the host picked. Same rule as the
+ * database (public.stay_looks_like_airbnb), which stores such a stay as Airbnb.
+ */
+export const looksLikeAirbnb = (email?: string | null, reference?: string | null): boolean =>
+  AIRBNB_EMAIL.test((email ?? '').trim()) || AIRBNB_CODE.test((reference ?? '').trim());
+
 export const AIRBNB_NOTE = 'Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests.';
 
 /** Setup leads with what works, then the limit, then what to do instead. */

@@ -54,16 +54,25 @@ describe('the manual add-guest form', () => {
     expect(addOrder.mock.calls[0][0]).toMatchObject({ source: 'airbnb', locationId: 'loc-1' });
   });
 
-  it('defaults to a direct booking', async () => {
+  it('asks where the guest booked, rather than guessing Direct', async () => {
     render(<SyncGuests />);
+    expect((screen.getByLabelText(/Reservation Source/i) as HTMLSelectElement).value).toBe('');
 
     setField('John', 'Ada');
     setField('Smith', 'Lovelace');
     setField('guest@example.com', 'ada@example.com');
     fireEvent.click(screen.getByRole('button', { name: /Add Guest & Queue Review/ }));
 
-    await waitFor(() => expect(addOrder).toHaveBeenCalled());
-    expect(addOrder.mock.calls[0][0].source).toBe('direct');
+    expect(await screen.findByText('Choose where this guest booked.')).toBeVisible();
+    expect(addOrder).not.toHaveBeenCalled();
+  });
+
+  it('marks the stay Airbnb when the email is an Airbnb forwarding address', async () => {
+    render(<SyncGuests />);
+    fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'direct' } });
+    setField('guest@example.com', 'k3x9a@guest.airbnb.com');
+    expect((screen.getByLabelText(/Reservation Source/i) as HTMLSelectElement).value).toBe('airbnb');
+    expect(screen.getByText('This is an Airbnb email address, so this stay is marked Airbnb.')).toBeVisible();
   });
 
   it('still queues a review request', async () => {
@@ -72,6 +81,7 @@ describe('the manual add-guest form', () => {
     setField('John', 'Ada');
     setField('Smith', 'Lovelace');
     setField('guest@example.com', 'ada@example.com');
+    fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'direct' } });
     fireEvent.click(screen.getByRole('button', { name: /Add Guest & Queue Review/ }));
 
     await waitFor(() => expect(addReviewRequest).toHaveBeenCalledWith('order-1'));

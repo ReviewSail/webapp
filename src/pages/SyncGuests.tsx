@@ -28,7 +28,7 @@ import {
 } from '../lib/csvImport';
 import { localToday } from '../lib/stayDates';
 import { propertyToday } from '../lib/timezones';
-import { AIRBNB_NOTE, isAirbnbStay } from '../lib/airbnb';
+import { AIRBNB_NOTE, isAirbnbStay, looksLikeAirbnb } from '../lib/airbnb';
 
 export default function SyncGuests() {
   const { addCustomer, addOrder, addReviewRequest, activeLocationId, locations } = useReviewSail();
@@ -46,7 +46,8 @@ export default function SyncGuests() {
     phone: '',
     checkoutDate: localToday(),
     checkinDate: '', expectedArrival: '',
-    source: 'direct' as ReservationSource,
+    // Chosen by the host every time: a guessed Direct is how Airbnb stays slip in.
+    source: '' as ReservationSource | '',
   });
   // A stay that began before today misses its check-in; only worth saying when check-ins are on.
   const activeLocation = locations.find(location => location.id === activeLocationId);
@@ -74,7 +75,7 @@ export default function SyncGuests() {
       phone: formData.phone.trim() || null,
       checkoutDate: formData.checkoutDate || null,
       checkinDate: formData.checkinDate || null,
-      source: formData.source,
+      source: formData.source || null,
       raw: {},
     });
 
@@ -88,6 +89,11 @@ export default function SyncGuests() {
     const blocker = issues.find(i => i.level === 'error');
     if (blocker) {
       setFeedback({ type: 'error', message: blocker.message });
+      return false;
+    }
+
+    if (!formData.source) {
+      setFeedback({ type: 'error', message: 'Choose where this guest booked.' });
       return false;
     }
 
@@ -125,7 +131,7 @@ export default function SyncGuests() {
           checkoutDate: formData.checkoutDate,
           checkinDate: formData.checkinDate || undefined,
           expectedArrival: formData.expectedArrival || undefined,
-          source: formData.source,
+          source: formData.source || null,
           status: 'completed',
         });
 
@@ -245,7 +251,7 @@ export default function SyncGuests() {
               <input
                 type="email"
                 value={formData.email}
-                onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                onChange={e => { const email = e.target.value; setFormData(prev => ({ ...prev, email, source: looksLikeAirbnb(email) ? 'airbnb' : prev.source })); }}
                 placeholder="guest@example.com"
                 className="w-full px-3 py-2 border border-line rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-colors"
                 disabled={!activeLocationId}
@@ -310,10 +316,12 @@ export default function SyncGuests() {
                 className="w-full px-3 py-2 border border-line rounded-lg text-sm bg-card focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-colors"
                 disabled={!activeLocationId}
               >
+                <option value="" disabled>Choose where they booked</option>
                 {RESERVATION_SOURCES.map(s => (
                   <option key={s.value} value={s.value}>{s.label}</option>
                 ))}
               </select>
+              {looksLikeAirbnb(formData.email) && <p className="mt-1 text-xs text-ink-muted">This is an Airbnb email address, so this stay is marked Airbnb.</p>}
               {isAirbnbStay(formData.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_NOTE} You don’t need to add Airbnb stays.</p>}
             </div>
 

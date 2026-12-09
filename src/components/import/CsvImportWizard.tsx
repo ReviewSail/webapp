@@ -44,7 +44,7 @@ import {
   type ValidatedRow,
 } from '../../lib/csvImport';
 import { detectPlatform, hasReachableContact, type PlatformDetection } from '../../lib/csvFingerprints';
-import { AIRBNB_NOTE, isAirbnbStay } from '../../lib/airbnb';
+import { AIRBNB_NOTE, isAirbnbStay, looksLikeAirbnb } from '../../lib/airbnb';
 
 type Step = 'upload' | 'map' | 'review' | 'result';
 
@@ -271,7 +271,10 @@ export default function CsvImportWizard() {
       const seen = new Set<string>();
       const mapped = parsed.records.map((record, i) => {
         const row = mapRow(record, mapping, dateFormat, i + 2);
-        return { ...row, source: row.source || fallbackSource };
+        // An Airbnb email or confirmation code means an Airbnb booking, whatever
+        // the file says; the database stores it that way too (lib/airbnb).
+        const spotted = !isAirbnbStay(row.source || fallbackSource) && looksLikeAirbnb(row.email, row.externalReference);
+        return { ...row, source: spotted ? 'airbnb' : row.source || fallbackSource, spottedAirbnb: spotted };
       });
       const blocked = blockedBookingReferences(mapped);
       const rows = mapped.map(mappedRow => {
@@ -328,6 +331,7 @@ export default function CsvImportWizard() {
     upcoming: validated.filter(r => r.issues.some(i => i.level === 'info')).length,
     // Kept for the record, never messaged (lib/airbnb).
     airbnb: importableRows.filter(r => isAirbnbStay(r.source || fallbackSource)).length,
+    spottedAirbnb: importableRows.filter(r => (r as { spottedAirbnb?: boolean }).spottedAirbnb).length,
   }), [validated, excluded, importableRows, fallbackSource]);
 
   const issueGroups = useMemo(() => groupIssues(validated), [validated]);
@@ -708,6 +712,11 @@ export default function CsvImportWizard() {
           {counts.airbnb > 0 && (
             <p className="text-sm text-ink-muted">
               {counts.airbnb} Airbnb {counts.airbnb === 1 ? 'stay' : 'stays'} will be kept for your records, but not messaged. {AIRBNB_NOTE}
+            </p>
+          )}
+          {counts.spottedAirbnb > 0 && (
+            <p className="text-sm text-ink-muted">
+              {counts.spottedAirbnb} {counts.spottedAirbnb === 1 ? 'was' : 'were'} marked Airbnb because of an Airbnb email address or confirmation code.
             </p>
           )}
 
