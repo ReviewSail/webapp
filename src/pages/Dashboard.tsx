@@ -5,14 +5,14 @@ import { useReviewSail } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
 import { isAdmin } from '../lib/roles';
 import { dashboardSummary } from '../lib/dashboardSummary';
-import { friendlySendHour, timezoneCity } from '../lib/timezones';
+import { friendlySendHour, safeTimezone, timezoneCity } from '../lib/timezones';
 import { isUsableReviewUrl } from '../lib/googleReviewUrl';
 import { useToast } from '../components/ui/Toast';
 import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { OnboardingWizard } from '../components/dashboard/OnboardingWizard';
-import { RecentRequestsTable } from '../components/dashboard/RecentRequestsTable';
+import { ComingUp } from '../components/dashboard/ComingUp';
 
 export default function Dashboard() {
   const { role } = useAuth();
@@ -91,16 +91,32 @@ export default function Dashboard() {
       </section>}
 
       {ready && summary.hasActivity && <>
+        {channelsEnabled && paid && <ComingUp key={activeLoc.id} locationId={activeLoc.id} timezone={activeLoc.timezone || 'UTC'} orders={orders} customers={customers} now={now} />}
         <section aria-labelledby="engagement-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="engagement-heading" className="text-lg font-semibold tracking-tight">Your results</h2><span className="text-sm text-ink-muted">Last 30 days</span></div>
-          {/* "Tapped Google" counts the "clicked" event, which only a Google
-              button records (record_google_tap), once per guest. */}
+          {/* One chain, the same guests: those asked in the period, then how many
+              of them wrote to the owner or tapped Google. "Tapped Google" is the
+              "clicked" event, which only a Google button records. */}
           <dl className="mt-5 grid grid-cols-3 gap-3 sm:gap-5">
-            {[['Guests asked', summary.sent], ['Tapped Google', summary.clicked], ['Replied privately', summary.feedback]].map(([label, count]) => <div key={label} className="border-l-2 border-line pl-3 sm:pl-4"><dt className="min-h-10 text-sm text-ink-muted sm:min-h-0">{label}</dt><dd className="tnum mt-1 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{count.toLocaleString()}</dd></div>)}
+            {([['Guests asked', summary.sent, null], ['Wrote to you', summary.replied, summary.sent], ['Tapped Google', summary.clicked, summary.sent]] as const).map(([label, count, of]) => <div key={label} className="border-l-2 border-line pl-3 sm:pl-4">
+              <dt className="min-h-10 text-sm text-ink-muted sm:min-h-0">{label}</dt>
+              <dd className="tnum mt-1 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{count.toLocaleString()}</dd>
+              {of ? <dd className="tnum mt-1 text-xs text-ink-muted">{Math.round((count / of) * 100)}% of guests asked</dd> : null}
+            </div>)}
           </dl>
+          {summary.otherNotes > 0 && <p className="mt-4 text-sm text-ink-muted">Also {summary.otherNotes} {summary.otherNotes === 1 ? 'note' : 'notes'} from your help page and other stays.</p>}
         </section>
-        {summary.latest.length > 0 && <RecentRequestsTable key={activeLocationId} recentRequests={summary.latest} orders={orders} customers={customers} totalLogs={summary.totalInvites} onViewAll={() => navigate('/guests')} timezone={activeLoc.timezone} />}
-        {summary.recognition && <blockquote className="border-l-2 border-brand-300 pl-4 text-sm text-ink-muted"><p className="line-clamp-3 leading-relaxed">“{summary.recognition.feedbackText}”</p><footer className="mt-1 text-xs">Positive guest feedback · {summary.recognition.guestName || 'A guest'}</footer></blockquote>}
+        {summary.latestNotes.length > 0 && <section className="rounded-xl border border-line bg-card" aria-labelledby="latest-heading">
+          <div className="flex items-baseline justify-between gap-3 border-b border-line px-5 py-4 sm:px-6"><h2 id="latest-heading" className="text-lg font-semibold tracking-tight">Latest from guests</h2><Link to="/inbox" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">See all feedback<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link></div>
+          <ul className="divide-y divide-line">{summary.latestNotes.map(note => <li key={note.id} className="px-5 py-4 sm:px-6">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {note.starRating ? <span className="text-sm tracking-wide text-amber-400" role="img" aria-label={`${note.starRating} out of 5 stars`}>{'★'.repeat(note.starRating)}<span className="text-line">{'★'.repeat(Math.max(0, 5 - note.starRating))}</span></span> : null}
+              {!note.isRead && note.kind !== 'rating' ? <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">New</span> : null}
+            </div>
+            <p className="mt-1 line-clamp-2 text-sm text-ink">{note.feedbackText?.trim() ? `“${note.feedbackText.trim()}”` : `Rated your stay ${note.starRating} out of 5`}</p>
+            <p className="mt-1 text-xs text-ink-muted">{note.writer} · {new Intl.DateTimeFormat('en-US', { timeZone: safeTimezone(activeLoc.timezone), month: 'short', day: 'numeric' }).format(new Date(note.createdAt))}</p>
+          </li>)}</ul>
+        </section>}
       </>}
       {ready && admin && !paid && subscriptionStatus !== 'past_due' && <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5"><div><h2 className="text-sm font-medium">{subscriptionStatus === 'canceled' ? 'Resume automated invites' : 'Ready for automated invites?'}</h2><p className="mt-1 text-sm text-ink-muted">Premium Pro includes automatic sending and follow-ups.</p></div><Button variant="secondary" onClick={handleUpgrade} loading={upgrading}>{subscriptionStatus === 'canceled' ? 'Restart Premium Pro' : 'Set up Premium Pro'}</Button></div>}
     </div>

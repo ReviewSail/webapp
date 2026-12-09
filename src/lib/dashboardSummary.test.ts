@@ -22,16 +22,25 @@ describe('property dashboard metrics', () => {
   it('keeps sent invites after opt-out and feedback transitions, excluding QR rows', () => {
     expect(dashboardSummary({ ...base, requests: [{ ...request, status: 'opted_out' }, { ...request, id: 'qr', origin: 'qr' }] }).sent).toBe(1);
   });
-  it('counts an invite only on its first recorded click', () => {
+  it('counts each guest asked once, however often they tapped Google', () => {
     expect(dashboardSummary({ ...base, events: [event('2026-09-01T10:00:00Z'), event('2026-09-02T10:00:00Z')] }).clicked).toBe(1);
-    expect(dashboardSummary({ ...base, events: [event('2026-09-01T10:00:00Z'), event('2026-08-01T10:00:00Z')] }).clicked).toBe(0);
+  });
+  it('never counts more replies or taps than guests asked', () => {
+    // The old page showed 2 asked and 5 replied: help-page notes and earlier
+    // stays were counted as replies. They now get their own line.
+    const old: ReviewRequest = { ...request, id: 'old', sentAt: '2026-07-01T10:00:00Z' };
+    const result = dashboardSummary({ ...base, requests: [request, old],
+      events: [event('2026-09-02T10:00:00Z', 'old')],
+      feedbacks: [feedback, { ...feedback, id: 'again' }, { ...feedback, id: 'qr', requestId: null, createdAt: '2026-09-03T10:00:00Z' },
+        { ...feedback, id: 'late', requestId: 'old', createdAt: '2026-09-04T10:00:00Z' }] });
+    expect(result).toMatchObject({ sent: 1, replied: 1, clicked: 0, otherNotes: 2 });
   });
   it('does not substitute undated clicked status for timestamped activity', () => {
     expect(dashboardSummary({ ...base, requests: [{ ...request, status: 'clicked', sentAt: undefined }] })).toMatchObject({ sent: 0, clicked: 0 });
   });
   it('scopes metrics and attention to the selected property, including QR feedback', () => {
     const result = dashboardSummary({ ...base, orders: [order, { ...order, id: 'other', locationId: 'b' }], requests: [request, { ...request, id: 'other', orderId: 'other' }], events: [event('2026-09-01T10:00:00Z', 'other')], feedbacks: [feedback, { ...feedback, id: 'qr', requestId: null, kind: 'rating', starRating: 5 }, { ...feedback, id: 'other', locationId: 'b' }] });
-    expect(result).toMatchObject({ sent: 1, clicked: 0, feedback: 2, unread: 1 });
+    expect(result).toMatchObject({ sent: 1, clicked: 0, replied: 1, otherNotes: 1, unread: 1 });
   });
   it('does not treat notes as read or read as resolved', () => {
     expect(dashboardSummary({ ...base, feedbacks: [{ ...feedback, managerResponse: 'Internal note' }, { ...feedback, id: 'read', isRead: true }] }).unread).toBe(1);
@@ -41,9 +50,16 @@ describe('property dashboard metrics', () => {
     expect(result).toMatchObject({ queued: 1, missingContact: 1 });
     expect(dashboardSummary({ ...base, requests: [{ ...request, status: 'pending' }], enableSms: true, customers: [{ ...base.customers[0], phone: '+15555550123' }] }).missingContact).toBe(0);
   });
-  it('caps recent activity at five and sorts without mutating requests', () => {
-    const requests = Array.from({ length: 8 }, (_, i) => ({ ...request, id: String(i), sentAt: `2026-09-0${i + 1}T10:00:00Z` }));
-    expect(dashboardSummary({ ...base, requests, events: [event('2026-09-16T10:00:00Z', '0')] }).latest.map(row => row.id)).toEqual(['0', '7', '6', '5', '4']);
-    expect(requests[0].id).toBe('0');
+  it('shows the three latest notes with a name, newest first', () => {
+    const notes = [
+      { ...feedback, id: 'oldest', createdAt: '2026-09-01T00:00:00Z' },
+      { ...feedback, id: 'named', guestName: 'Anna', createdAt: '2026-09-05T00:00:00Z' },
+      { ...feedback, id: 'empty', feedbackText: null, starRating: null, kind: 'recovery' as const, createdAt: '2026-09-09T00:00:00Z' },
+      { ...feedback, id: 'stars', feedbackText: null, starRating: 5, kind: 'rating' as const, createdAt: '2026-09-04T00:00:00Z' },
+      { ...feedback, id: 'nobody', requestId: null, createdAt: '2026-09-03T00:00:00Z' },
+    ];
+    const latest = dashboardSummary({ ...base, feedbacks: notes }).latestNotes;
+    expect(latest.map(note => [note.id, note.writer])).toEqual([['named', 'Anna'], ['stars', 'Test Guest'], ['nobody', 'A guest']]);
+    expect(notes[0].id).toBe('oldest');
   });
 });

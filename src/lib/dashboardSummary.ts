@@ -1,4 +1,5 @@
 import { safeTimezone } from './timezones';
+import { guestDisplayName } from './guestStatus';
 import type { Customer, GuestFeedback, MessageEvent, Order, ReviewRequest } from '../context/ReviewSailContext';
 
 /** Calendar dates in the property's timezone, including today. */
@@ -29,10 +30,8 @@ export function dashboardSummary({ locationId, timezone, orders, requests, event
   const outbound = requests.filter(request => request.origin !== 'qr' && orderMap.has(request.orderId));
   const requestIds = new Set(outbound.map(request => request.id));
   const firstClicks = new Map<string, string>();
-  const activity = new Map<string, number>();
   for (const event of events) {
     if (!requestIds.has(event.requestId) || !Number.isFinite(Date.parse(event.createdAt))) continue;
-    activity.set(event.requestId, Math.max(activity.get(event.requestId) ?? 0, Date.parse(event.createdAt)));
     if (event.eventType !== 'clicked') continue;
     const earlier = firstClicks.get(event.requestId);
     if (!earlier || Date.parse(event.createdAt) < Date.parse(earlier)) firstClicks.set(event.requestId, event.createdAt);
@@ -43,20 +42,34 @@ export function dashboardSummary({ locationId, timezone, orders, requests, event
     return !(enableEmail && customer?.email?.trim()) && !(enableSms && customer?.phone?.trim());
   });
   const locationFeedback = feedbacks.filter(feedback => feedback.locationId === locationId);
-  const latest = [...outbound].sort((a, b) => {
-    const timestamp = (request: ReviewRequest) => Math.max(activity.get(request.id) ?? 0, Date.parse(request.sentAt ?? '') || 0);
-    return timestamp(b) - timestamp(a);
-  }).slice(0, 5);
+  // One chain, the same guests throughout: those asked in the period, and how
+  // many of them wrote or tapped Google (whenever they did). So no later number
+  // can be larger than "asked".
+  const asked = outbound.filter(request => inPeriod(request.sentAt));
+  const askedIds = new Set(asked.map(request => request.id));
+  const fromAsked = (feedback: GuestFeedback) => !!feedback.requestId && askedIds.has(feedback.requestId);
+  // Every request of the property, the help-page ones too, to name who wrote.
+  const requestMap = new Map(requests.filter(request => orderMap.has(request.orderId)).map(request => [request.id, request]));
+  const writerName = (feedback: GuestFeedback): string => {
+    if (feedback.guestName?.trim()) return feedback.guestName.trim();
+    const request = requestMap.get(feedback.requestId ?? '');
+    const customer = request && customerMap.get(orderMap.get(request.orderId)!.customerId);
+    return customer ? guestDisplayName(customer, request.origin) : 'A guest';
+  };
   return {
-    sent: outbound.filter(request => inPeriod(request.sentAt)).length,
-    clicked: [...firstClicks.values()].filter(inPeriod).length,
-    feedback: locationFeedback.filter(feedback => inPeriod(feedback.createdAt)).length,
+    sent: asked.length,
+    replied: new Set(locationFeedback.filter(fromAsked).map(feedback => feedback.requestId)).size,
+    clicked: asked.filter(request => firstClicks.has(request.id)).length,
+    // Notes in the period from the help page, or from guests asked earlier.
+    otherNotes: locationFeedback.filter(feedback => inPeriod(feedback.createdAt) && !fromAsked(feedback)).length,
     unread: locationFeedback.filter(feedback => feedback.kind !== 'rating' && !feedback.isRead).length,
     queued: pending.length,
     missingContact: missingContact.length,
-    latest,
-    totalInvites: outbound.length,
     hasActivity: outbound.length > 0 || locationFeedback.length > 0,
-    recognition: [...locationFeedback].filter(feedback => (feedback.starRating ?? 0) >= 4 && feedback.feedbackText?.trim()).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0],
+    latestNotes: locationFeedback
+      .filter(feedback => feedback.feedbackText?.trim() || feedback.starRating)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .slice(0, 3)
+      .map(feedback => ({ ...feedback, writer: writerName(feedback) })),
   };
 }

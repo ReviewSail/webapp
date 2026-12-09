@@ -6,7 +6,7 @@ import { ToastProvider } from '../components/ui/Toast';
 const fixture = vi.hoisted(() => ({ state: {} as any, role: 'admin' }));
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => fixture.state }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: fixture.role }) }));
-vi.mock('../components/dashboard/RecentRequestsTable', () => ({ RecentRequestsTable: () => <div>Recent invites fixture</div> }));
+vi.mock('../components/dashboard/ComingUp', () => ({ ComingUp: ({ locationId }: { locationId: string }) => <div>Coming up for {locationId}</div> }));
 const show = () => render(<MemoryRouter><ToastProvider><Dashboard /></ToastProvider></MemoryRouter>);
 beforeEach(() => {
   fixture.role = 'admin'; localStorage.clear();
@@ -92,8 +92,36 @@ describe('overview once guests are going through', () => {
     live(); show();
     expect(screen.getByText('Guests asked').nextElementSibling).toHaveTextContent('1');
     expect(screen.getByText('Tapped Google').nextElementSibling).toHaveTextContent('1');
-    expect(screen.getByText('Replied privately').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Wrote to you').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getAllByText('100% of guests asked')).toHaveLength(2);
     expect(screen.queryByText('Invites clicked')).not.toBeInTheDocument();
+    expect(screen.queryByText(/from your help page and other stays/)).not.toBeInTheDocument();
+  });
+
+  it('counts notes that are not replies to an ask on their own line', () => {
+    live(); fixture.state.feedbacks.push({ id: 'qr', locationId: 'a', requestId: null, kind: 'complaint', feedbackText: 'Wifi password?', isRead: true, createdAt: '2026-12-09T08:00:00Z' });
+    show();
+    expect(screen.getByText('Wrote to you').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Also 1 note from your help page and other stays.')).toBeVisible();
+  });
+
+  it('shows what is coming up while sending is on and paid for', () => {
+    live(); const view = show();
+    expect(screen.getByText('Coming up for a')).toBeVisible();
+    view.unmount();
+    fixture.state.locations[0].enableEmail = false; show();
+    expect(screen.queryByText('Coming up for a')).not.toBeInTheDocument();
+  });
+
+  it('shows the latest guest notes with a way to all feedback', () => {
+    live(); fixture.state.feedbacks.push({ id: 'note', locationId: 'a', requestId: 'invite', guestName: 'Anna', kind: 'complaint', feedbackText: 'The sauna was cold.', isRead: false, createdAt: '2026-12-09T08:00:00Z' });
+    show();
+    expect(screen.getByRole('heading', { name: 'Latest from guests' })).toBeVisible();
+    expect(screen.getByText('“The sauna was cold.”')).toBeVisible();
+    expect(screen.getByText(/^Anna ·/)).toBeVisible();
+    expect(screen.getByText('Rated your stay 5 out of 5')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'See all feedback' })).toHaveAttribute('href', '/inbox');
+    expect(screen.queryByText('Recent invites')).not.toBeInTheDocument();
   });
 
   it('says in one short line that sending is on and when', () => {
