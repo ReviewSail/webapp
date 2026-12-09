@@ -31,6 +31,9 @@ describe('overview account states', () => {
     expect(screen.getByLabelText('Property name')).toBeVisible();
     expect(screen.queryByText('Your results')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
+    expect(screen.getByText('Five short steps, about 5 minutes.')).toBeVisible();
+    // The last setup step says when a plan is needed.
+    expect(screen.queryByText(/Automatic sending requires/)).not.toBeInTheDocument();
   });
   it('asks an administrator for a property photo until there is one', () => {
     fixture.state.locations[0].onboardingComplete = true;

@@ -78,7 +78,7 @@ export default function Dashboard() {
     : `${admin ? 'Sending on' : 'Sending set up'} · from ${friendlySendHour(activeLoc.preferredSendHour ?? 10)}, ${timezoneCity(activeLoc.timezone || 'UTC')} time`;
   return (
     <div className="space-y-6 sm:space-y-7">
-      <PageHeader title={ready ? 'Overview' : 'Welcome to ReviewSail'} description={ready ? status : 'Let’s get your property ready for guest feedback.'} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
+      <PageHeader title={ready ? 'Overview' : 'Welcome to ReviewSail'} description={ready ? status : 'Five short steps, about 5 minutes.'} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
       {searchParams.get('access_denied') === 'true' && <Notice tone="caution" title="Access restricted">Ask an administrator for access to that area.</Notice>}
 
       {attention.length > 0 ? <section className="rounded-xl border border-line bg-card px-5 sm:px-6" aria-labelledby="attention-heading">
@@ -88,7 +88,6 @@ export default function Dashboard() {
 
       <OnboardingWizard />
       {showSteps && <GettingStarted items={steps} />}
-      {!ready && admin && !paid && <p className="max-w-[660px] text-sm text-ink-muted">Automatic sending requires Premium Pro. <Link to="/settings?tab=billing" className="font-medium text-brand-700 hover:underline">View plan details</Link> before adding guests.</p>}
 
       {ready && !summary.hasActivity && !showSteps && <section className="max-w-[660px] rounded-xl border border-line bg-card p-6 sm:p-8">
         <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><MessageSquare className="h-5 w-5" aria-hidden="true" /></div>

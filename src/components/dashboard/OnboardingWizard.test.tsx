@@ -193,4 +193,13 @@ describe('property setup', () => {
     expect(screen.queryByText(/until you subscribe/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
   });
+  it('says which of the five steps the host is on', async () => {
+    render(content());
+    expect(screen.getByText('Step 1 of 5 · Property')).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '1');
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to guest link' }));
+    expect(await screen.findByText('Step 2 of 5 · Guest link')).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '2');
+  });
 });

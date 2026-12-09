@@ -3,12 +3,14 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Sidebar } from './Sidebar';
+import { SailMark } from './brand/SailMark';
 import { useReviewSail } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
 import { MapPin, LogOut, Menu, Check, ChevronsUpDown, X, Settings as SettingsIcon } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { isAdmin } from '../lib/roles';
 import { cn } from '../lib/utils';
+import { deferSetup, isFirstSetup, propertyLabel, setupDeferred } from '../lib/setupFocus';
 
 export function Layout() {
   const { locations, activeLocationId, setActiveLocationId } = useReviewSail();
@@ -33,7 +35,43 @@ export function Layout() {
   useEffect(() => { setNavOpen(false); }, [location.pathname, location.search]);
   const initials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'AD';
   const activeLocation = locations.find(item => item.id === activeLocationId);
+  // A new host's first setup gets the whole screen: nothing else in the app has
+  // anything to show yet. "Finish later" brings the normal app back.
+  const [laterFor, setLaterFor] = useState<string | null>(null);
+  const focusedSetup = isAdmin(role) && location.pathname === '/dashboard' && !!activeLocation
+    && !activeLocation.onboardingComplete && isFirstSetup(locations)
+    && laterFor !== activeLocation.id && !setupDeferred(activeLocation.id);
+  const finishLater = () => {
+    if (!activeLocation) return;
+    deferSetup(activeLocation.id);
+    setLaterFor(activeLocation.id);
+  };
   const itemClass = 'flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2.5 text-sm text-ink outline-none transition-colors data-[highlighted]:bg-canvas';
+  const accountMenu = (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild><button className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100" aria-label="Account menu">{initials}</button></DropdownMenu.Trigger>
+      <DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-[14rem] max-w-[90vw] rounded-xl border border-line bg-card p-1 shadow-pop">
+        {user?.email && <div className="border-b border-line px-2.5 py-2"><p className="truncate text-sm font-medium text-ink">{user.email}</p><p className="text-xs text-ink-muted">{isAdmin(role) ? 'Administrator' : 'Staff'}</p></div>}
+        {isAdmin(role) && <DropdownMenu.Item onSelect={() => navigate('/settings?tab=account')} className={itemClass}><SettingsIcon className="h-4 w-4 text-ink-muted" />Account settings</DropdownMenu.Item>}
+        <DropdownMenu.Item disabled={signingOut} onSelect={() => { void signOut(); }} className={itemClass}><LogOut className="h-4 w-4 text-ink-muted" />{signingOut ? 'Signing out…' : 'Sign out'}</DropdownMenu.Item>
+      </DropdownMenu.Content></DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+  const signOutAlert = signOutError && <p role="alert" className="px-4 py-2 text-sm text-critical">{signOutError}</p>;
+  if (focusedSetup) return (
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
+      <a href="#main-content" className="sr-only z-[60] rounded-lg bg-card p-3 text-ink focus:not-sr-only focus:absolute focus:left-4 focus:top-4">Skip to content</a>
+      <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-card px-4 md:px-8">
+        <p className="flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.02em]"><SailMark className="h-7 w-7 shrink-0 text-card" /><span>ReviewSail</span></p>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={finishLater} className="rounded-lg px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink">Finish later</button>
+          {accountMenu}
+        </div>
+      </header>
+      {signOutAlert}
+      <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 md:p-8"><div className="mx-auto max-w-[660px]"><Outlet /></div></main>
+    </div>
+  );
   return (
     <div className="flex h-[100dvh] overflow-hidden bg-canvas text-ink">
       <a href="#main-content" className="sr-only z-[60] rounded-lg bg-card p-3 text-ink focus:not-sr-only focus:absolute focus:left-4 focus:top-4">Skip to content</a>
@@ -53,20 +91,13 @@ export function Layout() {
               </Dialog.Portal>
             </Dialog.Root>
             {locations.length > 1 ? <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild><button className="flex min-w-0 max-w-[65vw] items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-canvas sm:max-w-sm" aria-label="Switch location"><MapPin className="h-4 w-4 shrink-0 text-ink-muted" /><span className="truncate font-medium">{activeLocation?.name ?? 'Select property'}</span><ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" /></button></DropdownMenu.Trigger>
-              <DropdownMenu.Portal><DropdownMenu.Content align="start" sideOffset={6} className="z-50 max-w-[90vw] rounded-xl border border-line bg-card p-1 shadow-pop">{locations.map(item => <DropdownMenu.Item key={item.id} onSelect={() => setActiveLocationId(item.id)} className={itemClass}><Check className={cn('h-4 w-4 shrink-0 text-brand-700', item.id === activeLocationId ? 'opacity-100' : 'opacity-0')} /><span className="truncate">{item.name}</span></DropdownMenu.Item>)}</DropdownMenu.Content></DropdownMenu.Portal>
-            </DropdownMenu.Root> : <p className="truncate text-sm font-semibold">{activeLocation?.name ?? 'ReviewSail'}</p>}
+              <DropdownMenu.Trigger asChild><button className="flex min-w-0 max-w-[65vw] items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-canvas sm:max-w-sm" aria-label="Switch location"><MapPin className="h-4 w-4 shrink-0 text-ink-muted" /><span className="truncate font-medium">{activeLocation ? propertyLabel(activeLocation.name) : 'Select property'}</span><ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" /></button></DropdownMenu.Trigger>
+              <DropdownMenu.Portal><DropdownMenu.Content align="start" sideOffset={6} className="z-50 max-w-[90vw] rounded-xl border border-line bg-card p-1 shadow-pop">{locations.map(item => <DropdownMenu.Item key={item.id} onSelect={() => setActiveLocationId(item.id)} className={itemClass}><Check className={cn('h-4 w-4 shrink-0 text-brand-700', item.id === activeLocationId ? 'opacity-100' : 'opacity-0')} /><span className="truncate">{propertyLabel(item.name)}</span></DropdownMenu.Item>)}</DropdownMenu.Content></DropdownMenu.Portal>
+            </DropdownMenu.Root> : <p className="truncate text-sm font-semibold">{activeLocation ? propertyLabel(activeLocation.name) : 'ReviewSail'}</p>}
           </div>
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild><button className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100" aria-label="Account menu">{initials}</button></DropdownMenu.Trigger>
-            <DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-[14rem] max-w-[90vw] rounded-xl border border-line bg-card p-1 shadow-pop">
-              {user?.email && <div className="border-b border-line px-2.5 py-2"><p className="truncate text-sm font-medium text-ink">{user.email}</p><p className="text-xs text-ink-muted">{isAdmin(role) ? 'Administrator' : 'Staff'}</p></div>}
-              {isAdmin(role) && <DropdownMenu.Item onSelect={() => navigate('/settings?tab=account')} className={itemClass}><SettingsIcon className="h-4 w-4 text-ink-muted" />Account settings</DropdownMenu.Item>}
-              <DropdownMenu.Item disabled={signingOut} onSelect={() => { void signOut(); }} className={itemClass}><LogOut className="h-4 w-4 text-ink-muted" />{signingOut ? 'Signing out…' : 'Sign out'}</DropdownMenu.Item>
-            </DropdownMenu.Content></DropdownMenu.Portal>
-          </DropdownMenu.Root>
+          {accountMenu}
         </header>
-        {signOutError && <p role="alert" className="px-4 py-2 text-sm text-critical">{signOutError}</p>}
+        {signOutAlert}
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 md:p-8"><div className="mx-auto max-w-6xl"><Outlet /></div></main>
       </div>
     </div>

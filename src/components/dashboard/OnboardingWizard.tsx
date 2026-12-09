@@ -2,7 +2,7 @@ import { CheckinSettings, type ScheduleMode } from '../settings/CheckinSettings'
 import PropertyQrCard from '../import/PropertyQrCard';
 import { PropertyPhotoField } from '../settings/PropertyPhotoField';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, Check, ExternalLink, Mail } from 'lucide-react';
+import { ArrowRight, ExternalLink, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useReviewSail, type Location } from '../../context/ReviewSailContext';
 import { useAuth } from '../../context/AuthContext';
@@ -166,11 +166,14 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
   const hasGoogleLink = !['empty', 'invalid'].includes(assessment.kind);
   return (
     <section className="max-w-[660px] overflow-hidden rounded-xl border border-line bg-card" aria-label="Property setup">
-      <ol className="grid grid-cols-3 gap-2 sm:grid-cols-5 border-b border-line px-4 py-4 sm:px-6" aria-label="Setup progress">
-        {STEPS.map((label, i) => <li key={label} aria-current={step === i + 1 ? 'step' : undefined} className={cn('flex items-center gap-1.5 text-xs sm:text-sm', step === i + 1 ? 'font-semibold text-brand-700' : 'text-ink-muted')}>
-          {i + 1 < step ? <Check className="h-3.5 w-3.5 shrink-0" aria-label="Completed" /> : <span className="tnum">{i + 1}.</span>}{label}
-        </li>)}
-      </ol>
+      {/* One line and a bar rather than five labels, which read as tabs. */}
+      <div className="border-b border-line px-5 py-4 sm:px-6">
+        <p className="text-sm font-medium text-ink-muted">Step {step} of {STEPS.length} · {STEPS[step - 1]}</p>
+        <div role="progressbar" aria-label="Setup progress" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step}
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
+          <div className="h-full rounded-full bg-brand-700 transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(step / STEPS.length) * 100}%` }} />
+        </div>
+      </div>
       <form onSubmit={save} className="p-5 sm:p-6" aria-busy={saving}>
         <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight text-ink">{labels[step - 1][0]}</h2>
         <p className="mt-1 text-sm text-ink-muted">{labels[step - 1][1]}</p>
