@@ -50,7 +50,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center font-medium transition-colors [@media(pointer:coarse)]:min-h-11',
+        'inline-flex shrink-0 items-center justify-center font-medium transition-colors pointer-coarse:min-h-11',
         'disabled:pointer-events-none disabled:opacity-50',
         variants[variant],
         sizes[size],

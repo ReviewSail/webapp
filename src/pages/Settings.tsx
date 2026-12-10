@@ -341,7 +341,7 @@ export default function SettingsPage() {
                       href={googleAssessment.normalized}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-2 text-xs text-brand-600 hover:text-brand-700 inline-flex items-center space-x-1"
+                      className="mt-2 text-xs text-brand-600 hover:text-brand-700 inline-flex items-center space-x-1 pointer-coarse:min-h-11"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       <span>Preview what guests see</span>
@@ -378,7 +378,7 @@ export default function SettingsPage() {
                     max={23}
                     value={sendHour}
                     onChange={(e) => setSendHour(Number(e.target.value))}
-                    className="w-full accent-indigo-600"
+                    className="w-full accent-indigo-600 pointer-coarse:h-11"
                   />
                   <div className="flex justify-between text-[10px] text-ink-faint mt-1">
                     <span>00:00</span>
@@ -416,7 +416,7 @@ export default function SettingsPage() {
                     <button
                       type="button" role="switch" aria-checked={enableEmail} aria-label="Email"
                       onClick={() => setEnableEmail(!enableEmail)}
-                      className={`relative w-9 h-5 rounded-full transition-colors ${
+                      className={`relative w-9 h-5 rounded-full transition-colors after:absolute after:-inset-3 ${
                         enableEmail ? 'bg-brand-600' : 'bg-line'
                       }`}
                     >
@@ -433,7 +433,7 @@ export default function SettingsPage() {
                     <button
                       type="button" role="switch" aria-checked={enableSms} aria-label="Text messages (SMS)"
                       onClick={() => setEnableSms(!enableSms)}
-                      className={`relative w-9 h-5 rounded-full transition-colors ${
+                      className={`relative w-9 h-5 rounded-full transition-colors after:absolute after:-inset-3 ${
                         enableSms ? 'bg-brand-600' : 'bg-line'
                       }`}
                     >
@@ -523,7 +523,7 @@ export default function SettingsPage() {
               <h2 className="text-lg font-bold text-ink">Your properties</h2>
               {locations.length > 0 && !showAddLocation && (
                 <button type="button" onClick={() => setShowAddLocation(true)}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">
                   <Plus className="h-4 w-4" aria-hidden="true" />Add another property
                 </button>
               )}
@@ -559,14 +559,14 @@ export default function SettingsPage() {
                       {loc.id !== activeLocationId && (
                         <button
                           onClick={() => setActiveLocationId(loc.id)}
-                          className="text-xs text-brand-600 hover:text-brand-800 font-semibold"
+                          className="text-xs text-brand-600 hover:text-brand-800 font-semibold pointer-coarse:min-h-11 pointer-coarse:px-2"
                         >
                           Switch
                         </button>
                       )}
                       <button
                         onClick={() => handleDeleteLocation(loc.id)}
-                        className="p-1.5 hover:bg-critical-soft rounded-lg text-ink-faint hover:text-critical transition-colors"
+                        className="p-1.5 hover:bg-critical-soft rounded-lg text-ink-faint hover:text-critical transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                         title="Delete location"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -748,7 +748,7 @@ export default function SettingsPage() {
             </div>
             <button
               onClick={() => handleDigestChange(!digestEnabled)}
-              className={`relative w-9 h-5 rounded-full transition-colors ${
+              className={`relative w-9 h-5 rounded-full transition-colors after:absolute after:-inset-3 ${
                 digestEnabled ? 'bg-brand-600' : 'bg-line'
               }`}
             >

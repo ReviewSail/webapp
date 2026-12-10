@@ -26,7 +26,7 @@ export function TabNav({ tabs, active, onChange }: TabNavProps) {
             aria-selected={active === key}
             onClick={() => onChange(key)}
             className={cn(
-              'flex shrink-0 items-center gap-2 border-b-2 px-1 pb-2.5 text-sm font-medium transition-colors',
+              'flex shrink-0 items-center gap-2 border-b-2 px-1 pb-2.5 text-sm font-medium transition-colors pointer-coarse:min-h-11',
               active === key
                 ? 'border-brand-600 text-brand-700'
                 : 'border-transparent text-ink-muted hover:text-ink'

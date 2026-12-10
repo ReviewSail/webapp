@@ -56,7 +56,7 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
           <h3 className="text-lg font-bold text-ink">Guest Details</h3>
           <button
             onClick={onClose}
-            className="p-1.5 hover:bg-muted rounded-lg transition-colors"
+            className="p-1.5 hover:bg-muted rounded-lg transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             aria-label="Close guest details"
           >
             <X className="h-5 w-5 text-ink-faint" />

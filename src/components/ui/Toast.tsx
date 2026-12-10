@@ -113,7 +113,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 <span className="flex-1">{t.message}</span>
                 <button
                   onClick={() => dismiss(t.id)}
-                  className="shrink-0 opacity-50 hover:opacity-100 transition-opacity"
+                  className="shrink-0 opacity-50 hover:opacity-100 transition-opacity pointer-coarse:-m-3.5 pointer-coarse:p-3.5"
                   aria-label="Dismiss"
                 >
                   <X className="h-4 w-4" />

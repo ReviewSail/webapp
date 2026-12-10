@@ -155,7 +155,7 @@ export function CheckinSettings(p: Props) {
               A Friday arrival, staying
               <select
                 aria-label="Example stay length"
-                className="rounded border border-line bg-canvas px-2 py-1 text-ink"
+                className="rounded border border-line bg-canvas px-2 py-1 text-ink pointer-coarse:min-h-11"
                 value={nights}
                 onChange={(e) => setNights(Number(e.target.value))}
               >
@@ -182,7 +182,7 @@ export function CheckinSettings(p: Props) {
             </p>
             {p.onEditWording ? (
               <button type="button" onClick={p.onEditWording}
-                className="mt-2 text-xs font-medium text-brand-700 hover:underline">
+                className="mt-2 text-xs font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">
                 Change the wording
               </button>
             ) : (

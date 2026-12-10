@@ -101,7 +101,7 @@ function InviteForUser({ token }: { token: string }) {
             <Panel tone="error" title="Invite not accepted" body={error || ''} />
             <Link
               to="/dashboard"
-              className="block text-center text-sm font-semibold text-brand-600 hover:text-brand-700"
+              className="block text-center text-sm font-semibold text-brand-600 hover:text-brand-700 pointer-coarse:py-3"
             >
               Go to ReviewSail
             </Link>

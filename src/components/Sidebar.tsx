@@ -151,7 +151,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         </div>
       )}
 
-      <details className="px-5 py-3 text-xs text-white/70"><summary className="cursor-pointer py-1">About ReviewSail</summary><BuildStamp /></details>
+      <details className="px-5 py-3 text-xs text-white/70"><summary className="cursor-pointer py-1 pointer-coarse:py-3.5">About ReviewSail</summary><BuildStamp /></details>
     </div>
   );
 }

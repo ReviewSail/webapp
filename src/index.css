@@ -244,6 +244,23 @@
   }
 }
 
+/*
+ * iPhone Safari zooms the whole page in when a field with text under 16px is
+ * tapped, and the owner has to pinch back out. Fields are styled one by one
+ * across the app, and the sign-in form comes from @supabase/auth-ui-react, so a
+ * class on each field would miss some and every new field would have to
+ * remember it. Touch screens only: with a mouse the fields keep their 14px
+ * text. !important because a text-sm or text-xs class on a field would
+ * otherwise win.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -187,7 +187,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
               <label htmlFor={editingTimezone ? 'onboarding-tz' : undefined} className="text-sm text-ink-muted">Property timezone</label>
               {editingTimezone ? <select id="onboarding-tz" value={timezone} onChange={event => { setTimezone(event.target.value); setEditingTimezone(false); }} className={inputClass}>
                 {[...new Set([timezone, ...TIMEZONES])].map(zone => <option key={zone} value={zone}>{friendlyTimezone(zone)}</option>)}
-              </select> : <button type="button" onClick={() => setEditingTimezone(true)} className="rounded-md py-1 text-left text-sm font-medium text-brand-700 hover:underline" aria-label={`Change property timezone: ${friendlyTimezone(timezone)}`}>{friendlyTimezone(timezone)} · Change</button>}
+              </select> : <button type="button" onClick={() => setEditingTimezone(true)} className="rounded-md py-1 text-left text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11" aria-label={`Change property timezone: ${friendlyTimezone(timezone)}`}>{friendlyTimezone(timezone)} · Change</button>}
             </div>
             <PropertyPhotoField property={{ id: location.id, name: name.trim() || 'Your property', photoUrl: location.photoUrl }} />
             <label className="block text-sm font-medium">Host contact email<input required type="email" className={inputClass} value={contact} onChange={e=>setContact(e.target.value)} /></label>
@@ -195,8 +195,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
           {step === 2 && <>
             <div className="space-y-1.5"><label htmlFor="onboarding-google" className="block text-sm font-medium text-ink">Google review link (optional)</label><input id="onboarding-google" value={googleUrl} onChange={event => setGoogleUrl(event.target.value)} placeholder="https://g.page/r/…/review" className={inputClass} aria-invalid={assessment.kind === 'invalid' || !!error} aria-describedby={error ? 'setup-error' : undefined} /></div>
             {googleUrl.trim() && assessment.message && <p className={cn('text-sm', assessment.opensReviewComposer ? 'text-positive' : assessment.kind === 'invalid' ? 'text-critical' : 'text-ink-muted')}>{assessment.message}</p>}
-            {assessment.normalized && !['empty', 'invalid'].includes(assessment.kind) && <a href={assessment.normalized} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">Preview what guests see <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>}
-            <details className="text-sm text-ink-muted"><summary className="cursor-pointer font-medium text-ink">How to get this link</summary><div className="mt-3 rounded-xl border border-line bg-canvas p-4 leading-relaxed"><ReviewLinkSteps /></div></details>
+            {assessment.normalized && !['empty', 'invalid'].includes(assessment.kind) && <a href={assessment.normalized} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">Preview what guests see <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>}
+            <details className="text-sm text-ink-muted"><summary className="cursor-pointer font-medium text-ink pointer-coarse:py-3">How to get this link</summary><div className="mt-3 rounded-xl border border-line bg-canvas p-4 leading-relaxed"><ReviewLinkSteps /></div></details>
             <PropertyQrCard locationId={location.id} locationName={name} publicHelpSlug={location.publicHelpSlug} />
           </>}
           {step === 3 && <CheckinSettings enabled={enabled} setEnabled={setEnabled} mode={mode} setMode={setMode}

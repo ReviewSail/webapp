@@ -359,7 +359,7 @@ export default function SyncGuests() {
         }`}>
           {feedback.type === 'success' ? <CheckCircle size={18} className="mt-0.5 shrink-0" /> : <AlertCircle size={18} className="mt-0.5 shrink-0" />}
           <span>{feedback.message}</span>
-          <button onClick={() => setFeedback(null)} className="ml-auto shrink-0 hover:opacity-70">
+          <button onClick={() => setFeedback(null)} className="ml-auto shrink-0 hover:opacity-70 pointer-coarse:-m-3.5 pointer-coarse:p-3.5" aria-label="Dismiss">
             <X size={16} />
           </button>
         </div>
@@ -367,7 +367,7 @@ export default function SyncGuests() {
 
       {/* Airbnb guests are never messaged (lib/airbnb): what the host can do instead. */}
       <details className="rounded-xl border border-line bg-card px-6 py-4">
-        <summary className="cursor-pointer text-sm font-semibold text-ink">Airbnb guests</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-ink pointer-coarse:py-3">Airbnb guests</summary>
         <div className="mt-3 space-y-3 text-sm text-ink-muted">
           <p>{AIRBNB_NOTE} You don’t need to add Airbnb stays. Message those guests in Airbnb instead:</p>
           <AirbnbMessages locationName={activeLocation?.name || ''} />
@@ -387,7 +387,7 @@ export default function SyncGuests() {
                 <BookOpen size={20} className="text-brand-500" />
                 How to download your list
               </h3>
-              <button onClick={() => setIsGuideOpen(false)} className="p-1 hover:bg-muted rounded-lg transition-colors">
+              <button onClick={() => setIsGuideOpen(false)} className="p-1 hover:bg-muted rounded-lg transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11">
                 <X size={20} />
               </button>
             </div>
@@ -400,7 +400,7 @@ export default function SyncGuests() {
               </p>
               <button
                 onClick={handleDownloadTemplate}
-                className="inline-flex items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700"
+                className="inline-flex items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700 pointer-coarse:min-h-11"
               >
                 <Download size={15} />
                 Download a blank template with example rows

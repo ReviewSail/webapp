@@ -57,7 +57,7 @@ export function Notice({ tone = 'info', title, children, action, onDismiss, icon
           {onDismiss && (
             <button
               onClick={onDismiss}
-              className="-mr-1 rounded-md p-1 text-ink-faint transition-colors hover:bg-black/5 hover:text-ink-muted"
+              className="-mr-1 rounded-md p-1 text-ink-faint transition-colors hover:bg-black/5 hover:text-ink-muted pointer-coarse:-m-3.5 pointer-coarse:p-3.5"
               aria-label={`Dismiss: ${title}`}
             >
               <X className="h-4 w-4" />

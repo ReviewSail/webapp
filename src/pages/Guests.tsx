@@ -104,7 +104,7 @@ export default function Guests() {
         }
       />
 
-      {contactFilter && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-caution-soft px-4 py-3 text-sm text-caution"><span>Guests waiting to send who have no email or phone</span><button className="font-medium underline" onClick={() => setSearchParams({})}>Show all guests</button></div>}
+      {contactFilter && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-caution-soft px-4 py-3 text-sm text-caution"><span>Guests waiting to send who have no email or phone</span><button className="font-medium underline pointer-coarse:min-h-11" onClick={() => setSearchParams({})}>Show all guests</button></div>}
       {/* Search only earns its place once the list is long. */}
       {(locationCustomerIds.size > SEARCH_FROM || search) && <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-faint" />
@@ -168,7 +168,7 @@ export default function Guests() {
                     <div className="space-y-1 text-xs text-ink-muted">
                       {customer.email && <div className="flex items-center gap-1.5"><Mail className="h-3 w-3" aria-hidden="true" /><span>{customer.email}</span></div>}
                       {customer.phone && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <a href={'tel:' + customer.phone} className="inline-flex min-h-8 items-center gap-1.5 hover:text-brand-700"><Phone className="h-3 w-3" aria-hidden="true" /><span>{customer.phone}</span></a>
+                        <a href={'tel:' + customer.phone} className="inline-flex min-h-8 pointer-coarse:min-h-11 items-center gap-1.5 hover:text-brand-700"><Phone className="h-3 w-3" aria-hidden="true" /><span>{customer.phone}</span></a>
                         <WhatsAppLink phone={customer.phone} className="min-h-8 gap-1 text-xs" />
                       </div>}
                       {!customer.email && !customer.phone && <span className="text-ink-faint">No email or phone</span>}
@@ -178,7 +178,7 @@ export default function Guests() {
                   <td className="whitespace-nowrap px-5 py-4 text-sm text-ink-muted">{formatInviteTime(status?.lastActivity, timezone)}</td>
                   <td className="whitespace-nowrap px-5 py-4 text-right">
                     {request && <button type="button" onClick={() => handleOpenDrawer(request.id)} aria-label={`View details for ${name}`}
-                      className="rounded-lg p-1.5 text-ink-faint transition-colors hover:bg-muted hover:text-ink-muted"><Eye className="h-4 w-4" aria-hidden="true" /></button>}
+                      className="rounded-lg p-1.5 text-ink-faint transition-colors hover:bg-muted hover:text-ink-muted pointer-coarse:min-h-11 pointer-coarse:min-w-11"><Eye className="h-4 w-4" aria-hidden="true" /></button>}
                   </td>
                 </tr>
               ))}

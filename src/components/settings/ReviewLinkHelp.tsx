@@ -71,7 +71,7 @@ export function ReviewLinkField({ htmlFor, children }: { htmlFor: string; childr
           // dark. The focus ring hugs the pill rather than floating around it.
           // On touch screens the pill grows to 36px tall with 14px text, so a
           // finger finds it easily; with a mouse it stays a small 24px chip.
-          className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-xs font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:pl-2.5 [@media(pointer:coarse)]:pr-3.5 [@media(pointer:coarse)]:text-sm ${
+          className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-xs font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 pointer-coarse:min-h-9 pointer-coarse:pl-2.5 pointer-coarse:pr-3.5 pointer-coarse:text-sm ${
             open ? 'border-brand-600 bg-brand-600 text-white' : 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'}`}>
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
           {HELP_TITLE}

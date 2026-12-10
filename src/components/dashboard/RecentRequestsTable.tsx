@@ -97,7 +97,7 @@ export function RecentRequestsTable({
       <div className="overflow-hidden rounded-xl border border-line bg-card">
         <div className="flex items-baseline justify-between gap-3 border-b border-line px-5 py-4">
           <h2 className="text-lg font-semibold tracking-tight text-ink">Recent invites</h2>
-          {onViewAll ? <button type="button" onClick={onViewAll} className="text-sm font-medium text-brand-700 hover:underline">View all guests →</button> : <span className="tnum text-xs text-ink-muted">{totalLogs.toLocaleString()} total</span>}
+          {onViewAll ? <button type="button" onClick={onViewAll} className="text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">View all guests →</button> : <span className="tnum text-xs text-ink-muted">{totalLogs.toLocaleString()} total</span>}
         </div>
 
         <ul className="divide-y divide-line lg:hidden" aria-label="Recent invites">
@@ -162,7 +162,7 @@ export function RecentRequestsTable({
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => handleOpenDrawer(req.id)}
-                          className="rounded-lg p-1.5 text-ink-faint transition-colors hover:bg-line/50 hover:text-ink"
+                          className="rounded-lg p-1.5 text-ink-faint transition-colors hover:bg-line/50 hover:text-ink pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                           title="View details"
                           aria-label={`View details for ${customer?.firstName || 'guest'}`}
                         >
@@ -176,7 +176,7 @@ export function RecentRequestsTable({
                           <button
                             onClick={() => handleResend(req.id)}
                             disabled={isSending || isSuccess}
-                            className="rounded-lg p-1.5 text-ink-faint transition-colors hover:bg-line/50 hover:text-ink disabled:opacity-50"
+                            className="rounded-lg p-1.5 text-ink-faint transition-colors hover:bg-line/50 hover:text-ink pointer-coarse:min-h-11 pointer-coarse:min-w-11 disabled:opacity-50"
                             title="Resend invite"
                           >
                             {isSending ? (

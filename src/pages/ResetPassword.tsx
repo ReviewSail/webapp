@@ -111,7 +111,7 @@ export default function ResetPassword() {
             Your password has been changed successfully. Sign out of this browser and return to sign in with your new password.
           </p>
           {error && <p role="alert" className="text-critical text-sm">{error}</p>}
-          <button type="button" disabled={submitting} onClick={() => { void finish(); }} className="text-brand-600 underline disabled:opacity-50">
+          <button type="button" disabled={submitting} onClick={() => { void finish(); }} className="text-brand-600 underline disabled:opacity-50 pointer-coarse:min-h-11">
             {submitting ? 'Signing out…' : 'Return to sign in'}
           </button>
         </div>
@@ -211,7 +211,7 @@ export default function ResetPassword() {
             </button>
           </div>
         </form>
-        <button type="button" disabled={submitting} onClick={() => passwordRecovery.clear()} className="text-brand-600 underline text-sm">
+        <button type="button" disabled={submitting} onClick={() => passwordRecovery.clear()} className="text-brand-600 underline text-sm pointer-coarse:min-h-11">
           Request a fresh reset link
         </button>
       </div>
@@ -260,7 +260,7 @@ function RequestPasswordReset() {
             </button>
           </form>
         )}
-        <Link to="/login" className="block text-sm text-brand-600 underline">Back to sign in</Link>
+        <Link to="/login" className="block text-sm text-brand-600 underline pointer-coarse:py-3">Back to sign in</Link>
       </div>
     </div>
   );
