@@ -11,6 +11,7 @@ import { supabase } from '../integrations/supabase/client';
 import { isAdmin } from '../lib/roles';
 import { cn } from '../lib/utils';
 import { deferSetup, isFirstSetup, propertyLabel, setupDeferred } from '../lib/setupFocus';
+import { PropertyClock } from './PropertyClock';
 
 export function Layout() {
   const { locations, activeLocationId, setActiveLocationId } = useReviewSail();
@@ -90,10 +91,13 @@ export function Layout() {
                 </Dialog.Content>
               </Dialog.Portal>
             </Dialog.Root>
+            <div className="flex min-w-0 flex-col">
             {locations.length > 1 ? <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild><button className="flex min-w-0 max-w-[65vw] items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-canvas sm:max-w-sm" aria-label="Switch location"><MapPin className="h-4 w-4 shrink-0 text-ink-muted" /><span className="truncate font-medium">{activeLocation ? propertyLabel(activeLocation.name) : 'Select property'}</span><ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" /></button></DropdownMenu.Trigger>
+              <DropdownMenu.Trigger asChild><button className="flex min-w-0 max-w-[65vw] items-center gap-2 rounded-lg px-2 py-1 text-sm transition-colors hover:bg-canvas sm:max-w-sm" aria-label="Switch location"><MapPin className="h-4 w-4 shrink-0 text-ink-muted" /><span className="truncate font-medium">{activeLocation ? propertyLabel(activeLocation.name) : 'Select property'}</span><ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" /></button></DropdownMenu.Trigger>
               <DropdownMenu.Portal><DropdownMenu.Content align="start" sideOffset={6} className="z-50 max-w-[90vw] rounded-xl border border-line bg-card p-1 shadow-pop">{locations.map(item => <DropdownMenu.Item key={item.id} onSelect={() => setActiveLocationId(item.id)} className={itemClass}><Check className={cn('h-4 w-4 shrink-0 text-brand-700', item.id === activeLocationId ? 'opacity-100' : 'opacity-0')} /><span className="truncate">{propertyLabel(item.name)}</span></DropdownMenu.Item>)}</DropdownMenu.Content></DropdownMenu.Portal>
             </DropdownMenu.Root> : <p className="truncate text-sm font-semibold">{activeLocation ? propertyLabel(activeLocation.name) : 'ReviewSail'}</p>}
+            {activeLocation && <div className={locations.length > 1 ? 'px-2' : undefined}><PropertyClock timezone={activeLocation.timezone} /></div>}
+            </div>
           </div>
           {accountMenu}
         </header>

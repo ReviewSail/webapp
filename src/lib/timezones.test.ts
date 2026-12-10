@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { propertyToday, setupTimezone } from './timezones';
-
-describe('setupTimezone', () => {
-  it('uses the host’s own zone while the property still has the UTC it was created with', () => {
-    expect(setupTimezone('UTC', 'Europe/Stockholm')).toBe('Europe/Stockholm');
-    expect(setupTimezone('', 'Europe/Stockholm')).toBe('Europe/Stockholm');
-    expect(setupTimezone(undefined, 'Europe/Stockholm')).toBe('Europe/Stockholm');
-  });
-  it('keeps a zone the host already chose', () => {
-    expect(setupTimezone('America/Los_Angeles', 'Europe/Stockholm')).toBe('America/Los_Angeles');
-  });
-});
+import { propertyToday } from './timezones';
 
 describe('propertyToday', () => {
   it('is the property’s calendar day, stored as midnight UTC like every other stay', () => {

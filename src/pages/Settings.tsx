@@ -4,7 +4,8 @@ import { OwnerFeedbackAlerts } from '../components/dashboard/OwnerFeedbackAlerts
 import { ReviewLinkField } from '../components/settings/ReviewLinkHelp';
 import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
-import { TIMEZONES, browserTimezone, formatHourInZone } from '../lib/timezones';
+import { formatHourInZone } from '../lib/timezones';
+import { PropertyLocationPicker } from '../components/settings/PropertyLocationPicker';
 import { analyzeSms, previewSms } from '../lib/smsSegments';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useReviewSail, type Location } from '../context/ReviewSailContext';
@@ -63,7 +64,8 @@ function savedForm(loc: Location) {
   return {
     googleUrl: loc.googlePlaceUrl || '',
     sendHour: loc.preferredSendHour ?? 10,
-    timezone: loc.timezone || browserTimezone(),
+    // UTC means no one has said where the property is; the host's own zone is no guess at that.
+    timezone: loc.timezone || 'UTC',
     enableEmail: loc.enableEmail ?? true,
     enableSms: loc.enableSms ?? true,
     senderName: loc.smsSenderName ?? '',
@@ -135,7 +137,8 @@ export default function SettingsPage() {
   );
   const [googleUrl, setGoogleUrl] = useState(activeLoc?.googlePlaceUrl || '');
   const [sendHour, setSendHour] = useState(activeLoc?.preferredSendHour ?? 10);
-  const [timezone, setTimezone] = useState(activeLoc?.timezone || browserTimezone());
+  const [timezone, setTimezone] = useState(activeLoc?.timezone || 'UTC');
+  const [zonePending, setZonePending] = useState(false);
   const [enableEmail, setEnableEmail] = useState(activeLoc?.enableEmail ?? true);
   const [enableSms, setEnableSms] = useState(activeLoc?.enableSms ?? true);
   const [senderName, setSenderName] = useState(activeLoc?.smsSenderName ?? '');
@@ -270,6 +273,10 @@ export default function SettingsPage() {
     }
     if (!senderNameOk) {
       toast.error('Fix the text sender name first.');
+      return;
+    }
+    if (zonePending) {
+      toast.error('Choose the time zone the property is in.');
       return;
     }
     try {
@@ -412,19 +419,9 @@ export default function SettingsPage() {
                   </ReviewLinkField>
                 </div>
                 <div>
-                  <label htmlFor="property-timezone" className="block text-xs font-bold text-ink mb-1">Property Timezone</label>
-                  <select
-                    id="property-timezone"
-                    value={timezone}
-                    onChange={(e) => setTimezone(e.target.value)}
-                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
-                  >
-                    {[...new Set([timezone, ...TIMEZONES])].map(tz => (
-                      <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>
-                    ))}
-                  </select>
+                  <PropertyLocationPicker timezone={timezone} onChange={setTimezone} onPendingChange={setZonePending} />
                   <p className="text-[10px] text-ink-faint mt-1">
-                    Every message goes out on this local time.
+                    Every message goes out on the property’s local time.
                   </p>
                 </div>
               </SettingsGroup>

@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
 import { CheckinSettings, type ScheduleMode } from './CheckinSettings';
 
-function Panel(props: { on?: boolean; mode?: ScheduleMode; wording?: string; onEditWording?: () => void; legacyDay?: number }) {
+function Panel(props: { on?: boolean; mode?: ScheduleMode; wording?: string; onEditWording?: () => void; legacyDay?: number; timezone?: string; deviceZone?: string }) {
   const [enabled, setEnabled] = useState(props.on ?? true);
   const [mode, setMode] = useState<ScheduleMode>(props.mode ?? 'both');
   const [arrival, setArrival] = useState('16:00');
   return <CheckinSettings enabled={enabled} setEnabled={setEnabled} mode={mode} setMode={setMode}
-    arrival={arrival} setArrival={setArrival} timezone="America/New_York" legacyDay={props.legacyDay ?? 2} legacyHour={10}
+    arrival={arrival} setArrival={setArrival} timezone={props.timezone ?? 'America/New_York'} deviceZone={props.deviceZone ?? 'America/New_York'}
+    legacyDay={props.legacyDay ?? 2} legacyHour={10}
     locationName="Harbour Inn" checkinWording={props.wording} onEditWording={props.onEditWording} />;
 }
 
@@ -40,6 +41,12 @@ it('says the rules in plain words', () => {
   expect(screen.getByText(/If a booking has its own arrival time, that’s used instead\./)).toBeVisible();
   expect(screen.getByText(/Times are New York time\./)).toBeVisible();
   expect(screen.queryByText(/scheduled run|takes precedence/)).not.toBeInTheDocument();
+});
+
+it('says how far the property’s times are from the host’s own', () => {
+  // Neither zone changes its clocks, so this holds all year.
+  render(<Panel timezone="Asia/Tokyo" deviceZone="Asia/Kolkata" />);
+  expect(screen.getByText(/Times are Tokyo time \(3 hours 30 minutes ahead of you\)\./)).toBeVisible();
 });
 
 it('shows one example stay, with nothing to set', () => {

@@ -57,3 +57,9 @@ it('leaves an account that already finished a property in the normal app', () =>
   expect(screen.getAllByText('Side menu').length).toBeGreaterThan(0);
   expect(screen.queryByRole('button', { name: 'Finish later' })).not.toBeInTheDocument();
 });
+it('shows the time at the property under its name', () => {
+  mock.locations = [{ id: 'a', name: 'Harbour Inn', onboardingComplete: true, timezone: 'Europe/Stockholm' }];
+  show();
+  expect(screen.getByText('Harbour Inn')).toBeVisible();
+  expect(screen.getByText(/^\d{1,2}:\d{2} [AP]M in Stockholm$/)).toBeVisible();
+});

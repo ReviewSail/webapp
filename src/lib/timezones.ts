@@ -3,8 +3,8 @@
  * send scheduler compared `preferred_send_hour` straight against UTC, so a
  * host in Los Angeles who picked 10 AM had guests emailed at 3 AM local.
  *
- * These helpers back the Settings picker; the matching comparison lives in
- * supabase/functions/process-reviews.
+ * The country picker that sets a property's zone is in propertyTime.ts; the
+ * matching comparison lives in supabase/functions/process-reviews.
  */
 
 /** The visitor's IANA zone, falling back to UTC where unavailable. */
@@ -15,13 +15,6 @@ export const browserTimezone = (): string => {
     return 'UTC';
   }
 };
-
-/**
- * The zone setup starts from. New properties are created with UTC, which no
- * host chose, so until they pick one the browser's own zone is the better guess.
- */
-export const setupTimezone = (saved: string | null | undefined, browser: string): string =>
-  saved && saved !== 'UTC' ? saved : browser;
 
 /**
  * Today at the property, as midnight UTC: how every stay date is stored. Using
@@ -36,43 +29,10 @@ export const propertyToday = (timezone: string, now: Date = new Date()): string 
   return `${day}T00:00:00.000Z`;
 };
 
-/** Friendly display name while preserving the IANA value for scheduling. */
-export const friendlyTimezone = (timezone: string): string => {
-  try {
-    const name = new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'longGeneric' }).formatToParts(new Date()).find(part => part.type === 'timeZoneName')?.value;
-    const city = timezone.split('/').pop()?.replace(/_/g, ' ');
-    return name && city && name !== city ? `${name} · ${city}` : name || timezone;
-  } catch {
-    return timezone.replace(/_/g, ' ');
-  }
-};
-
 /** The place a zone is named after ("Europe/Stockholm" → "Stockholm"), for short labels. */
 export const timezoneCity = (timezone: string): string => timezone.split('/').pop()?.replace(/_/g, ' ') || 'UTC';
 
 export const friendlySendHour = (hour: number): string => `${hour % 12 || 12}${hour < 12 ? ' am' : ' pm'}`;
-
-/**
- * Every zone the runtime knows about. `supportedValuesOf` is widely available
- * but still worth guarding, since a missing list would break the whole page.
- */
-export const TIMEZONES: string[] = (() => {
-  try {
-    const supported = (Intl as any).supportedValuesOf?.('timeZone') as string[] | undefined;
-    if (supported?.length) return ['UTC', ...supported.filter(zone => zone !== 'UTC')];
-  } catch {
-    // fall through
-  }
-  return [
-    'UTC',
-    'America/Los_Angeles', 'America/Denver', 'America/Chicago', 'America/New_York',
-    'America/Sao_Paulo', 'Europe/London', 'Europe/Lisbon', 'Europe/Madrid',
-    'Europe/Paris', 'Europe/Berlin', 'Europe/Rome', 'Europe/Amsterdam',
-    'Europe/Warsaw', 'Europe/Athens', 'Africa/Cairo', 'Asia/Dubai',
-    'Asia/Kolkata', 'Asia/Bangkok', 'Asia/Singapore', 'Asia/Tokyo',
-    'Australia/Sydney', 'Pacific/Auckland',
-  ];
-})();
 
 /** The hour 0-23 in `timeZone` at the given instant. */
 export const hourInZone = (timeZone: string, at: Date = new Date()): number => {
