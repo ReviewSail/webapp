@@ -108,7 +108,9 @@ export const readReport = (payload: any): DeliveryReport | null => {
 
 const encoder = new TextEncoder();
 
-const secretKey = (secret: string): Uint8Array => {
+// No return annotation: a bare Uint8Array widens to ArrayBufferLike, which
+// crypto.subtle.importKey refuses under TypeScript 5.7's DOM types.
+const secretKey = (secret: string) => {
   const binary = atob(secret.trim().replace(/^whsec_/, ''));
   return Uint8Array.from(binary, character => character.charCodeAt(0));
 };
