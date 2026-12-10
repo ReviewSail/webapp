@@ -1,0 +1,58 @@
+name: CI
+
+# Every push and pull request gets the same checks a deploy depends on:
+# tests, both type-checks and a production build.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The pnpm that Vercel's production builds use (its build log says
+      # "Using pnpm@10.x based on project creation date"). package.json has no
+      # packageManager field, so pin it here: CI should fail where Vercel would.
+      PNPM_VERSION: 10.28.0
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Matches the Vercel project's Node.js setting.
+          node-version: 24
+
+      - name: Set up pnpm through Corepack
+        run: |
+          npm install -g corepack@latest
+          corepack install -g "pnpm@$PNPM_VERSION"
+
+      - name: Install
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Tests
+        run: corepack pnpm exec vitest run
+
+      - name: Type-check the web app
+        run: corepack pnpm exec tsc --noEmit -p .
+
+      - name: Type-check the edge functions
+        # Plain tsc with small Deno shims; see supabase/typecheck/.
+        run: corepack pnpm exec tsc -p supabase/typecheck
+
+      - name: Build
+        run: corepack pnpm exec vite build
+        env:
+          # Placeholders: Vite inlines them into the bundle, and CI never talks
+          # to Supabase.
+          VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key
