@@ -42,6 +42,9 @@ jobs:
       - name: Tests
         run: corepack pnpm exec vitest run
 
+      - name: Test the production drift check
+        run: node --test scripts/check-prod-drift.test.mjs
+
       - name: Type-check the web app
         run: corepack pnpm exec tsc --noEmit -p .
 

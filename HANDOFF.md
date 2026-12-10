@@ -354,6 +354,11 @@ Set both for local, Preview, and Production builds. The build stops if either is
   supabase functions deploy <name> --project-ref vqjzscdlfhgzzqhmkchw
   ```
 
+  To see what differs, `corepack pnpm check:prod` compares every deployed
+  function's files and the applied migration history with `origin/main`
+  (`--ref` picks another ref, `--diff` prints full diffs). It needs
+  `SUPABASE_ACCESS_TOKEN` and never deploys.
+
 - Pushes do not trigger Vercel builds either — the Vercel GitHub App is not
   installed on the org, so deploys go through `vercel deploy` from the CLI.
   `.vercelignore` excludes `node_modules`, so Vercel installs from
