@@ -727,7 +727,12 @@ serve(async (req) => {
               status: request.status, googleUrl, clicked: requestEvents.includes('clicked'),
             });
 
-            if (kind && !requestEvents.includes('reminder_sent')) {
+            // A stay whose reminder was sent comes back only when that one
+            // bounced or went undelivered; the database decides that, and the
+            // claim refuses anything else. Skipping every 'reminder_sent' here
+            // kept the backup from ever going, while the stay kept a place in
+            // the batch of 50 at every sending hour until it aged out.
+            if (kind) {
               if (!order || !location || !customer || order.source === 'reviewsail_test') continue;
 
               if (order.checkout_date) {

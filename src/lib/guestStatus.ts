@@ -1,7 +1,7 @@
 import { isAirbnbStay } from './airbnb';
 import type { Customer, GuestFeedback, MessageEvent, ReviewRequest } from '../context/ReviewSailContext';
 
-export type GuestStatusKey = 'airbnb' | 'waiting' | 'asked' | 'replied' | 'help' | 'unhappy' | 'tapped_google' | 'already_reviewed' | 'unsubscribed';
+export type GuestStatusKey = 'airbnb' | 'waiting' | 'asked' | 'bounced' | 'replied' | 'help' | 'unhappy' | 'tapped_google' | 'already_reviewed' | 'unsubscribed';
 
 /**
  * Colour is spent on the two outcomes the owner wants (a private reply, a
@@ -11,6 +11,7 @@ export const GUEST_STATUS_STYLE: Record<GuestStatusKey, string> = {
   airbnb: 'bg-canvas text-ink-muted border-line',
   waiting: 'bg-caution-soft text-caution border-caution/20',
   asked: 'bg-canvas text-ink-muted border-line',
+  bounced: 'bg-caution-soft text-caution border-caution/20',
   replied: 'bg-brand-50 text-brand-700 border-brand-100',
   help: 'bg-caution-soft text-caution border-caution/20',
   // Filled, so it stands out from 'Asked for help' at a glance.
@@ -24,6 +25,7 @@ const LABELS: Record<GuestStatusKey, string> = {
   airbnb: 'Not messaged (Airbnb)',
   waiting: 'Waiting to send',
   asked: 'Asked',
+  bounced: 'Email bounced',
   replied: 'Replied privately',
   help: 'Asked for help',
   unhappy: 'Unhappy',
@@ -38,6 +40,9 @@ const LABELS: Record<GuestStatusKey, string> = {
  * private rating shows as Unhappy instead, whatever came after it. A Google tap is
  * the "clicked" message event (only a Google button records it); the request's
  * own 'clicked' status means a private rating, so it counts as a reply.
+ * An email that bounced (the "bounced" event resend-status records) shows
+ * until the guest does something: the owner would otherwise think they were
+ * asked.
  */
 export function guestStatus(
   request: Pick<ReviewRequest, 'id' | 'status' | 'sentAt'>,
@@ -59,6 +64,7 @@ export function guestStatus(
     : request.status === 'already_reviewed' ? 'already_reviewed'
     : replies.length && replies.every(feedback => feedback.kind === 'recovery') ? 'help'
     : replies.length || request.status === 'private_feedback' || request.status === 'clicked' ? 'replied'
+    : mine.some(event => event.eventType === 'bounced') ? 'bounced'
     : request.status === 'pending' ? (isAirbnbStay(source) ? 'airbnb' : 'waiting')
     : 'asked';
   const moments = [request.sentAt, ...mine.map(event => event.createdAt), ...replies.map(feedback => feedback.createdAt)]
@@ -72,4 +78,12 @@ export function guestDisplayName(customer: Pick<Customer, 'firstName' | 'lastNam
   const name = `${customer.firstName ?? ''} ${customer.lastName ?? ''}`.trim();
   if (origin === 'qr' && (!name || name === 'Guest')) return 'Guest (from help page)';
   return name || 'Guest';
+}
+
+/** A message event as the owner reads it in a guest's history. */
+export function messageEventLabel(eventType: string): string {
+  if (eventType === 'midstay_checkin') return 'Mid-stay check-in sent';
+  if (eventType === 'bounced') return 'Email bounced';
+  const words = eventType.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
