@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
 import { CheckinSettings, type ScheduleMode } from './CheckinSettings';
 
-function Panel(props: { on?: boolean; mode?: ScheduleMode; wording?: string; onEditWording?: () => void }) {
+function Panel(props: { on?: boolean; mode?: ScheduleMode; wording?: string; onEditWording?: () => void; legacyDay?: number }) {
   const [enabled, setEnabled] = useState(props.on ?? true);
   const [mode, setMode] = useState<ScheduleMode>(props.mode ?? 'both');
   const [arrival, setArrival] = useState('16:00');
   return <CheckinSettings enabled={enabled} setEnabled={setEnabled} mode={mode} setMode={setMode}
-    arrival={arrival} setArrival={setArrival} timezone="America/New_York" legacyDay={2} legacyHour={10}
+    arrival={arrival} setArrival={setArrival} timezone="America/New_York" legacyDay={props.legacyDay ?? 2} legacyHour={10}
     locationName="Harbour Inn" checkinWording={props.wording} onEditWording={props.onEditWording} />;
 }
 
@@ -42,11 +42,17 @@ it('says the rules in plain words', () => {
   expect(screen.queryByText(/scheduled run|takes precedence/)).not.toBeInTheDocument();
 });
 
-it('lets the host try a one-night stay', () => {
+it('shows one example stay, with nothing to set', () => {
+  // A 1-or-2-night menu here read like a setting. The one-night rule is a sentence instead.
   render(<Panel />);
-  fireEvent.change(screen.getByLabelText('Example stay length'), { target: { value: '1' } });
-  expect(screen.getByText('Friday, 6:00 PM')).toBeVisible();
-  expect(screen.queryByText('Saturday, 12:00 PM')).not.toBeInTheDocument();
+  expect(screen.getByText('Example: a guest arriving Friday, staying 2 nights')).toBeVisible();
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+});
+
+it('stretches the example stay to reach an older check-in set for a later day', () => {
+  render(<Panel mode="legacy" legacyDay={3} />);
+  expect(screen.getByText('Example: a guest arriving Friday, staying 3 nights')).toBeVisible();
+  expect(screen.getByText('Sunday, 10:00 AM')).toBeVisible();
 });
 
 it('says a one-night stay gets nothing when only the next day is chosen', () => {
@@ -57,7 +63,7 @@ it('says a one-night stay gets nothing when only the next day is chosen', () => 
 it('says plainly when check-ins are off', () => {
   render(<Panel on={false} />);
   expect(screen.getByText('Guests get no message during their stay.')).toBeVisible();
-  expect(screen.queryByLabelText('Example stay length')).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Example:/)).not.toBeInTheDocument();
 });
 
 it('links to the wording where it can be changed', () => {

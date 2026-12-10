@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { CHECKIN_WORDING, fillCheckin } from '../../../supabase/functions/process-reviews/textRules';
 import { timezoneCity } from '../../lib/timezones';
 import { Notice } from '../ui/Notice';
@@ -93,8 +93,11 @@ type Props = {
 };
 
 export function CheckinSettings(p: Props) {
-  const [nights, setNights] = useState(2);
   const id = useId();
+  // One example stay, long enough for every message the choice sends. It used
+  // to be a 1-or-2-night menu, which hosts read as a setting; the one-night
+  // rule is said in words below instead.
+  const nights = p.mode === 'legacy' ? Math.max(2, p.legacyDay) : 2;
   const events = p.enabled
     ? previewStay(p.mode, p.arrival, nights, p.legacyDay, p.legacyHour, p.timezone)
     : [];
@@ -170,18 +173,7 @@ export function CheckinSettings(p: Props) {
             )}
           </fieldset>
           <div className="rounded-lg border border-line bg-card p-3 text-sm">
-            <label className="flex flex-wrap items-center gap-2 text-ink-muted">
-              A Friday arrival, staying
-              <select
-                aria-label="Example stay length"
-                className="rounded border border-line bg-canvas px-2 py-1 text-ink pointer-coarse:min-h-11"
-                value={nights}
-                onChange={(e) => setNights(Number(e.target.value))}
-              >
-                <option value={1}>1 night</option>
-                <option value={2}>2 nights</option>
-              </select>
-            </label>
+            <p className="text-ink-muted">Example: a guest arriving Friday, staying {nights} nights</p>
             <ul aria-live="polite" className="my-3 space-y-3">
               {events.length ? (
                 events.map((event) => (
