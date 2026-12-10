@@ -9,8 +9,8 @@ vi.mock('../../integrations/supabase/client', () => ({
 }));
 
 const now = new Date('2026-12-08T21:30:00Z');
-const show = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-  <ComingUp locationId="loc" timezone="Europe/Stockholm" now={now}
+const show = (deviceZone = 'Europe/Stockholm') => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  <ComingUp locationId="loc" timezone="Europe/Stockholm" deviceZone={deviceZone} now={now}
     orders={[{ id: 'stay', locationId: 'loc', customerId: 'guest', status: 'completed', checkoutDate: '2026-12-07' }]}
     customers={[{ id: 'guest', firstName: 'Anna', lastName: 'Berg', email: null }]} />
 </QueryClientProvider>);
@@ -24,6 +24,12 @@ describe('Coming up', () => {
     expect(screen.getByText('Google review reminder')).toBeVisible();
     expect(screen.getByText(/to Anna Berg/)).toBeVisible();
     expect(rpc.calls).toEqual([['upcoming_guest_messages', { p_location_id: 'loc', p_hours: 72 }]]);
+  });
+  it('adds the host’s own time when they are away from the property', async () => {
+    rpc.result = { data: [{ order_id: 'stay', kind: 'google', due_at: '2026-12-09T09:00:00Z' }], error: null };
+    show('America/New_York');
+    expect(await screen.findByText('Tomorrow, 10:00 AM')).toBeVisible();
+    expect(screen.getByText('4:00 AM your time')).toBeVisible();
   });
   it('says so when nothing is planned', async () => {
     rpc.result = { data: [], error: null };

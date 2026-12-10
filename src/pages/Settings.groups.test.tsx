@@ -29,7 +29,7 @@ it('splits the property settings into plain groups, in the order of a stay', () 
 
 it('puts each setting in the group you would look for it in', () => {
   expect(within(group('Your property')).getByLabelText('Google Review Link')).toBeInTheDocument();
-  expect(within(group('Your property')).getByLabelText('Property Timezone')).toBeInTheDocument();
+  expect(within(group('Your property')).getByLabelText('Country')).toBeInTheDocument();
   expect(within(group('During the stay')).getByRole('region', { name: 'Guest check-ins' })).toBeInTheDocument();
   expect(within(group('After checkout')).getByLabelText('Usual checkout time')).toBeInTheDocument();
   expect(within(group('After checkout')).getByRole('slider', { name: 'Second message time' })).toBeInTheDocument();

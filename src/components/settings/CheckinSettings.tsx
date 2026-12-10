@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { CHECKIN_WORDING, fillCheckin } from '../../../supabase/functions/process-reviews/textRules';
-import { timezoneCity } from '../../lib/timezones';
+import { browserTimezone } from '../../lib/timezones';
+import { differenceFromYou, placeName } from '../../lib/propertyTime';
 import { Notice } from '../ui/Notice';
 
 export type ScheduleMode = 'legacy' | 'both' | 'arrival' | 'day2';
@@ -73,6 +74,12 @@ export function previewStay(
   return events;
 }
 
+/** "Stockholm time", with how far that is from the host's own clock when it differs. */
+function timeOf(timezone: string, deviceZone: string) {
+  const difference = differenceFromYou(timezone, deviceZone);
+  return `${placeName(timezone)} time${difference ? ` (${difference})` : ''}`;
+}
+
 type Props = {
   enabled: boolean;
   setEnabled: (v: boolean) => void;
@@ -81,6 +88,8 @@ type Props = {
   arrival: string;
   setArrival: (v: string) => void;
   timezone: string;
+  /** The host's own clock; for tests. */
+  deviceZone?: string;
   legacyDay: number;
   legacyHour: number;
   /** Keep the property's older schedule as a choice, after the newer ones. */
@@ -187,7 +196,7 @@ export function CheckinSettings(p: Props) {
               )}
             </ul>
             <p className="text-xs leading-relaxed text-ink-muted">
-              Times are {timezoneCity(p.timezone)} time.
+              Times are {timeOf(p.timezone, p.deviceZone ?? browserTimezone())}.
               {p.mode !== 'legacy' && <> Nothing is sent between 8 PM and 9 AM.{oneNight}{' '}
               If a booking has its own arrival time, that’s used instead.</>}
             </p>

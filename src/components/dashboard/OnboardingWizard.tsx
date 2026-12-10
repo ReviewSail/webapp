@@ -10,7 +10,8 @@ import { supabase } from '../../integrations/supabase/client';
 import { isAdmin } from '../../lib/roles';
 import { assessGoogleReviewUrl } from '../../lib/googleReviewUrl';
 import { ReviewLinkSteps } from '../settings/ReviewLinkHelp';
-import { TIMEZONES, browserTimezone, friendlyTimezone, setupTimezone } from '../../lib/timezones';
+import { PropertyLocationPicker } from '../settings/PropertyLocationPicker';
+import { countryOfZone } from '../../lib/propertyTime';
 import { leaveForCheckout } from '../../lib/redirect';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
@@ -60,7 +61,9 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
   const [testSent, setTestSent] = useState(false);
   const [step, setStep] = useState(() => initialStep(location));
   const [name, setName] = useState(location.name === 'Main Location' ? '' : location.name);
-  const [timezone, setTimezone] = useState(() => setupTimezone(location.timezone, browserTimezone()));
+  // Where the property is, never the host's device: a new property starts on UTC, which means "not chosen".
+  const [timezone, setTimezone] = useState(location.timezone || 'UTC');
+  const [zonePending, setZonePending] = useState(false);
   const [googleUrl, setGoogleUrl] = useState(location.googlePlaceUrl || '');
   const [arrival,setArrival]=useState(location.usualArrival || '16:00');
   const [mode, setMode] = useState<ScheduleMode>(location.checkinSchedule ?? 'legacy');
@@ -68,7 +71,6 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
   // Most hosts want replies at the address they signed up with.
   const [contact,setContact]=useState(location.recoveryEmail || ownEmail);
   const [bookings, setBookings] = useState(() => initialBookingsChoice(location.channelManager));
-  const [editingTimezone, setEditingTimezone] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
@@ -90,6 +92,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
     event.preventDefault();
     if (saving) return;
     if (step === 1 && !name.trim()) { setError('Enter the property name your guests will recognise.'); return; }
+    if (step === 1 && zonePending) { setError('Choose the time zone the property is in.'); return; }
+    if (step === 1 && !countryOfZone(timezone)) { setError('Choose the country the property is in.'); return; }
     if (step === 2 && assessment.kind === 'invalid') { setError('Enter a valid Google review link or Place ID.'); return; }
     setSaving(true);
     setError('');
@@ -199,12 +203,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
               <label htmlFor="onboarding-name" className="block text-sm font-medium text-ink">Property name</label>
               <input id="onboarding-name" value={name} onChange={event => setName(event.target.value)} placeholder="The Harbour Inn" autoComplete="organization" aria-invalid={!!error} aria-describedby={error ? 'setup-error' : undefined} className={inputClass} />
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <label htmlFor={editingTimezone ? 'onboarding-tz' : undefined} className="text-sm text-ink-muted">Property timezone</label>
-              {editingTimezone ? <select id="onboarding-tz" value={timezone} onChange={event => { setTimezone(event.target.value); setEditingTimezone(false); }} className={inputClass}>
-                {[...new Set([timezone, ...TIMEZONES])].map(zone => <option key={zone} value={zone}>{friendlyTimezone(zone)}</option>)}
-              </select> : <button type="button" onClick={() => setEditingTimezone(true)} className="rounded-md py-1 text-left text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11" aria-label={`Change property timezone: ${friendlyTimezone(timezone)}`}>{friendlyTimezone(timezone)} · Change</button>}
-            </div>
+            <PropertyLocationPicker timezone={timezone} onChange={setTimezone} onPendingChange={setZonePending}
+              labelClassName="block text-sm font-medium text-ink mb-1.5" selectClassName={inputClass} />
             <PropertyPhotoField property={{ id: location.id, name: name.trim() || 'Your property', photoUrl: location.photoUrl }} />
             <label className="block text-sm font-medium">Host contact email<input required type="email" className={inputClass} value={contact} onChange={e=>setContact(e.target.value)} /></label>
             {offerAlerts && <div className="flex items-start gap-3">

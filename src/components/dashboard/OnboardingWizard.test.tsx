@@ -20,7 +20,8 @@ const atBookings = () => atStep('5');
 describe('property setup', () => {
   it('saves the persisted timezone and resumes after a reload', async () => {
     const view = render(content());
-    expect(screen.getByRole('button', { name: /Change property timezone/ })).toHaveTextContent('Pacific Time');
+    expect(screen.getByLabelText('Country')).toHaveValue('US');
+    expect(screen.getByLabelText('Time zone')).toHaveValue('America/Los_Angeles');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
     fireEvent.change(screen.getByLabelText('Host contact email'), {target:{value:'host@example.com'}});
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
@@ -35,7 +36,7 @@ describe('property setup', () => {
     mock.state = { activeLocationId: 'b', locations: [{ ...property, id: 'b', timezone: 'Europe/London' }] };
     view.rerender(content());
     expect(screen.getByLabelText('Property name')).toHaveValue('');
-    expect(screen.getByRole('button', { name: /Change property timezone/ })).toHaveTextContent('London');
+    expect(screen.getByLabelText('Country')).toHaveValue('GB');
   });
   it('rejects an invalid link without writing it', async () => {
     mock.state.locations[0].name = 'Harbour Inn'; render(content());
@@ -168,12 +169,26 @@ describe('property setup', () => {
     expect(mock.update).not.toHaveBeenCalled();
     expect(screen.getByRole('status')).toHaveTextContent('/dashboard');
   });
-  it('starts a new property on the host’s own timezone, not the UTC it was created with', async () => {
+  it('asks where a new property is instead of taking the host’s own time zone', async () => {
+    // The host's device says Stockholm (mocked above); the property could be anywhere.
     mock.state.locations[0].timezone = 'UTC'; render(content());
-    expect(screen.getByRole('button', { name: /Change property timezone/ })).toHaveTextContent('Stockholm');
+    expect(screen.getByLabelText('Country')).toHaveValue('');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', expect.objectContaining({ timezone: 'Europe/Stockholm' })));
+    expect(await screen.findByText('Choose the country the property is in.')).toBeVisible();
+    expect(mock.update).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Country'), { target: { value: 'US' } });
+    fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'America/New_York' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', expect.objectContaining({ timezone: 'America/New_York' })));
+  });
+  it('waits for the time zone in a country that has several', async () => {
+    render(content());
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    fireEvent.change(screen.getByLabelText('Country'), { target: { value: 'ES' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await waitFor(() => expect(document.getElementById('setup-error')).toHaveTextContent('Choose the time zone the property is in.'));
+    expect(mock.update).not.toHaveBeenCalled();
   });
   it('asks only what step 1 needs: no arrival time, and the contact email filled in', async () => {
     render(content());

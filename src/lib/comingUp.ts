@@ -1,6 +1,7 @@
 import { propertyDay } from './dashboardSummary';
 import { guestDisplayName } from './guestStatus';
 import { safeTimezone } from './timezones';
+import { utcOffset } from './propertyTime';
 import type { Customer, Order } from '../context/ReviewSailContext';
 
 /**
@@ -48,10 +49,28 @@ export function whenAtProperty(dueAt: string, timezone: string, now: Date): stri
   return `${dayLabel}, ${time}`;
 }
 
+/**
+ * The same moment on the host's own clock, for a host away from the property:
+ * "4:00 AM your time", or with the day when that differs. Null when the host
+ * keeps the property's time, or their zone isn't known.
+ */
+export function yourTime(dueAt: string, timezone: string, deviceZone: string | undefined, now: Date): string | null {
+  if (!deviceZone) return null;
+  const at = new Date(dueAt);
+  try {
+    if (utcOffset(safeTimezone(timezone), at) === utcOffset(deviceZone, at)) return null;
+  } catch { return null; }
+  const theirs = whenAtProperty(dueAt, timezone, now);
+  const mine = whenAtProperty(dueAt, deviceZone, now);
+  const [theirDay] = theirs.split(', ');
+  const [myDay, myTime] = mine.split(', ');
+  return `${theirDay === myDay ? myTime : mine} your time`;
+}
+
 /** One line per send time and kind of message, naming the guests as the guest list does. */
-export function comingUp({ rows, orders, customers, timezone, now = new Date() }: {
-  rows: UpcomingRow[]; orders: Order[]; customers: Customer[]; timezone: string; now?: Date;
-}): { key: string; when: string; what: string; guests: string }[] {
+export function comingUp({ rows, orders, customers, timezone, deviceZone, now = new Date() }: {
+  rows: UpcomingRow[]; orders: Order[]; customers: Customer[]; timezone: string; deviceZone?: string; now?: Date;
+}): { key: string; when: string; yours: string | null; what: string; guests: string }[] {
   const orderMap = new Map(orders.map(order => [order.id, order]));
   const customerMap = new Map(customers.map(customer => [customer.id, customer]));
   const groups = new Map<string, { dueAt: string; kind: UpcomingKind; orders: Set<string>; names: string[] }>();
@@ -68,6 +87,7 @@ export function comingUp({ rows, orders, customers, timezone, now = new Date() }
   return [...groups.entries()].map(([key, group]) => ({
     key,
     when: whenAtProperty(group.dueAt, timezone, now),
+    yours: yourTime(group.dueAt, timezone, deviceZone, now),
     what: LABELS[group.kind],
     guests: listNames(group.names),
   }));
