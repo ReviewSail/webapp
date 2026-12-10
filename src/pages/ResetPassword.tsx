@@ -20,8 +20,8 @@ export default function ResetPassword() {
     if (inFlight.current || recovery.status !== 'ready') return;
     setError('');
 
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (newPassword.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
 
@@ -158,11 +158,11 @@ export default function ResetPassword() {
                   required
                   autoComplete="new-password"
                   disabled={submitting}
-                  minLength={6}
+                  minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="appearance-none rounded-md relative block w-full px-3 py-2.5 border border-line placeholder-slate-500 text-ink focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm pr-10"
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
                 />
                 <button
                   type="button"
@@ -188,7 +188,7 @@ export default function ResetPassword() {
                 required
                 autoComplete="new-password"
                 disabled={submitting}
-                minLength={6}
+                minLength={8}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 className="appearance-none rounded-md relative block w-full px-3 py-2.5 border border-line placeholder-slate-500 text-ink focus:outline-none focus:ring-brand-500 focus:border-brand-500 sm:text-sm"

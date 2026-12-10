@@ -69,7 +69,7 @@ it.each([false, true])('handles reset email failure (thrown=%s) without revealin
   fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
   expect(await screen.findByRole('status')).toHaveTextContent('If an account exists');
 });
-it.each([['short', 'short', 'at least 6'], ['long-enough', 'different-value', 'do not match']])('validates passwords before calling auth', (password, confirmation, message) => {
+it.each([['seven77', 'seven77', 'at least 8'], ['long-enough', 'different-value', 'do not match']])('validates passwords before calling auth', (password, confirmation, message) => {
   show(); fill(password, confirmation); submit();
   expect(screen.getByRole('alert')).toHaveTextContent(message); expect(mocks.updateUser).not.toHaveBeenCalled();
 });
