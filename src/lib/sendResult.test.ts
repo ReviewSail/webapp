@@ -1,0 +1,39 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { SINGLE_SEND_ERRORS, unsuccessfulStatus } from '../../supabase/functions/process-reviews/sendResult';
+
+const notNeeded = { status: 'skipped', reason: 'not_needed' } as const;
+
+describe('what a send that reached nobody is called', () => {
+  it('puts a recording failure first: a provider may have taken the message', () => {
+    expect(unsuccessfulStatus({
+      sms: { status: 'failed', reason: 'outcome_unknown', recordingFailed: true },
+      email: notNeeded,
+    })).toBe('recording_failed');
+  });
+
+  it('holds a send whose earlier attempt needs review', () => {
+    expect(unsuccessfulStatus({
+      sms: { status: 'skipped', reason: 'missing_destination' },
+      email: { status: 'failed', reason: 'previous_attempt_requires_review' },
+    })).toBe('send_held');
+  });
+
+  it('calls an unconfirmed provider answer a failed send', () => {
+    expect(unsuccessfulStatus({
+      sms: { status: 'skipped', reason: 'missing_destination' },
+      email: { status: 'failed', reason: 'outcome_unknown' },
+    })).toBe('send_failed');
+  });
+
+  it('tells the owner the day’s test emails are used up, not to check provider logs', () => {
+    // An "Email me a test" stay has no phone, so the text is skipped and the
+    // database refuses the email claim once 3 tests went in 24 hours.
+    const status = unsuccessfulStatus({
+      sms: { status: 'skipped', reason: 'missing_destination' },
+      email: { status: 'failed', reason: 'test_limit' },
+    });
+    expect(status).toBe('test_limit');
+    expect(SINGLE_SEND_ERRORS[status]).toBe('You’ve sent 3 test emails today. You can send another tomorrow.');
+  });
+});
