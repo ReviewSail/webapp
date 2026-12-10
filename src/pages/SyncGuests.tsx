@@ -1,14 +1,19 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useReviewSail } from '../context/ReviewSailContext';
-import CsvImportWizard from '../components/import/CsvImportWizard';
+import { useAuth } from '../context/AuthContext';
+import { isAdmin } from '../lib/roles';
 import PropertyQrCard from '../components/import/PropertyQrCard';
+import CsvImportWizard from '../components/import/CsvImportWizard';
 import GuestLinkCard from '../components/import/GuestLinkCard';
+import { cn } from '../lib/utils';
 import {
   CheckCircle,
   AlertTriangle,
   AlertCircle,
-  Sparkles,
+  UserPlus,
   RefreshCw,
+  Home,
   BookOpen,
   X,
   ChevronDown,
@@ -18,7 +23,8 @@ import {
   Phone as PhoneIcon,
   User,
   Download,
-  Building2
+  Building2,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   RESERVATION_SOURCES,
@@ -32,10 +38,45 @@ import { propertyToday } from '../lib/timezones';
 import { AIRBNB_NOTE, isAirbnbStay, looksLikeAirbnb } from '../lib/airbnb';
 import { AirbnbFaq, AirbnbMessages } from '../components/airbnb/AirbnbMessages';
 
+/**
+ * How the guest booked decides what the host can do, so the page asks that
+ * first and shows only what fits. It used to show every route at once, with
+ * the list's template buttons at the top of the page, far from the upload.
+ */
+type BookingPath = 'direct' | 'booking' | 'airbnb';
+// Three equal buttons, so all three show on a phone; the line under them explains each.
+const BOOKING_PATHS: { key: BookingPath; label: string; icon: LucideIcon }[] = [
+  { key: 'direct', label: 'Direct', icon: User },
+  { key: 'booking', label: 'Booking.com & others', icon: Building2 },
+  { key: 'airbnb', label: 'Airbnb', icon: Home },
+];
+// A host's bookings mostly come one way, so the last choice opens next time.
+const PATH_KEY = 'reviewsail:add-guests-path';
+const savedPath = (): BookingPath => {
+  try {
+    const saved = localStorage.getItem(PATH_KEY);
+    return saved === 'booking' || saved === 'airbnb' ? saved : 'direct';
+  } catch {
+    return 'direct';
+  }
+};
+
+// The same field style as Settings. These had no background of their own, so
+// in dark mode they showed the browser's grey and looked switched off.
+const fieldClass = 'w-full rounded-xl border border-line bg-card text-ink shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 disabled:opacity-60';
+
 export default function SyncGuests() {
   const { addCustomer, addOrder, addReviewRequest, activeLocationId, locations, resetGuestLink } = useReviewSail();
+  const { role } = useAuth();
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const [path, setPath] = useState<BookingPath>(savedPath);
+  const choosePath = (key: string) => {
+    const next = key as BookingPath;
+    setPath(next);
+    try { localStorage.setItem(PATH_KEY, next); } catch { /* private mode: just not remembered */ }
+  };
 
   // Modal & Accordion State
   const [isGuideOpen, setIsGuideOpen] = useState(false);
@@ -58,6 +99,11 @@ export default function SyncGuests() {
   const arrivedAlready = !!formData.checkinDate && activeLocation?.midstayEnabled !== false
     && activeLocation?.checkinSchedule != null && !isAirbnbStay(formData.source)
     && formData.checkinDate < propertyToday(activeLocation?.timezone || 'UTC').slice(0, 10);
+  // Check-ins need the check-in date, on either schedule. Only worth saying
+  // while the stay is still to come: after checkout there is nothing to miss.
+  const missesCheckins = activeLocation?.midstayEnabled !== false && !isAirbnbStay(formData.source)
+    && !formData.checkinDate && !!formData.checkoutDate
+    && formData.checkoutDate > propertyToday(activeLocation?.timezone || 'UTC').slice(0, 10);
 
   const toggleSection = (section: 'booking' | 'airbnb' | 'expedia') => {
     setOpenSection(prev => prev === section ? null : section);
@@ -149,7 +195,7 @@ export default function SyncGuests() {
             // Keep the source: an owner adding walk-ins is adding several.
             source: formData.source,
           });
-          setFeedback({ type: 'success', message: `Successfully queued review request for ${customer.firstName} ${customer.lastName}!` });
+          setFeedback({ type: 'success', message: `Added ${customer.firstName} ${customer.lastName}.` });
         } else {
           setFeedback({ type: 'error', message: 'Customer added, but failed to create guest checkout order.' });
         }
@@ -165,34 +211,158 @@ export default function SyncGuests() {
   };
 
 
-  const locationName = locations.find(l => l.id === activeLocationId)?.name || '';
+  const manualForm = (
+    <div className="bg-card rounded-xl border border-line p-6">
+      <h3 className="text-lg font-semibold text-ink mb-4 flex items-center gap-2">
+        <User size={20} className="text-brand-500" />
+        Add a guest by hand
+      </h3>
+      <p className="-mt-2 mb-4 text-sm text-ink-muted">Needs a name, check-out date, and an email or phone.</p>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="manual-first-name" className="block text-sm font-medium text-ink mb-1">First name *</label>
+            <input
+              id="manual-first-name"
+              type="text"
+              value={formData.firstName}
+              onChange={e => setFormData(prev => ({ ...prev, firstName: e.target.value }))}
+              placeholder="John"
+              className={fieldClass}
+              disabled={!activeLocationId}
+            />
+          </div>
+          <div>
+            <label htmlFor="manual-last-name" className="block text-sm font-medium text-ink mb-1">Last name *</label>
+            <input
+              id="manual-last-name"
+              type="text"
+              value={formData.lastName}
+              onChange={e => setFormData(prev => ({ ...prev, lastName: e.target.value }))}
+              placeholder="Smith"
+              className={fieldClass}
+              disabled={!activeLocationId}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="manual-email" className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
+            <Mail size={14} /> Email
+          </label>
+          <input
+            id="manual-email"
+            type="email"
+            value={formData.email}
+            onChange={e => { const email = e.target.value; setFormData(prev => ({ ...prev, email, source: looksLikeAirbnb(email) ? 'airbnb' : prev.source })); }}
+            placeholder="guest@example.com"
+            className={fieldClass}
+            disabled={!activeLocationId}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="manual-phone" className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
+            <PhoneIcon size={14} /> Phone
+          </label>
+          <input
+            id="manual-phone"
+            type="tel"
+            value={formData.phone}
+            onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+            placeholder="+1 555-0100"
+            className={fieldClass}
+            disabled={!activeLocationId}
+          />
+        </div>
+
+        {/* In the order of a stay: check-in, then check-out. */}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="manual-checkin" className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
+              <Calendar size={14} /> Check-in date
+            </label>
+            <input
+              id="manual-checkin"
+              type="date"
+              value={formData.checkinDate}
+              onChange={e => setFormData(prev => ({ ...prev, checkinDate: e.target.value }))}
+              className={fieldClass}
+              disabled={!activeLocationId}
+            />
+            {missesCheckins
+              ? <p className="mt-1 text-xs font-medium text-caution">Without a check-in date, this guest gets no check-ins.</p>
+              : !formData.checkinDate && <p className="mt-1 text-xs text-ink-faint">Optional</p>}
+            {arrivedAlready && <p className="mt-1 text-xs text-ink-muted">This guest has already arrived, so they won’t get a check-in. They still get the after-checkout messages.</p>}
+            {formData.checkinDate && <label className="mt-2 block text-sm">Expected arrival (optional)
+              <input type="time" className="ml-2 rounded border border-line bg-card text-ink p-2" value={formData.expectedArrival}
+                onChange={e => setFormData(prev => ({ ...prev, expectedArrival: e.target.value }))} /></label>}
+          </div>
+          <div>
+            <label htmlFor="manual-checkout" className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
+              <Calendar size={14} /> Check-out date *
+            </label>
+            <input
+              id="manual-checkout"
+              type="date"
+              value={formData.checkoutDate}
+              onChange={e => setFormData(prev => ({ ...prev, checkoutDate: e.target.value }))}
+              className={fieldClass}
+              disabled={!activeLocationId}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
+            <Building2 size={14} /> Reservation source
+          </label>
+          <select
+            aria-label="Reservation source"
+            value={formData.source}
+            onChange={e => setFormData(prev => ({ ...prev, source: e.target.value as ReservationSource }))}
+            className={fieldClass}
+            disabled={!activeLocationId}
+          >
+            <option value="" disabled>Choose where they booked</option>
+            {RESERVATION_SOURCES.map(s => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
+          </select>
+          {looksLikeAirbnb(formData.email) && <p className="mt-1 text-xs text-ink-muted">This is an Airbnb email address, so this stay is marked Airbnb.</p>}
+          {isAirbnbStay(formData.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_NOTE} You don’t need to add Airbnb stays.</p>}
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading || !activeLocationId}
+          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          {loading ? (
+            <>
+              <RefreshCw size={16} className="animate-spin" />
+              Adding...
+            </>
+          ) : (
+            <>
+              <UserPlus size={16} />
+              Add guest
+            </>
+          )}
+        </button>
+      </form>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] font-semibold tracking-tight text-ink">Add guests</h1>
-          <p className="text-sm text-ink-muted mt-1">
-            Add each booking before the guest arrives. ReviewSail sends every message after that.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleDownloadTemplate}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-ink border border-line rounded-lg hover:bg-canvas transition-colors"
-          >
-            <Download size={16} />
-            Download Template
-          </button>
-          <button
-            onClick={() => setIsGuideOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 transition-colors"
-          >
-            <BookOpen size={16} />
-            How to download your list
-          </button>
-        </div>
+      <div>
+        <h1 className="text-[28px] font-semibold tracking-tight text-ink">Add guests</h1>
+        <p className="text-sm text-ink-muted mt-1">
+          Add each booking before the guest arrives. ReviewSail sends every message after that.
+        </p>
       </div>
 
       {/* Location warning */}
@@ -203,154 +373,75 @@ export default function SyncGuests() {
         </div>
       )}
 
-      {/* Direct-booking guests add their own stay through this link. */}
-      {activeLocationId && <GuestLinkCard code={locations.find(l => l.id === activeLocationId)?.guestLinkCode}
-        onReset={() => resetGuestLink(activeLocationId)} />}
-
-      {/* Above the import on purpose: for an Airbnb or Booking.com host this is
-          the only route that actually reaches a guest, so it shouldn't be the
-          thing they find after a failed CSV. */}
-      <PropertyQrCard locationId={activeLocationId} locationName={locationName} publicHelpSlug={locations.find(l => l.id === activeLocationId)?.publicHelpSlug} />
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* CSV Upload */}
-        <CsvImportWizard />
-
-        {/* Manual Entry */}
-        <div className="bg-card rounded-xl border border-line p-6">
-          <h3 className="text-lg font-semibold text-ink mb-4 flex items-center gap-2">
-            <User size={20} className="text-brand-500" />
-            Add Guest Manually
-          </h3>
-          <p className="-mt-2 mb-4 text-sm text-ink-muted">Needs a name, check-out date, and an email or phone.</p>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">First Name *</label>
-                <input
-                  type="text"
-                  value={formData.firstName}
-                  onChange={e => setFormData(prev => ({ ...prev, firstName: e.target.value }))}
-                  placeholder="John"
-                  className="w-full px-3 py-2 border border-line rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-colors"
-                  disabled={!activeLocationId}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">Last Name *</label>
-                <input
-                  type="text"
-                  value={formData.lastName}
-                  onChange={e => setFormData(prev => ({ ...prev, lastName: e.target.value }))}
-                  placeholder="Smith"
-                  className="w-full px-3 py-2 border border-line rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-colors"
-                  disabled={!activeLocationId}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
-                <Mail size={14} /> Email
-              </label>
-              <input
-                type="email"
-                value={formData.email}
-                onChange={e => { const email = e.target.value; setFormData(prev => ({ ...prev, email, source: looksLikeAirbnb(email) ? 'airbnb' : prev.source })); }}
-                placeholder="guest@example.com"
-                className="w-full px-3 py-2 border border-line rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-colors"
-                disabled={!activeLocationId}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
-                <PhoneIcon size={14} /> Phone
-              </label>
-              <input
-                type="tel"
-                value={formData.phone}
-                onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                placeholder="+1 555-0100"
-                className="w-full px-3 py-2 border border-line rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-colors"
-                disabled={!activeLocationId}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
-                  <Calendar size={14} /> Check-out Date *
-                </label>
-                <input
-                  type="date"
-                  value={formData.checkoutDate}
-                  onChange={e => setFormData(prev => ({ ...prev, checkoutDate: e.target.value }))}
-                  className="w-full px-3 py-2 border border-line rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-colors"
-                  disabled={!activeLocationId}
-                />
-              </div>
-              <div>
-                <label htmlFor="manual-checkin" className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
-                  <Calendar size={14} /> Check-in Date
-                </label>
-                <input
-                  id="manual-checkin"
-                  type="date"
-                  value={formData.checkinDate}
-                  onChange={e => setFormData(prev => ({ ...prev, checkinDate: e.target.value }))}
-                  className="w-full px-3 py-2 border border-line rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-colors"
-                  disabled={!activeLocationId}
-                />
-                <p className="text-xs text-ink-faint mt-1">Optional · enables guest check-ins</p>
-                {arrivedAlready && <p className="mt-1 text-xs text-ink-muted">This guest has already arrived, so they won’t get a check-in. They still get the after-checkout messages.</p>}
-                {formData.checkinDate && <label className="mt-2 block text-sm">Expected arrival (optional)
-                  <input type="time" className="ml-2 rounded border border-line bg-card p-2" value={formData.expectedArrival}
-                    onChange={e => setFormData(prev => ({ ...prev, expectedArrival: e.target.value }))} /></label>}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-ink mb-1 flex items-center gap-1.5">
-                <Building2 size={14} /> Reservation Source
-              </label>
-              <select
-                aria-label="Reservation Source"
-                value={formData.source}
-                onChange={e => setFormData(prev => ({ ...prev, source: e.target.value as ReservationSource }))}
-                className="w-full px-3 py-2 border border-line rounded-lg text-sm bg-card focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-colors"
-                disabled={!activeLocationId}
-              >
-                <option value="" disabled>Choose where they booked</option>
-                {RESERVATION_SOURCES.map(s => (
-                  <option key={s.value} value={s.value}>{s.label}</option>
-                ))}
-              </select>
-              {looksLikeAirbnb(formData.email) && <p className="mt-1 text-xs text-ink-muted">This is an Airbnb email address, so this stay is marked Airbnb.</p>}
-              {isAirbnbStay(formData.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_NOTE} You don’t need to add Airbnb stays.</p>}
-            </div>
-
+      <section aria-labelledby="booking-path-title" className="space-y-4">
+        <h2 id="booking-path-title" className="text-base font-semibold text-ink">Where did the guest book?</h2>
+        <div role="tablist" aria-labelledby="booking-path-title" className="grid max-w-2xl grid-cols-3 gap-2">
+          {BOOKING_PATHS.map(({ key, label, icon: Icon }) => (
             <button
-              type="submit"
-              disabled={loading || !activeLocationId}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {loading ? (
-                <>
-                  <RefreshCw size={16} className="animate-spin" />
-                  Adding...
-                </>
-              ) : (
-                <>
-                  <Sparkles size={16} />
-                  Add Guest & Queue Review
-                </>
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={path === key}
+              onClick={() => choosePath(key)}
+              className={cn(
+                'flex min-h-11 items-center justify-center gap-2 rounded-xl border px-2 py-2 text-center text-sm font-medium transition-colors',
+                path === key ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line bg-card text-ink-muted hover:text-ink'
               )}
+            >
+              <Icon className="h-4 w-4 shrink-0 max-sm:hidden" aria-hidden="true" />
+              <span>{label}</span>
             </button>
-          </form>
+          ))}
         </div>
-      </div>
+
+        {path === 'direct' && (
+          <div role="tabpanel" aria-label="Direct" className="space-y-4">
+            <p className="text-sm text-ink-muted">Booked on your website, by phone or in person. Send them the guest details link to fill in, or add them yourself.</p>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              {/* Direct-booking guests add their own stay through this link. */}
+              {activeLocationId && <GuestLinkCard code={activeLocation?.guestLinkCode}
+                onReset={() => resetGuestLink(activeLocationId)} />}
+              {manualForm}
+            </div>
+          </div>
+        )}
+
+        {path === 'booking' && (
+          <div role="tabpanel" aria-label="Booking.com & others" className="space-y-4">
+            <p className="text-sm text-ink-muted">Upload the reservations list from Booking.com, Expedia or VRBO. Add anyone the list leaves out, such as a guest with no email, by hand.</p>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <CsvImportWizard actions={<>
+                <button
+                  type="button"
+                  onClick={() => setIsGuideOpen(true)}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 transition-colors pointer-coarse:min-h-11"
+                >
+                  <BookOpen size={15} />
+                  How to download your list
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadTemplate}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-ink border border-line rounded-lg hover:bg-canvas transition-colors pointer-coarse:min-h-11"
+                >
+                  <Download size={15} />
+                  Download template
+                </button>
+              </>} />
+              {manualForm}
+            </div>
+          </div>
+        )}
+
+        {/* Airbnb guests are never messaged (lib/airbnb): what the host can do instead. */}
+        {path === 'airbnb' && (
+          <div role="tabpanel" aria-label="Airbnb" className="rounded-xl border border-line bg-card px-6 py-5 space-y-3 text-sm text-ink-muted">
+            <p>{AIRBNB_NOTE} You don’t need to add Airbnb stays. Message those guests in Airbnb instead:</p>
+            <AirbnbMessages locationName={activeLocation?.name || ''} />
+            <AirbnbFaq />
+          </div>
+        )}
+      </section>
 
       {/* Feedback banner */}
       {feedback && (
@@ -365,15 +456,25 @@ export default function SyncGuests() {
         </div>
       )}
 
-      {/* Airbnb guests are never messaged (lib/airbnb): what the host can do instead. */}
-      <details className="rounded-xl border border-line bg-card px-6 py-4">
-        <summary className="cursor-pointer text-sm font-semibold text-ink pointer-coarse:py-3">Airbnb guests</summary>
-        <div className="mt-3 space-y-3 text-sm text-ink-muted">
-          <p>{AIRBNB_NOTE} You don’t need to add Airbnb stays. Message those guests in Airbnb instead:</p>
-          <AirbnbMessages locationName={activeLocation?.name || ''} />
-          <AirbnbFaq />
-        </div>
-      </details>
+      {/* The printed help code used to sit on this page. It isn't a way to add
+          a guest, so it lives in Settings, with how guests reach the host; this
+          line is for hosts who look for it here. Staff can't open Settings, so
+          they keep it here, folded away. */}
+      {isAdmin(role) ? (
+        <p className="text-sm text-ink-muted">
+          Looking for the QR code guests scan at the property? Your{' '}
+          <Link to="/settings?tab=locations" className="font-medium text-brand-700 hover:underline">guest help page</Link>{' '}
+          is in Settings, under How guests reach you.
+        </p>
+      ) : activeLocationId && (
+        <details className="rounded-xl border border-line bg-card px-6 py-4">
+          <summary className="cursor-pointer text-sm font-semibold text-ink pointer-coarse:py-3">QR code guests scan at the property</summary>
+          <div className="mt-3">
+            <PropertyQrCard locationId={activeLocationId} locationName={activeLocation?.name || ''}
+              publicHelpSlug={activeLocation?.publicHelpSlug} headingLevel="h4" />
+          </div>
+        </details>
+      )}
 
       {/* Guide Modal */}
       {isGuideOpen && (
@@ -443,7 +544,7 @@ export default function SyncGuests() {
                 </button>
                 {openSection === 'airbnb' && (
                   <div className="px-4 py-3 space-y-2 text-sm text-ink-muted">
-                    <p>{AIRBNB_NOTE} You don’t need to upload Airbnb stays. Ready-made messages to send in Airbnb are under <strong>Airbnb guests</strong> on this page.</p>
+                    <p>{AIRBNB_NOTE} You don’t need to upload Airbnb stays. Ready-made messages to send in Airbnb are under <strong>Airbnb</strong>, at the top of this page.</p>
                   </div>
                 )}
               </div>

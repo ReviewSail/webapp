@@ -53,6 +53,7 @@ import { TabNav } from '../components/ui/TabNav';
 import { useToast } from '../components/ui/Toast';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { PropertyPhotoField } from '../components/settings/PropertyPhotoField';
+import PropertyQrCard from '../components/import/PropertyQrCard';
 import { BillingSettings } from '../components/settings/BillingSettings';
 import { TeamSettings } from '../components/settings/TeamSettings';
 import { AppearanceSettings } from '../components/settings/AppearanceSettings';
@@ -558,6 +559,10 @@ export default function SettingsPage() {
                     className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card" />
                   <p className="text-[11px] text-ink-faint mt-1">Guests can open a WhatsApp chat with this number. Include + and the country code. Saving it does not send messages.</p>
                 </div>
+                {/* The printed help code: how guests at the property reach you. It
+                    used to sit on Add guests, though it isn't a way to add a guest. */}
+                {activeLoc && <PropertyQrCard locationId={activeLoc.id} locationName={activeLoc.name}
+                  publicHelpSlug={activeLoc.publicHelpSlug} headingLevel="h4" />}
               </SettingsGroup>
               {/* A direct child of the card, so while there is something to save it
                   can stick to the bottom of the screen anywhere in the settings. The

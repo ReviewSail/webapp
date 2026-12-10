@@ -12,7 +12,13 @@ export default function PropertyQrCard({
   locationId,
   locationName,
   publicHelpSlug,
-}: { locationId: string | null; locationName: string; publicHelpSlug?: string | null }) {
+  headingLevel = 'h3',
+}: {
+  locationId: string | null; locationName: string; publicHelpSlug?: string | null;
+  /** h4 inside a titled settings group, whose own title is the h3. */
+  headingLevel?: 'h3' | 'h4';
+}) {
+  const Heading = headingLevel;
   const [pngUrl, setPngUrl] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -57,10 +63,10 @@ export default function PropertyQrCard({
 
   return (
     <div className="property-help-card bg-card rounded-xl border border-line p-6">
-      <h3 className="text-lg font-semibold text-ink mb-1 flex items-center gap-2">
+      <Heading className="text-lg font-semibold text-ink mb-1 flex items-center gap-2">
         <QrCode size={20} className="text-brand-500" />
         Guest help link
-      </h3>
+      </Heading>
       <p className="text-sm text-ink-muted mb-4">
         Print this code for your property, so guests can report a problem as soon as they arrive. Don’t send the link in Airbnb messages: Airbnb doesn’t allow links that take guests off Airbnb.
       </p>
