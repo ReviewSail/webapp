@@ -20,7 +20,9 @@ describe('property schedule preview', () => {
     expect(previewStay('arrival', '17:20', 2, 2, 10, 'Asia/Kolkata')[0]).toEqual(at('Friday', '7:20 PM', 'arrival'));
   });
   it('keeps legacy schedules and quiet hours', () => {
-    expect(previewStay('legacy', '16:00', 2, 2, 10)).toEqual([at('Day 2', '10:00 AM', 'general')]);
+    expect(previewStay('legacy', '16:00', 2, 2, 10)).toEqual([at('Saturday', '10:00 AM', 'general')]);
+    expect(previewStay('legacy', '16:00', 3, 3, 10)).toEqual([at('Sunday', '10:00 AM', 'general')]);
+    expect(previewStay('legacy', '16:00', 1, 2, 10)).toEqual([]);
     expect(previewStay('arrival', '05:30', 1, 2, 10)).toEqual([at('Friday', '9:00 AM', 'arrival')]);
   });
 });

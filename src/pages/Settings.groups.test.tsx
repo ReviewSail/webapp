@@ -22,16 +22,17 @@ beforeEach(() => {
 
 const group = (name: string) => screen.getByRole('region', { name });
 
-it('splits the property settings into three plain groups, in order', () => {
+it('splits the property settings into plain groups, in the order of a stay', () => {
   const headings = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent);
-  expect(headings).toEqual(['Your property', 'When messages go', 'How guests reach you']);
+  expect(headings).toEqual(['Your property', 'During the stay', 'After checkout', 'How guests reach you']);
 });
 
 it('puts each setting in the group you would look for it in', () => {
   expect(within(group('Your property')).getByLabelText('Google Review Link')).toBeInTheDocument();
-  expect(within(group('When messages go')).getByLabelText('Property Timezone')).toBeInTheDocument();
-  expect(within(group('When messages go')).getByLabelText('Usual checkout time')).toBeInTheDocument();
-  expect(within(group('When messages go')).getByRole('region', { name: 'Guest check-ins' })).toBeInTheDocument();
+  expect(within(group('Your property')).getByLabelText('Property Timezone')).toBeInTheDocument();
+  expect(within(group('During the stay')).getByRole('region', { name: 'Guest check-ins' })).toBeInTheDocument();
+  expect(within(group('After checkout')).getByLabelText('Usual checkout time')).toBeInTheDocument();
+  expect(within(group('After checkout')).getByRole('slider', { name: 'Second message time' })).toBeInTheDocument();
   expect(within(group('How guests reach you')).getByRole('switch', { name: 'Email' })).toHaveAttribute('aria-checked', 'true');
   expect(within(group('How guests reach you')).getByRole('switch', { name: 'Text messages (SMS)' })).toHaveAttribute('aria-checked', 'false');
   expect(within(group('How guests reach you')).getByLabelText('Your contact email')).toBeInTheDocument();
@@ -45,7 +46,19 @@ it('keeps adding a property out of the way, below the settings', () => {
   expect(screen.getByLabelText('Property name')).toBeVisible();
 });
 
-it('shows the current check-in schedule as the ticked choice', () => {
-  expect(screen.getByRole('radio', { name: 'Day 2 at 10 am (current)' })).toBeChecked();
-  expect(screen.queryByText(/Choose a new schedule below to switch/)).not.toBeInTheDocument();
+it('ticks the older check-in, says what it sends, and how to switch', () => {
+  const older = screen.getByRole('radio', { name: 'Older check-in' });
+  expect(older).toBeChecked();
+  expect(older).toHaveAccessibleDescription('The day after arrival at 10 am, asking how the stay is going');
+  expect(screen.queryByText(/\(current\)/)).not.toBeInTheDocument();
+  expect(screen.getByText('This property uses the older check-in')).toBeVisible();
+  // The newer choices come first; the older one is the exception, below them.
+  const both = screen.getByRole('radio', { name: /^Both/ });
+  expect(both.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('drops the note once a newer check-in is picked, and keeps the way back', () => {
+  fireEvent.click(screen.getByRole('radio', { name: /^Both/ }));
+  expect(screen.queryByText('This property uses the older check-in')).not.toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: 'Older check-in' })).not.toBeChecked();
 });
