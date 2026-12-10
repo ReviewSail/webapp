@@ -78,3 +78,17 @@ it('keeps the quiet-hours and arrival-time rules to the new schedules', () => {
   expect(screen.queryByText(/Nothing is sent between 8 PM and 9 AM/)).not.toBeInTheDocument();
   expect(screen.queryByText(/its own arrival time/)).not.toBeInTheDocument();
 });
+
+it('previews the older check-in on a weekday, like the newer ones', () => {
+  render(<Panel mode="legacy" />);
+  expect(screen.getByText('Saturday, 10:00 AM')).toBeVisible();
+  expect(screen.getByText(/How is your stay going\?/)).toBeVisible();
+  expect(screen.queryByText(/^Day 2/)).not.toBeInTheDocument();
+});
+
+it('lists the older check-in after the newer choices, not among them', () => {
+  render(<Panel mode="legacy" />);
+  const radios = ['Arrival day', 'Next day', 'Both', 'Older check-in'].map(name => screen.getByRole('radio', { name }));
+  radios.slice(1).forEach((radio, i) =>
+    expect(radios[i].compareDocumentPosition(radio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+});

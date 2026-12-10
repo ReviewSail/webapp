@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { CHECKIN_WORDING, fillCheckin } from '../../../supabase/functions/process-reviews/textRules';
 import { timezoneCity } from '../../lib/timezones';
+import { Notice } from '../ui/Notice';
 
 export type ScheduleMode = 'legacy' | 'both' | 'arrival' | 'day2';
 // Named by when each message goes, the way a host thinks of the stay.
@@ -15,6 +16,15 @@ export type PreviewEvent = { day: string; time: string; question: 'arrival' | 'f
 function legacyHourLabel(hour: number) {
   return `${hour % 12 || 12} ${hour >= 12 ? 'pm' : 'am'}`;
 }
+
+/** The older schedule in words: day N of the stay is N - 1 days after arrival. */
+function legacyWhen(day: number, hour: number) {
+  const after = day === 2 ? 'The day after arrival' : `${day - 1} days after arrival`;
+  return `${after} at ${legacyHourLabel(hour)}, asking how the stay is going`;
+}
+
+// The preview's example stay arrives on a Friday.
+const WEEK_FROM_FRIDAY = ['Friday', 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
 function displayTime(minutes: number) {
   const hours = Math.floor(minutes / 60);
@@ -48,7 +58,7 @@ export function previewStay(
   const events: PreviewEvent[] = [];
   if (mode === 'legacy') {
     if (legacyDay <= nights)
-      events.push({ day: `Day ${legacyDay}`, time: displayTime(legacyHour * 60), question: 'general' });
+      events.push({ day: WEEK_FROM_FRIDAY[(legacyDay - 1) % 7], time: displayTime(legacyHour * 60), question: 'general' });
   } else {
     if (mode !== 'day2' && arrivalDay < nights) {
       events.push({
@@ -73,7 +83,7 @@ type Props = {
   timezone: string;
   legacyDay: number;
   legacyHour: number;
-  /** Show the property's older schedule as a choice, marked "(current)". */
+  /** Keep the property's older schedule as a choice, after the newer ones. */
   offerLegacy?: boolean;
   /** For the preview: the property's name and the host's own wording, if any. */
   locationName?: string;
@@ -93,11 +103,13 @@ export function CheckinSettings(p: Props) {
     `“${fillCheckin(wording, { firstName: 'Anna', locationName: p.locationName?.trim() || 'your property', question })}”`;
   const oneNight = p.mode === 'both' ? ' One-night stays get only the arrival check-in.'
     : p.mode === 'day2' ? ' One-night stays get no check-in.' : '';
+  // The older schedule comes last and on its own row: it is the exception,
+  // kept so a property that has it can see it ticked and come back to it.
   const choices = [
-    ...(p.offerLegacy || p.mode === 'legacy'
-      ? [['legacy', `Day ${p.legacyDay} at ${legacyHourLabel(p.legacyHour)} (current)`, ''] as const]
-      : []),
     ...options,
+    ...(p.offerLegacy || p.mode === 'legacy'
+      ? [['legacy', 'Older check-in', legacyWhen(p.legacyDay, p.legacyHour)] as const]
+      : []),
   ];
   return (
     <section
@@ -121,7 +133,7 @@ export function CheckinSettings(p: Props) {
               {choices.map(([value, label, hint]) => (
                 <label
                   key={value}
-                  className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2.5 text-sm ${p.mode === value ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line bg-card'}`}
+                  className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2.5 text-sm ${value === 'legacy' ? 'sm:col-span-3' : ''} ${p.mode === value ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line bg-card'}`}
                 >
                   <input
                     type="radio"
@@ -129,15 +141,22 @@ export function CheckinSettings(p: Props) {
                     className="mt-0.5"
                     checked={p.mode === value}
                     onChange={() => p.setMode(value)}
-                    aria-describedby={hint ? `${id}-${value}` : undefined}
+                    aria-labelledby={`${id}-${value}-name`}
+                    aria-describedby={`${id}-${value}`}
                   />
                   <span>
-                    <span className="block font-medium">{label}</span>
-                    {hint && <span id={`${id}-${value}`} className="block text-xs text-ink-muted">{hint}</span>}
+                    <span id={`${id}-${value}-name`} className="block font-medium">{label}</span>
+                    <span id={`${id}-${value}`} className="block text-xs text-ink-muted">{hint}</span>
                   </span>
                 </label>
               ))}
             </div>
+            {p.mode === 'legacy' && (
+              <Notice title="This property uses the older check-in">
+                Arrival day, Next day and Both time each message from the guest’s arrival and word it for that
+                moment. Pick one to switch.
+              </Notice>
+            )}
             {p.mode !== 'legacy' && (
               <label className="block text-sm">
                 Usual check-in time

@@ -7,7 +7,7 @@ import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
 import { TIMEZONES, browserTimezone, formatHourInZone } from '../lib/timezones';
 import { analyzeSms, previewSms } from '../lib/smsSegments';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useReviewSail } from '../context/ReviewSailContext';
+import { useReviewSail, type Location } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../integrations/supabase/client';
 import {
@@ -57,6 +57,32 @@ import { BillingSettings } from '../components/settings/BillingSettings';
 import { TeamSettings } from '../components/settings/TeamSettings';
 import { AppearanceSettings } from '../components/settings/AppearanceSettings';
 import { EmptyState } from '../components/ui/EmptyState';
+
+/** The Locations form as the saved property fills it: anything else is unsaved. */
+function savedForm(loc: Location) {
+  return {
+    googleUrl: loc.googlePlaceUrl || '',
+    sendHour: loc.preferredSendHour ?? 10,
+    timezone: loc.timezone || browserTimezone(),
+    enableEmail: loc.enableEmail ?? true,
+    enableSms: loc.enableSms ?? true,
+    senderName: loc.smsSenderName ?? '',
+    midstayEnabled: loc.midstayEnabled ?? true,
+    mode: (loc.checkinSchedule ?? 'legacy') as ScheduleMode,
+    arrival: loc.usualArrival || '16:00',
+    checkout: loc.usualCheckout || '11:00',
+    midstayDay: loc.midstayDay ?? 2,
+    recoveryEmail: loc.recoveryEmail ?? '',
+    whatsappPhone: loc.whatsappPhone ?? '',
+  };
+}
+
+const LEAVE_UNSAVED = 'You have unsaved changes. Leave without saving them?';
+
+/** When the second message can go: a four-hour window from the chosen hour, cut at midnight. */
+function secondMessageWindow(hour: number) {
+  return `between ${formatHourInZone(hour)} and ${hour + 4 >= 24 ? 'midnight' : formatHourInZone(hour + 4)}`;
+}
 
 /** One titled group of property settings; its title names the region. */
 function SettingsGroup({ title, note, children }: { title: string; note: string; children: ReactNode }) {
@@ -138,21 +164,57 @@ export default function SettingsPage() {
       setSmsTemplateText(firstText(activeLoc.smsTemplateText));
       setCheckinWording(activeLoc.checkinText || CHECKIN_WORDING);
       setSmsReminderText(secondTextTemplate(activeLoc.smsReminderText || '', !!publicReviewUrl(activeLoc.googlePlaceUrl)));
-      setGoogleUrl(activeLoc.googlePlaceUrl || '');
-      setSendHour(activeLoc.preferredSendHour ?? 10);
-      setTimezone(activeLoc.timezone || browserTimezone());
-      setEnableEmail(activeLoc.enableEmail ?? true);
-      setEnableSms(activeLoc.enableSms ?? true);
-      setSenderName(activeLoc.smsSenderName ?? '');
-      setMidstayEnabled(activeLoc.midstayEnabled ?? true);
-      setMode(activeLoc.checkinSchedule ?? 'legacy');
-      setArrival(activeLoc.usualArrival || '16:00');
-      setCheckout(activeLoc.usualCheckout || '11:00');
-      setMidstayDay(activeLoc.midstayDay ?? 2);
-      setRecoveryEmail(activeLoc.recoveryEmail ?? '');
-      setWhatsappPhone(activeLoc.whatsappPhone ?? '');
+      const saved = savedForm(activeLoc);
+      setGoogleUrl(saved.googleUrl);
+      setSendHour(saved.sendHour);
+      setTimezone(saved.timezone);
+      setEnableEmail(saved.enableEmail);
+      setEnableSms(saved.enableSms);
+      setSenderName(saved.senderName);
+      setMidstayEnabled(saved.midstayEnabled);
+      setMode(saved.mode);
+      setArrival(saved.arrival);
+      setCheckout(saved.checkout);
+      setMidstayDay(saved.midstayDay);
+      setRecoveryEmail(saved.recoveryEmail);
+      setWhatsappPhone(saved.whatsappPhone);
     }
   }, [activeLoc]);
+
+  const form: ReturnType<typeof savedForm> = {
+    googleUrl, sendHour, timezone, enableEmail, enableSms, senderName, midstayEnabled,
+    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone,
+  };
+  const saved = activeLoc ? savedForm(activeLoc) : null;
+  const unsaved = !!saved && (Object.keys(saved) as (keyof typeof saved)[]).some(k => saved[k] !== form[k]);
+
+  // Changes live only in this form until Save Settings. Leaving used to drop
+  // them without a word, so ask first: on reload or close, and on in-app links.
+  useEffect(() => {
+    if (!unsaved) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!link || (link.target && link.target !== '_self')) return;
+      const to = new URL(link.href, window.location.href);
+      if (to.origin !== window.location.origin || to.pathname === window.location.pathname) return;
+      if (!window.confirm(LEAVE_UNSAVED)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    // Capture runs before the router's own click handler can navigate.
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      document.removeEventListener('click', onClick, true);
+    };
+  }, [unsaved]);
 
   useEffect(() => {
     setDigestEnabled(digestSetting?.enabled ?? true);
@@ -308,7 +370,7 @@ export default function SettingsPage() {
                   <p className="text-xs text-ink-muted">Changes apply when you choose Save Settings.</p>
                 </div>
               </div>
-              <SettingsGroup title="Your property" note="What guests see on their page and in their emails.">
+              <SettingsGroup title="Your property" note="What guests see, and the time zone every message follows.">
                 {activeLoc && <PropertyPhotoField key={activeLoc.id} property={activeLoc} />}
                 <div>
                   <ReviewLinkField htmlFor="google-review-link">
@@ -349,8 +411,6 @@ export default function SettingsPage() {
                   )}
                   </ReviewLinkField>
                 </div>
-              </SettingsGroup>
-              <SettingsGroup title="When messages go" note="All times are at the property.">
                 <div>
                   <label htmlFor="property-timezone" className="block text-xs font-bold text-ink mb-1">Property Timezone</label>
                   <select
@@ -364,16 +424,43 @@ export default function SettingsPage() {
                     ))}
                   </select>
                   <p className="text-[10px] text-ink-faint mt-1">
-                    Review requests are sent at the local time of the property.
+                    Every message goes out on this local time.
+                  </p>
+                </div>
+              </SettingsGroup>
+              <SettingsGroup title="During the stay" note="A short check-in while guests are there, so a problem reaches you before it reaches a review.">
+                <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}
+                  mode={mode} setMode={setMode} arrival={arrival} setArrival={setArrival}
+                  timezone={timezone} legacyDay={midstayDay} legacyHour={sendHour}
+                  offerLegacy={!activeLoc?.checkinSchedule}
+                  locationName={activeLoc?.name} checkinWording={checkinWording}
+                  onEditWording={() => setActiveTab('templates')} />
+              </SettingsGroup>
+              <SettingsGroup title="After checkout" note="Guests are asked to review their stay, then get a second message.">
+                <div>
+                  <label htmlFor="usual-checkout" className="block text-xs font-bold text-ink mb-1">Usual checkout time</label>
+                  <input
+                    id="usual-checkout"
+                    type="time"
+                    value={checkout}
+                    onChange={(e) => e.target.value && setCheckout(e.target.value)}
+                    className="rounded-xl border border-line bg-card px-3 py-2 text-sm"
+                  />
+                  <p className="text-[11px] text-ink-faint mt-1">
+                    Guests are asked about their stay 3 hours after this, on checkout day, and never after 20:00.
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">
-                    Preferred send hour · {formatHourInZone(sendHour)}
+                  {/* Named as Templates names the message it times. It used to read
+                      "Preferred send hour", which sounded like it timed everything. */}
+                  <label htmlFor="second-message-time" className="block text-xs font-bold text-ink mb-1">
+                    Second message time · {formatHourInZone(sendHour)}
                   </label>
                   <input
+                    id="second-message-time"
                     type="range"
-                    aria-label="Preferred send hour"
+                    aria-label="Second message time"
+                    aria-valuetext={formatHourInZone(sendHour)}
                     min={0}
                     max={23}
                     value={sendHour}
@@ -385,26 +472,11 @@ export default function SettingsPage() {
                     <span>12:00</span>
                     <span>23:00</span>
                   </div>
-                </div>
-                <div>
-                  <label htmlFor="usual-checkout" className="block text-xs font-bold text-ink mb-1">Usual checkout time</label>
-                  <input
-                    id="usual-checkout"
-                    type="time"
-                    value={checkout}
-                    onChange={(e) => e.target.value && setCheckout(e.target.value)}
-                    className="rounded-xl border border-line bg-card px-3 py-2 text-sm"
-                  />
-                  <p className="text-[10px] text-ink-faint mt-1">
-                    Guests are asked about their stay 3 hours after this, on checkout day, and never after 20:00.
+                  <p className="text-[11px] text-ink-faint mt-1">
+                    The second message goes out {secondMessageWindow(sendHour)}. So does a review request that can’t go on checkout day.
+                    {mode === 'legacy' && midstayEnabled && ' The older check-in uses this time too.'}
                   </p>
                 </div>
-                <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}
-                  mode={mode} setMode={setMode} arrival={arrival} setArrival={setArrival}
-                  timezone={timezone} legacyDay={midstayDay} legacyHour={sendHour}
-                  offerLegacy={!activeLoc?.checkinSchedule}
-                  locationName={activeLoc?.name} checkinWording={checkinWording}
-                  onEditWording={() => setActiveTab('templates')} />
               </SettingsGroup>
               <SettingsGroup title="How guests reach you" note="How messages are sent, and how guests can contact you.">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -487,8 +559,14 @@ export default function SettingsPage() {
                   <p className="text-[11px] text-ink-faint mt-1">Guests can open a WhatsApp chat with this number. Include + and the country code. Saving it does not send messages.</p>
                 </div>
               </SettingsGroup>
-              <div className="space-y-3 border-t border-line p-6">
-                <div className="flex flex-wrap items-center gap-3">
+              {/* A direct child of the card, so while there is something to save it
+                  can stick to the bottom of the screen anywhere in the settings. The
+                  negative offset matches the page's own padding (p-4 md:p-8), which
+                  would otherwise leave a strip of page showing below the bar. */}
+              <div className={`flex flex-wrap items-center gap-3 border-t border-line px-6 py-4 ${unsaved
+                ? 'sticky -bottom-4 z-10 bg-card shadow-[0_-6px_16px_-8px_rgba(0,0,0,0.25)] md:-bottom-8'
+                : ''}`}>
+                <div className="flex items-center">
                   <button
                     onClick={handleSaveGeneral}
                     className="bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors flex items-center space-x-2"
@@ -496,24 +574,29 @@ export default function SettingsPage() {
                     <CheckCircle className="h-4 w-4" />
                     <span>Save Settings</span>
                   </button>
-
-                  {/* Proves the whole loop — template, sender, links — in one click. */}
-                  <button
-                    onClick={handleTestSend}
-                    disabled={testSending}
-                    className="bg-card text-ink font-semibold py-2.5 px-4 rounded-xl border border-line hover:bg-canvas transition-colors flex items-center space-x-2 disabled:opacity-50"
-                  >
-                    {testSending
-                      ? <RefreshCw className="h-4 w-4 animate-spin" />
-                      : <Send className="h-4 w-4 text-brand-500" />}
-                    <span>{testSending ? 'Sending…' : 'Send a test to myself'}</span>
-                  </button>
+                  <span role="status" className={unsaved ? 'ml-3 text-sm font-medium text-caution' : ''}>
+                    {unsaved ? 'Unsaved changes' : ''}
+                  </span>
                 </div>
-                <p className="text-[10px] text-ink-faint -mt-2">
-                  Sends one real request to {session?.user?.email}. The Test Send guest remains in your list
-                  so its links keep working. Test stays receive no automatic retries or reminders.
-                </p>
+
+                {/* Proves the whole loop — template, sender, links — in one click.
+                    It sends what is saved, so on a phone it steps aside while there
+                    are unsaved changes and the bar stays one row high. */}
+                <button
+                  onClick={handleTestSend}
+                  disabled={testSending}
+                  className={`bg-card text-ink font-semibold py-2.5 px-4 rounded-xl border border-line hover:bg-canvas transition-colors flex items-center space-x-2 disabled:opacity-50 ${unsaved ? 'max-sm:hidden' : ''}`}
+                >
+                  {testSending
+                    ? <RefreshCw className="h-4 w-4 animate-spin" />
+                    : <Send className="h-4 w-4 text-brand-500" />}
+                  <span>{testSending ? 'Sending…' : 'Send a test to myself'}</span>
+                </button>
               </div>
+              <p className="px-6 pb-6 text-[10px] text-ink-faint">
+                Sends one real request to {session?.user?.email}. The Test Send guest remains in your list
+                so its links keep working. Test stays receive no automatic retries or reminders.
+              </p>
             </div>
           )}
 
