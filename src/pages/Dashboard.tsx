@@ -93,7 +93,7 @@ export default function Dashboard() {
         <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><MessageSquare className="h-5 w-5" aria-hidden="true" /></div>
         <h2 className="text-2xl font-semibold tracking-tight">Start with your first guests</h2><p className="mt-2 max-w-lg text-sm leading-relaxed text-ink-muted">Upload a checkout report or add a guest by hand. What they tell you will appear here.</p>
         <div className="my-5 rounded-lg bg-canvas p-4 text-sm text-ink-muted">After checkout, each guest you add gets a short message asking how their stay was.</div>
-        <div className="flex flex-wrap items-center gap-4"><Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add your first guests</Button>{admin && <Link to="/settings?tab=locations" className="text-sm font-medium text-brand-700 hover:underline">Review sending settings</Link>}</div>
+        <div className="flex flex-wrap items-center gap-4"><Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add your first guests</Button>{admin && <Link to="/settings?tab=locations" className="inline-flex items-center text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">Review sending settings</Link>}</div>
       </section>}
 
       {ready && summary.hasActivity && <>
@@ -113,7 +113,7 @@ export default function Dashboard() {
           {summary.otherNotes > 0 && <p className="mt-4 text-sm text-ink-muted">Also {summary.otherNotes} {summary.otherNotes === 1 ? 'note' : 'notes'} from your help page and other stays.</p>}
         </section>
         {summary.latestNotes.length > 0 && <section className="rounded-xl border border-line bg-card" aria-labelledby="latest-heading">
-          <div className="flex items-baseline justify-between gap-3 border-b border-line px-5 py-4 sm:px-6"><h2 id="latest-heading" className="text-lg font-semibold tracking-tight">Latest from guests</h2><Link to="/inbox" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">See all feedback<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link></div>
+          <div className="flex items-baseline justify-between gap-3 border-b border-line px-5 py-4 sm:px-6"><h2 id="latest-heading" className="text-lg font-semibold tracking-tight">Latest from guests</h2><Link to="/inbox" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">See all feedback<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link></div>
           <ul className="divide-y divide-line">{summary.latestNotes.map(note => <li key={note.id} className="px-5 py-4 sm:px-6">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {note.starRating ? <span className="text-sm tracking-wide text-amber-400" role="img" aria-label={`${note.starRating} out of 5 stars`}>{'★'.repeat(note.starRating)}<span className="text-line">{'★'.repeat(Math.max(0, 5 - note.starRating))}</span></span> : null}

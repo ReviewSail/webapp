@@ -277,7 +277,7 @@ export function TeamSettings() {
                           <button
                             onClick={() => setConfirmRemove(member)}
                             disabled={isBusy}
-                            className="p-1.5 hover:bg-critical-soft rounded-lg text-ink-faint hover:text-critical transition-colors disabled:opacity-50"
+                            className="p-1.5 hover:bg-critical-soft rounded-lg text-ink-faint hover:text-critical transition-colors disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                             title={`Remove ${member.full_name || member.email}`}
                           >
                             {isBusy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
@@ -322,14 +322,14 @@ export function TeamSettings() {
                     <button
                       onClick={() => handleResend(invite)}
                       disabled={isBusy}
-                      className="text-xs font-semibold text-ink-muted hover:text-ink bg-muted hover:bg-line py-1.5 px-3 rounded-lg transition-colors disabled:opacity-50"
+                      className="text-xs font-semibold text-ink-muted hover:text-ink bg-muted hover:bg-line py-1.5 px-3 rounded-lg transition-colors disabled:opacity-50 pointer-coarse:min-h-11"
                     >
                       {isBusy ? 'Working…' : 'Resend'}
                     </button>
                     <button
                       onClick={() => handleRevoke(invite)}
                       disabled={isBusy}
-                      className="text-xs font-semibold text-critical hover:text-critical hover:bg-critical-soft py-1.5 px-3 rounded-lg transition-colors disabled:opacity-50"
+                      className="text-xs font-semibold text-critical hover:text-critical hover:bg-critical-soft py-1.5 px-3 rounded-lg transition-colors disabled:opacity-50 pointer-coarse:min-h-11"
                     >
                       Revoke
                     </button>
@@ -393,7 +393,7 @@ export function TeamSettings() {
               </h2>
               <button
                 onClick={() => setConfirmRemove(null)}
-                className="p-1 hover:bg-muted rounded-lg text-ink-faint"
+                className="p-1 hover:bg-muted rounded-lg text-ink-faint pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label="Cancel"
               >
                 <X className="h-4 w-4" />

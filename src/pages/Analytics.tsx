@@ -98,7 +98,7 @@ export default function Analytics() {
   if (dashboardError) return (
     <div role="alert" className="space-y-3">
       <p>Analytics could not be loaded. Totals are unavailable.</p>
-      <button type="button" className="text-brand-600 underline" onClick={() => { void refreshData(); }}>Try again</button>
+      <button type="button" className="text-brand-600 underline pointer-coarse:min-h-11" onClick={() => { void refreshData(); }}>Try again</button>
     </div>
   );
   const hasNoData = !summary.hasData;

@@ -1,3 +1,5 @@
+import plugin from "tailwindcss/plugin";
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ["class"],
@@ -141,5 +143,12 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // `pointer-coarse:` = phones and tablets, where a finger does the tapping.
+    // Use it to grow tap targets to 44px without changing the desktop look,
+    // e.g. `pointer-coarse:min-h-11`. Same name Tailwind 4 gives this variant.
+    plugin(({ addVariant }) => {
+      addVariant("pointer-coarse", "@media (pointer: coarse)");
+    }),
+  ],
 }

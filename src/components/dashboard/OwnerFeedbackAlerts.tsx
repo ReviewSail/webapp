@@ -78,7 +78,7 @@ function OwnerAlertsForUser({ userId }: { userId: string }) {
       {workerStale ? <p role="alert" className="text-sm text-critical">Email worker is not confirmed active. Alerts may not send; keep checking your inbox here.</p> : <p className="text-xs text-ink-muted">Worker recently checked in. This does not confirm individual email delivery.</p>}
       {state.attentionCount > 0 ? <p role="alert" className="text-sm text-critical">{state.attentionCount} alert(s) failed, are uncertain, or have waited over 10 minutes. Check the guest feedback here and ask support to inspect the alert queue. Failed or uncertain attempts are not automatically resent.</p> : null}
       {state.recent.length ? <details>
-        <summary className="cursor-pointer text-sm font-medium">Latest {state.recent.length} alert attempts</summary>
+        <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">Latest {state.recent.length} alert attempts</summary>
         <ul className="mt-3 space-y-3 text-sm">{state.recent.map(job => <li key={job.id} className="border-t border-line pt-2">
           <p className="font-medium">{job.property} · <time dateTime={job.createdAt}>{new Date(job.createdAt).toLocaleString()}</time></p>
           <p>{ownerAlertLabels[job.status]}</p>

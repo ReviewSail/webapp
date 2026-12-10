@@ -101,8 +101,8 @@ export default function PropertyQrCard({
             >
               <Download size={15} /> Save QR
             </button>
-            <button type="button" disabled={!pngUrl} onClick={() => window.print()} className="text-sm font-medium text-brand-700">Print QR code</button>
-            <a href={link+'?preview=1'} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand-700">Preview as guest</a>
+            <button type="button" disabled={!pngUrl} onClick={() => window.print()} className="text-sm font-medium text-brand-700 pointer-coarse:min-h-11">Print QR code</button>
+            <a href={link+'?preview=1'} target="_blank" rel="noreferrer" className="inline-flex items-center text-sm font-medium text-brand-700 pointer-coarse:min-h-11">Preview as guest</a>
           </div>
 
           <p className="text-xs text-ink-faint">

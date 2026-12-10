@@ -38,7 +38,7 @@ export function GettingStarted({ items }: { items: GettingStartedItem[] }) {
     catch { toast.error('We couldn’t save that. Try again.'); }
     finally { setMarking(false); }
   };
-  const link = 'inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline';
+  const link = 'inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline';
   return (
     <section className="max-w-[660px] rounded-xl border border-line bg-card px-5 sm:px-6" aria-labelledby="getting-started-heading">
       <div className="flex items-baseline justify-between gap-3 pt-5">
@@ -61,7 +61,7 @@ export function GettingStarted({ items }: { items: GettingStartedItem[] }) {
           <p>In your Booking.com extranet’s messaging settings, approve emails from reviewsail.com and links to app.reviewsail.com. Otherwise Booking.com may hold the messages back.</p>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
             <button type="button" onClick={markBookingReady} disabled={marking} className={`${link} disabled:opacity-50`}>I’ve done this</button>
-            <button type="button" onClick={markBookingReady} disabled={marking} className="inline-flex min-h-9 items-center text-sm text-ink-muted hover:underline disabled:opacity-50">I don’t use Booking.com</button>
+            <button type="button" onClick={markBookingReady} disabled={marking} className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center text-sm text-ink-muted hover:underline disabled:opacity-50">I don’t use Booking.com</button>
           </div>
         </div>}
       </li>)}</ul>

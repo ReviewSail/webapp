@@ -429,7 +429,7 @@ export default function CsvImportWizard() {
           <button
             onClick={reset}
             disabled={busy}
-            className="text-xs font-medium text-ink-muted hover:text-ink inline-flex items-center gap-1"
+            className="text-xs font-medium text-ink-muted hover:text-ink inline-flex items-center gap-1 pointer-coarse:min-h-11"
           >
             <X size={14} /> Start over
           </button>
@@ -520,7 +520,7 @@ export default function CsvImportWizard() {
               </div>
               <button
                 onClick={() => setShowColumns(v => !v)}
-                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:text-brand-800"
+                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:text-brand-800 pointer-coarse:min-h-11"
               >
                 {showColumns ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 {showColumns ? 'Hide columns' : 'Review or adjust columns'}
@@ -814,7 +814,7 @@ export default function CsvImportWizard() {
           {counts.errors > 0 && (
             <button
               onClick={downloadErrorRows}
-              className="inline-flex items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700"
+              className="inline-flex items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700 pointer-coarse:min-h-11"
             >
               <Download size={15} /> Download the {counts.errors} failed row
               {counts.errors === 1 ? '' : 's'} to fix and re-upload

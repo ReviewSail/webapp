@@ -97,8 +97,8 @@ export default function Login() {
           </p>
         )}
         <div className="space-y-3 text-center text-sm">
-          <Link to="/reset-password" className="block text-brand-600 underline">Forgot your password?</Link>
-          <button type="button" className="text-brand-600 underline" onClick={() => setView(view === 'sign_in' ? 'sign_up' : 'sign_in')}>
+          <Link to="/reset-password" className="block text-brand-600 underline pointer-coarse:py-3">Forgot your password?</Link>
+          <button type="button" className="text-brand-600 underline pointer-coarse:min-h-11" onClick={() => setView(view === 'sign_in' ? 'sign_up' : 'sign_in')}>
             {view === 'sign_in' ? 'Create an account' : 'Already have an account? Sign in'}
           </button>
         </div>

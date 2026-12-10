@@ -78,7 +78,7 @@ export function BookingsStep({ choice, onChange, checkins, googleReminder, input
         </dl>
         <p className="mt-3 text-xs text-ink-muted">{AIRBNB_SETUP_NOTE}</p>
         <details className="mt-2">
-          <summary className="cursor-pointer text-xs font-medium text-brand-700">Ready-made messages for Airbnb guests</summary>
+          <summary className="cursor-pointer text-xs font-medium text-brand-700 pointer-coarse:py-3.5">Ready-made messages for Airbnb guests</summary>
           <div className="mt-3"><AirbnbMessages locationName={locationName} /></div>
         </details>
       </section>

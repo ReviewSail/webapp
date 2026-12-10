@@ -37,7 +37,7 @@ export default function GuestLinkCard({ code, onReset }: { code?: string | null;
       setResetting(false);
     }
   };
-  const quiet = 'text-sm font-medium text-brand-700 disabled:opacity-50';
+  const quiet = 'inline-flex items-center text-sm font-medium text-brand-700 disabled:opacity-50 pointer-coarse:min-h-11';
 
   return (
     <div className="bg-card rounded-xl border border-line p-6">
@@ -61,7 +61,7 @@ export default function GuestLinkCard({ code, onReset }: { code?: string | null;
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-canvas p-3 text-sm">
           <span className="text-ink">The old link will stop working.</span>
           <button type="button" disabled={resetting} onClick={reset} className={quiet}>Make new link</button>
-          <button type="button" disabled={resetting} onClick={() => setConfirming(false)} className="text-sm text-ink-muted">Cancel</button>
+          <button type="button" disabled={resetting} onClick={() => setConfirming(false)} className="text-sm text-ink-muted pointer-coarse:min-h-11">Cancel</button>
         </div>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-critical">{error}</p>}

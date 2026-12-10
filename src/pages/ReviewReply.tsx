@@ -95,7 +95,7 @@ export default function ReviewReply() {
                 <button key={stars} type="button" role="radio" aria-checked={rating === stars}
                   aria-label={`${stars} ${stars === 1 ? 'star' : 'stars'}`}
                   onClick={() => setRating(rating === stars ? null : stars)}
-                  className="rounded-md p-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                  className="rounded-md p-1.5 pointer-coarse:p-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
                   <Star aria-hidden="true" className={`h-6 w-6 ${rating !== null && stars <= rating ? 'fill-star text-star' : 'text-line'}`} />
                 </button>
               ))}
