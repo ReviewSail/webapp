@@ -7,6 +7,8 @@ const fixture = vi.hoisted(() => ({ state: {} as any, role: 'admin', sendTest: v
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ ...fixture.state, sendTestReviewRequest: fixture.sendTest }) }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: fixture.role, session: { user: { email: 'owner@example.com' } } }) }));
 vi.mock('../components/dashboard/ComingUp', () => ({ ComingUp: ({ locationId }: { locationId: string }) => <div>Coming up for {locationId}</div> }));
+// The setup wizard saves the alerts choice through the client; nothing here calls it.
+vi.mock('../integrations/supabase/client', () => ({ supabase: { rpc: vi.fn() } }));
 const show = () => render(<MemoryRouter><ToastProvider><Dashboard /></ToastProvider></MemoryRouter>);
 beforeEach(() => {
   fixture.role = 'admin'; localStorage.clear(); fixture.sendTest.mockReset().mockResolvedValue({ success: true });

@@ -3,15 +3,16 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { OnboardingWizard } from './OnboardingWizard';
 import type { Location } from '../../context/ReviewSailContext';
-const mock = vi.hoisted(() => ({ state: {} as any, role: 'admin', update: vi.fn(), complete: vi.fn(), sendTest: vi.fn(), subscribe: vi.fn(), leave: vi.fn() }));
+const mock = vi.hoisted(() => ({ state: {} as any, role: 'admin', update: vi.fn(), complete: vi.fn(), sendTest: vi.fn(), subscribe: vi.fn(), leave: vi.fn(), rpc: vi.fn() }));
+vi.mock('../../integrations/supabase/client', () => ({ supabase: { rpc: mock.rpc } }));
 vi.mock('../../context/ReviewSailContext', () => ({ useReviewSail: () => ({ ...mock.state, updateLocationSettings: mock.update, completeOnboarding: mock.complete, sendTestReviewRequest: mock.sendTest, subscribe: mock.subscribe }) }));
 vi.mock('../../lib/redirect', () => ({ leaveForCheckout: mock.leave }));
 vi.mock('../../lib/timezones', async importOriginal => ({ ...await importOriginal<typeof import('../../lib/timezones')>(), browserTimezone: () => 'Europe/Stockholm' }));
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ role: mock.role, session: { user: { email: 'owner@example.com' } } }) }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ role: mock.role, accountId: 'acct-1', session: { user: { email: 'owner@example.com' } } }) }));
 const property: Location = { id: 'a', name: 'Main Location', timezone: 'America/Los_Angeles', googlePlaceUrl: '', onboardingComplete: false, preferredSendHour: 10, enableEmail: true, enableSms: false, midstayEnabled: false, midstayDay: 2, recoveryEmail: '' };
 function Path() { return <output>{useLocation().pathname}</output>; }
 const content = () => <MemoryRouter initialEntries={['/dashboard']}><OnboardingWizard /><Path /></MemoryRouter>;
-beforeEach(() => { localStorage.clear(); mock.role = 'admin'; mock.state = { activeLocationId: 'a', locations: [{ ...property }], subscriptionStatus: 'active' }; mock.subscribe.mockReset().mockResolvedValue({ success: true, url: 'https://checkout.example/session' }); mock.leave.mockReset(); mock.update.mockReset().mockResolvedValue(undefined); mock.complete.mockReset().mockResolvedValue(undefined); mock.sendTest.mockReset().mockResolvedValue({ success: true }); });
+beforeEach(() => { localStorage.clear(); mock.role = 'admin'; mock.state = { activeLocationId: 'a', locations: [{ ...property }], subscriptionStatus: 'active' }; mock.subscribe.mockReset().mockResolvedValue({ success: true, url: 'https://checkout.example/session' }); mock.leave.mockReset(); mock.update.mockReset().mockResolvedValue(undefined); mock.complete.mockReset().mockResolvedValue(undefined); mock.sendTest.mockReset().mockResolvedValue({ success: true }); mock.rpc.mockReset().mockImplementation(async (_name: string, args: { p_enabled: boolean; p_account_id: string }) => ({ data: { enabled: args.p_enabled, accountId: args.p_account_id }, error: null })); });
 const atStep = (step: string) => { mock.state.locations[0] = { ...property, name: 'Harbour Inn', googlePlaceUrl: 'https://g.page/r/example/review' }; localStorage.setItem('reviewsail:setup:v1:a', step); };
 const atTryIt = () => atStep('4');
 const atBookings = () => atStep('5');
@@ -244,5 +245,48 @@ describe('Airbnb guests in setup', () => {
     const fold = screen.getByText('Ready-made messages for Airbnb guests');
     fireEvent.click(fold);
     expect(screen.getByText(/Hi! Welcome to Harbour Inn\./)).toBeVisible();
+  });
+});
+
+describe('problem alerts for a new host', () => {
+  const box = () => screen.queryByRole('checkbox', { name: 'Email me when a guest reports a problem or leaves 1–3 stars' });
+  const saveFirstStep = () => {
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+  };
+
+  it('are on, with a checked box the host can see', async () => {
+    render(content());
+    expect(box()).toBeChecked();
+    expect(screen.getByText('Sent to owner@example.com, your sign-in email. You can turn this off in Settings, under Emails to you.')).toBeVisible();
+    saveFirstStep();
+    await screen.findByRole('heading', { name: 'Your Google review link' });
+    expect(mock.rpc).toHaveBeenCalledWith('set_owner_alert_preference_v1', { p_enabled: true, p_account_id: 'acct-1' });
+  });
+
+  it('stay off when the host unticks the box', async () => {
+    render(content());
+    fireEvent.click(box()!);
+    saveFirstStep();
+    await screen.findByRole('heading', { name: 'Your Google review link' });
+    expect(mock.rpc).toHaveBeenCalledWith('set_owner_alert_preference_v1', { p_enabled: false, p_account_id: 'acct-1' });
+  });
+
+  it('hold the step, and say so, when they can’t be turned on', async () => {
+    mock.rpc.mockResolvedValueOnce({ data: null, error: { message: 'Verify your sign-in email first' } });
+    render(content());
+    saveFirstStep();
+    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t turn on problem alerts. Try again, or untick the box and turn them on later in Settings.');
+    expect(screen.getByRole('heading', { name: 'Make it feel like you' })).toBeVisible();
+  });
+
+  it('are left as they are when an existing host sets up another property', async () => {
+    // The choice is the host's, across all their properties; it was made in Settings.
+    mock.state.locations = [{ ...property }, { ...property, id: 'b', name: 'Sea View', onboardingComplete: true }];
+    render(content());
+    expect(box()).not.toBeInTheDocument();
+    saveFirstStep();
+    await screen.findByRole('heading', { name: 'Your Google review link' });
+    expect(mock.rpc).not.toHaveBeenCalled();
   });
 });
