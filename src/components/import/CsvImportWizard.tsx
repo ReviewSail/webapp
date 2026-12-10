@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, type ReactNode } from 'react';
 import Papa from 'papaparse';
 import { isSpreadsheetFile, readSpreadsheet } from '../../lib/spreadsheetFile';
 import {
@@ -64,7 +64,8 @@ const DATE_FORMAT_OPTIONS: Array<{ value: DateFormat; label: string }> = [
   { value: 'YMD', label: 'Year first — 2026-04-03' },
 ];
 
-export default function CsvImportWizard() {
+/** `actions`: the list's own helpers (template, how-to), shown under the title. */
+export default function CsvImportWizard({ actions }: { actions?: ReactNode } = {}) {
   const { activeLocationId, bulkImport } = useReviewSail();
 
   const [step, setStep] = useState<Step>('upload');
@@ -419,9 +420,9 @@ export default function CsvImportWizard() {
   const stepIndex = STEP_ORDER.indexOf(step);
 
   return (
-    <div className="bg-card rounded-xl border border-line p-6">
+    <section aria-labelledby="csv-import-title" className="bg-card rounded-xl border border-line p-6">
       <div className="flex items-center justify-between mb-1">
-        <h3 className="text-lg font-semibold text-ink flex items-center gap-2">
+        <h3 id="csv-import-title" className="text-lg font-semibold text-ink flex items-center gap-2">
           <FileUp size={20} className="text-brand-500" />
           Upload your reservations list
         </h3>
@@ -435,6 +436,7 @@ export default function CsvImportWizard() {
           </button>
         )}
       </div>
+      {actions && step === 'upload' && <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
 
       <div className="flex items-center gap-1.5 mt-4 mb-5" aria-hidden="true">
         {STEP_ORDER.map((s, i) => (
@@ -482,7 +484,7 @@ export default function CsvImportWizard() {
             {busy ? 'Reading your file…' : dragActive ? 'Drop your file here' : 'Drag & drop your reservations list, or click to browse'}
           </p>
           <p className="text-xs text-ink-muted mt-1">
-            Excel or CSV, straight from Booking.com or Airbnb. You'll check the columns before anything is added.
+            Excel or CSV, straight from Booking.com or another booking site. You’ll check the columns before anything is added.
           </p>
         </div>
       )}
@@ -907,7 +909,7 @@ export default function CsvImportWizard() {
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

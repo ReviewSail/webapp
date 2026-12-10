@@ -62,3 +62,8 @@ it('drops the note once a newer check-in is picked, and keeps the way back', () 
   expect(screen.queryByText('This property uses the older check-in')).not.toBeInTheDocument();
   expect(screen.getByRole('radio', { name: 'Older check-in' })).not.toBeChecked();
 });
+
+it('keeps the printed guest help code with how guests reach you', () => {
+  // It moved here from Add guests: it isn't a way to add a guest.
+  expect(within(group('How guests reach you')).getByRole('heading', { name: 'Guest help link' })).toBeInTheDocument();
+});

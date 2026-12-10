@@ -497,3 +497,8 @@ describe('date handling', () => {
     expect(screen.getByText('4 Mar 2026')).toBeInTheDocument();
   });
 });
+
+it('asks for a booking site’s list without inviting an Airbnb one, which is never messaged', () => {
+  render(<CsvImportWizard />);
+  expect(screen.getByText('Excel or CSV, straight from Booking.com or another booking site. You’ll check the columns before anything is added.')).toBeVisible();
+});
