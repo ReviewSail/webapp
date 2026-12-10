@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guestDisplayName, guestStatus } from './guestStatus';
+import { guestDisplayName, guestStatus, messageEventLabel } from './guestStatus';
 
 const request = (status: string, extra = {}) => ({ id: 'r', orderId: 'o', status, ...extra }) as any;
 const tap = { id: 'e', requestId: 'r', eventType: 'clicked', createdAt: '2026-12-09T09:30:00Z' };
@@ -39,6 +39,28 @@ describe('one plain status per guest', () => {
   });
   it('gives the latest moment anything happened', () => {
     expect(guestStatus(request('sent', { sentAt: '2026-12-08T09:00:00Z' }), [tap], []).lastActivity).toBe('2026-12-09T09:30:00Z');
+  });
+});
+
+describe('an email that bounced', () => {
+  const bounce = { id: 'b', requestId: 'r', eventType: 'bounced', createdAt: '2026-12-08T09:05:00Z' };
+  it('tells the owner instead of saying the guest was asked', () => {
+    expect(guestStatus(request('sent', { sentAt: '2026-12-08T09:00:00Z' }), [bounce], [])).toMatchObject({ key: 'bounced', label: 'Email bounced' });
+    // A check-in email can bounce before the stay's invite goes.
+    expect(guestStatus(request('pending'), [bounce], []).key).toBe('bounced');
+  });
+  it('gives way to anything the guest did, since they were reached after all', () => {
+    expect(guestStatus(request('private_feedback'), [bounce], []).key).toBe('replied');
+    expect(guestStatus(request('sent'), [bounce, tap], []).key).toBe('tapped_google');
+    expect(guestStatus(request('opted_out'), [bounce], []).key).toBe('unsubscribed');
+  });
+  it('only counts this guest’s own bounce', () => {
+    expect(guestStatus(request('sent'), [{ ...bounce, requestId: 'other' }], []).key).toBe('asked');
+  });
+  it('reads plainly in the guest’s history', () => {
+    expect(messageEventLabel('bounced')).toBe('Email bounced');
+    expect(messageEventLabel('midstay_checkin')).toBe('Mid-stay check-in sent');
+    expect(messageEventLabel('reminder_sent')).toBe('Reminder sent');
   });
 });
 

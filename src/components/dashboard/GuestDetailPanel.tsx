@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
-import { X, Mail, Phone, Calendar, Clock, RefreshCw, Send, MousePointerClick, BedDouble } from 'lucide-react';
+import { X, Mail, MailX, Phone, Calendar, Clock, RefreshCw, Send, MousePointerClick, BedDouble } from 'lucide-react';
+import { messageEventLabel } from '../../lib/guestStatus';
 import { ReviewRequest, Order, Customer, MessageEvent, canResendRequest } from '../../context/ReviewSailContext';
 import { encodeShortId } from '../../lib/shortLink';
 import { formatStayDate } from '../../lib/stayDates';
@@ -131,15 +132,18 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
             <h4 className="text-xs font-bold text-ink-muted uppercase tracking-wider">Message Events</h4>
             {events.map((evt) => {
               const isMidstay = evt.eventType === 'midstay_checkin';
+              const bounced = evt.eventType === 'bounced';
               return (
                 <div key={evt.id} className="flex items-center space-x-2.5 text-sm text-ink-muted">
                   {isMidstay ? (
                     <BedDouble className="h-4 w-4 text-brand-500" />
+                  ) : bounced ? (
+                    <MailX className="h-4 w-4 text-caution" />
                   ) : (
                     <MousePointerClick className="h-4 w-4 text-ink-faint" />
                   )}
-                  <span className={isMidstay ? 'text-brand-700 font-medium' : 'capitalize'}>
-                    {isMidstay ? 'Mid-stay check-in sent' : evt.eventType.replace(/_/g, ' ')}
+                  <span className={isMidstay ? 'text-brand-700 font-medium' : bounced ? 'text-caution font-medium' : undefined}>
+                    {messageEventLabel(evt.eventType)}
                   </span>
                   <span className="text-ink-faint text-xs">{format(new Date(evt.createdAt), 'MMM d, h:mm a')}</span>
                 </div>
