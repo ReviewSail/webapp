@@ -8,6 +8,7 @@
     "build": "node scripts/check-supabase-config.mjs && tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "check:prod": "node scripts/check-prod-drift.mjs",
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
