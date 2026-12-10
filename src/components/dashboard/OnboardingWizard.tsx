@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, ExternalLink, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useReviewSail, type Location } from '../../context/ReviewSailContext';
 import { useAuth } from '../../context/AuthContext';
+import { supabase } from '../../integrations/supabase/client';
 import { isAdmin } from '../../lib/roles';
 import { assessGoogleReviewUrl } from '../../lib/googleReviewUrl';
 import { ReviewLinkSteps } from '../settings/ReviewLinkHelp';
@@ -47,10 +48,15 @@ export function OnboardingWizard() {
 }
 
 function PropertySetup({ location, onAddGuests }: { location: Location; onAddGuests: () => void }) {
-  const { updateLocationSettings, completeOnboarding, sendTestReviewRequest, subscriptionStatus, subscribe } = useReviewSail();
+  const { locations, updateLocationSettings, completeOnboarding, sendTestReviewRequest, subscriptionStatus, subscribe } = useReviewSail();
   const paid = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
-  const { session } = useAuth();
+  const { session, accountId } = useAuth();
   const ownEmail = session?.user?.email ?? '';
+  // Problem alerts are off until a host turns them on, and new hosts never
+  // found the switch. A new host's first setup turns them on, with a box they
+  // can untick. A host adding another property already chose, in Settings.
+  const offerAlerts = locations.length === 1 && !!accountId && !!ownEmail;
+  const [alerts, setAlerts] = useState(true);
   const [testSent, setTestSent] = useState(false);
   const [step, setStep] = useState(() => initialStep(location));
   const [name, setName] = useState(location.name === 'Main Location' ? '' : location.name);
@@ -91,6 +97,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
       if (step === 1) {
         // Arrival time is asked with the check-ins, on step 3.
         await updateLocationSettings(location.id, { name: name.trim(), timezone, recoveryEmail:contact.trim() });
+        if (offerAlerts) await saveAlerts();
         moveTo(2);
       } else if (step === 2) {
         if (googleUrl.trim()) await updateLocationSettings(location.id, { googlePlaceUrl: assessment.normalized });
@@ -102,6 +109,15 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
     } catch (err) {
       if (mounted.current) setError(err instanceof Error ? err.message : 'We couldn’t save your changes. Please try again.');
     } finally { if (mounted.current) setSaving(false); }
+  };
+  // The same call as Settings > Emails to you, and the same check of its answer.
+  const saveAlerts = async () => {
+    const { data, error } = await supabase.rpc('set_owner_alert_preference_v1', { p_enabled: alerts, p_account_id: accountId });
+    if (error || data?.enabled !== alerts || data?.accountId !== accountId) {
+      throw new Error(alerts
+        ? 'We couldn’t turn on problem alerts. Try again, or untick the box and turn them on later in Settings.'
+        : 'We couldn’t save your problem alerts choice. Please try again.');
+    }
   };
   const saveCheckins = async () => {
     const checkinSchedule = mode === 'legacy' ? null : mode;
@@ -191,6 +207,14 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             </div>
             <PropertyPhotoField property={{ id: location.id, name: name.trim() || 'Your property', photoUrl: location.photoUrl }} />
             <label className="block text-sm font-medium">Host contact email<input required type="email" className={inputClass} value={contact} onChange={e=>setContact(e.target.value)} /></label>
+            {offerAlerts && <div className="flex items-start gap-3">
+              <input id="onboarding-alerts" type="checkbox" checked={alerts} onChange={e => setAlerts(e.target.checked)}
+                aria-describedby="onboarding-alerts-note" className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" />
+              <div>
+                <label htmlFor="onboarding-alerts" className="text-sm font-medium text-ink">Email me when a guest reports a problem or leaves 1–3 stars</label>
+                <p id="onboarding-alerts-note" className="mt-0.5 text-sm text-ink-muted">Sent to {ownEmail}, your sign-in email. You can turn this off in Settings, under Emails to you.</p>
+              </div>
+            </div>}
           </>}
           {step === 2 && <>
             <div className="space-y-1.5"><label htmlFor="onboarding-google" className="block text-sm font-medium text-ink">Google review link (optional)</label><input id="onboarding-google" value={googleUrl} onChange={event => setGoogleUrl(event.target.value)} placeholder="https://g.page/r/…/review" className={inputClass} aria-invalid={assessment.kind === 'invalid' || !!error} aria-describedby={error ? 'setup-error' : undefined} /></div>
