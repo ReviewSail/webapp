@@ -31,7 +31,7 @@ it('resolves a readable address and submits to its returned property ID', async 
   fireEvent.click(screen.getByRole('button', { name: 'Send to host' }));
   await waitFor(() => expect(fixture.rpc).toHaveBeenCalledWith('report_stay_issue', expect.objectContaining({ p_mode: 'property', p_target_id: id })));
   expect(fixture.rpc).toHaveBeenCalledWith('get_property_help_context', { p_slug: 'gransang-loft-house' });
-  expect(await screen.findByRole('heading', { name: 'Your report was received' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Your host has your message' })).toBeVisible();
 });
 it('adds multiple specific symptoms to editable text and submits the complete message', async () => {
   open('/help/gransang-loft-house');
@@ -196,4 +196,37 @@ it('keeps a stay link, sent only to non-Airbnb guests, as it was', async () => {
   await screen.findByLabelText('Your message');
   expect(screen.queryByText(/Booked on Airbnb/)).not.toBeInTheDocument();
   expect(screen.getByText('Need direct help?')).toBeVisible();
+});
+
+const send = async (text = 'The heater is off.') => {
+  fireEvent.change(await screen.findByLabelText('Your message'), { target: { value: text } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to host' }));
+  await screen.findByRole('heading', { name: 'Your host has your message' });
+};
+it('tells a guest at the property that the host can’t reply on the page, and where to get an answer', async () => {
+  open('/help/gransang-loft-house');
+  await send();
+  expect(screen.getByText('They can see it now, but they can’t reply on this page. If you need an answer, contact them directly below.')).toBeVisible();
+  expect(screen.getByText('Not booked on Airbnb? Contact your host directly:')).toBeVisible();
+  expect(screen.getByRole('note')).toHaveTextContent('Booked on Airbnb? Message your host in the Airbnb app.');
+});
+it('points a guest to how they booked when the host left no direct contact', async () => {
+  fixture.data = { ...fixture.data, recovery_email: null };
+  open('/help/gransang-loft-house');
+  await send();
+  expect(screen.getByText('They can see it now, but they can’t reply on this page. If you need an answer, contact them the way you booked.')).toBeVisible();
+});
+it('tells a guest with a stay link that the host can reach them', async () => {
+  open('/help/stay/' + encodeShortId(id));
+  await send();
+  expect(screen.getByText('They can see it now, and can reach you with the contact details from your booking.')).toBeVisible();
+});
+it('has urgent quick starts ask for help, not for a call the host can’t make', async () => {
+  open('/help/gransang-loft-house');
+  const message = await screen.findByLabelText('Your message');
+  fireEvent.change(screen.getByLabelText('Quick start'), { target: { value: 'safety' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Gas smell or fumes' }));
+  expect(message).toHaveValue('I smell gas or fumes at the property. I need help urgently.');
+  fireEvent.click(screen.getByRole('button', { name: 'Privacy worry' }));
+  expect((message as HTMLTextAreaElement).value).not.toMatch(/contact me/);
 });

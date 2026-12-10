@@ -12,18 +12,20 @@ import { propertyPhotoUrl } from '../lib/propertyPhoto';
 
 type Mode = 'property' | 'request';
 // Urgent problems come first. Keep choice labels to one line on a phone (38 characters).
+// Starters ask for help, never for a call back: from the printed code the host
+// has no way to reach the guest.
 const ISSUE_CATEGORIES = [
   {
     id: 'safety', label: 'Urgent or safety problem',
     options: [
-      ['Fire, smoke, or burning smell', 'I noticed smoke, fire, or a burning smell. Please contact me urgently.'],
-      ['Smoke or carbon monoxide alarm', 'A smoke or carbon monoxide alarm is sounding. Please contact me urgently.'],
-      ['Gas smell or fumes', 'I smell gas or fumes at the property. Please contact me urgently.'],
-      ['Electrical sparks or bare wires', 'I noticed electrical sparks or exposed wiring. Please contact me urgently.'],
-      ['Water is flooding', 'Water is flooding or pouring out. Please contact me urgently.'],
-      ['Someone is hurt or unwell', 'Someone is hurt or unwell. Please contact me urgently.'],
+      ['Fire, smoke, or burning smell', 'I noticed smoke, fire, or a burning smell. I need help urgently.'],
+      ['Smoke or carbon monoxide alarm', 'A smoke or carbon monoxide alarm is sounding. I need help urgently.'],
+      ['Gas smell or fumes', 'I smell gas or fumes at the property. I need help urgently.'],
+      ['Electrical sparks or bare wires', 'I noticed electrical sparks or exposed wiring. I need help urgently.'],
+      ['Water is flooding', 'Water is flooding or pouring out. I need help urgently.'],
+      ['Someone is hurt or unwell', 'Someone is hurt or unwell. I need help urgently.'],
       ['Door, window, or security worry', 'I have a concern about a door, window, or the property’s security.'],
-      ['Privacy worry', 'I have a privacy concern at the property. Please contact me promptly.'],
+      ['Privacy worry', 'I have a privacy concern at the property that needs attention.'],
     ],
   },
   {
@@ -335,12 +337,16 @@ function ReportForm({
         <div role="status">
           <CheckCircle2 className="mb-3 text-positive" />
           <h2 className="text-xl font-semibold">
-            {preview ? 'Preview complete' : 'Your report was received'}
+            {preview ? 'Preview complete' : 'Your host has your message'}
           </h2>
           <p className="mt-2 text-sm text-ink-muted">
             {preview
               ? 'Guests will see a confirmation here.'
-              : 'Your property team can now see your message.'}
+              // A stay link belongs to a booking with the guest's details; the
+              // printed code has none, so say plainly where an answer comes from.
+              : mode === 'request'
+                ? 'They can see it now, and can reach you with the contact details from your booking.'
+                : `They can see it now, but they can’t reply on this page. If you need an answer, contact them ${contact || whatsappPhone ? 'directly below' : 'the way you booked'}.`}
           </p>
         </div>
       ) : (
