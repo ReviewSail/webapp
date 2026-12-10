@@ -81,3 +81,18 @@ it('leaves out the created line when that time is unknown', () => {
   expect(screen.queryByText(/^Created:/)).not.toBeInTheDocument();
   cleanup();
 });
+
+it('shows a bounced email in the guest’s history, by name', () => {
+  render(<GuestDetailPanel
+    request={{ id: '44444444-4444-4444-8444-444444444444', orderId: 'stay-test', status: 'sent', sentAt: '2026-12-08T09:00:00+00:00' }}
+    order={{ id: 'stay-test', customerId: 'guest-test', locationId: 'location-test', status: 'completed', checkoutDate: '2026-12-08' }}
+    customer={{ id: 'guest-test', firstName: 'Test', lastName: 'Guest', email: 'guest@example.invalid' }}
+    events={[
+      { id: 'e1', requestId: '44444444-4444-4444-8444-444444444444', eventType: 'sent', createdAt: '2026-12-08T09:00:00+00:00' },
+      { id: 'e2', requestId: '44444444-4444-4444-8444-444444444444', eventType: 'bounced', createdAt: '2026-12-08T09:01:00+00:00' },
+    ]}
+    onClose={vi.fn()} onResend={vi.fn()} />);
+  expect(screen.getByText('Email bounced')).toBeInTheDocument();
+  expect(screen.getByText('Sent')).toBeInTheDocument();
+  cleanup();
+});
