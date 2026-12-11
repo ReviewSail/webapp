@@ -121,7 +121,7 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
     }
   };
 
-  const editorFor = (key: MessageKey, extra: { tokens: Token[]; linkName?: string; meter?: string; help?: ReactNode }) => ({
+  const editorFor = (key: MessageKey, extra: { tokens: Token[]; linkName?: string; meter?: string; help?: string; swedish?: boolean }) => ({
     open: draft?.key === key,
     onOpen: () => open(key),
     editLabel: `Edit ${NAMES[key](google)}`,
@@ -135,6 +135,7 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
         meter={extra.meter}
         locationName={property.name}
         help={extra.help}
+        swedish={extra.swedish}
         standard={standardWording(key, google)}
         saving={saving}
         onSave={save}
@@ -155,9 +156,6 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
   });
   // Counted as sent: the check-in with its question, the link to the host and the stop line.
   const checkinMeter = `${wording('checkin').replace(/{question}/g, 'How was your first night?')} {helpLink} Stop texts via the link`;
-  const swedish = 'Guests with a Swedish number get the standard wording in Swedish. Wording you write yourself is sent as you wrote it.';
-
-  const textFrom = `Text from “${sender}”`;
 
   return (
     <div className="bg-card rounded-2xl border border-line shadow-sm p-4 sm:p-6 space-y-6">
@@ -167,7 +165,7 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
         </div>
         <div>
           <h2 className="text-lg font-bold text-ink">Messages guests get</h2>
-          <p className="text-xs text-ink-muted">In the order guests get them. Anna is an example guest.</p>
+          <p className="text-xs text-ink-muted">Anna is an example guest.</p>
         </div>
       </div>
 
@@ -180,6 +178,7 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
 
       <ol className="space-y-0">
         <Step
+          n={1}
           title="Check-in"
           when={checkinsOn ? checkinWhen : (
             <>Off · <button type="button" onClick={onOpenLocations} className="relative font-medium text-brand-700 hover:underline after:absolute after:-inset-3">Turn on in Locations</button></>
@@ -187,35 +186,37 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
           muted={!checkinsOn}
         >
           <Channel
-            label={smsOn ? (emailOn ? `${textFrom}, or email if a text can’t go` : textFrom) : 'Email'}
+            label={smsOn ? sender : 'Email'}
             icon={smsOn ? 'text' : 'email'}
             meter={smsOn ? checkinMeter : undefined}
             locationName={property.name}
             {...editorFor('checkin', {
               tokens: ['firstName', 'locationName', 'question'],
               meter: smsOn ? checkinMeter : undefined,
-              help: <>ReviewSail adds the link to reach you, and in a text how to stop texts. {swedish}</>,
+              help: 'ReviewSail adds the link to reach you.',
+              swedish: true,
             })}
           >
             {smsOn ? <TextBubble text={checkinPreview} /> : <CheckinEmail words={checkinOwn} locationName={locationName} question={question} />}
           </Channel>
         </Step>
 
-        <Step title="“How was your stay?”" when="Checkout day, 3 hours after checkout">
+        <Step n={2} title="How was your stay?" when="3 hours after checkout">
           {smsOn && (
             <Channel
-              label={textFrom}
+              label={sender}
               icon="text"
               meter={wording('text')}
               locationName={property.name}
-              {...editorFor('text', { tokens: ['firstName', 'lastName', 'locationName', 'reviewLink'], meter: wording('text'), help: swedish })}
+              {...editorFor('text', { tokens: ['firstName', 'lastName', 'locationName', 'reviewLink'], meter: wording('text'), swedish: true })}
             >
               <TextBubble text={textPreview('text')} />
             </Channel>
           )}
+          {smsOn && emailOn && <Or>or, if a text can’t go</Or>}
           {emailOn && (
             <Channel
-              label={smsOn ? 'Email, if a text can’t go' : 'Email'}
+              label="Email"
               icon="email"
               {...editorFor('email', { tokens: ['firstName', 'lastName', 'locationName', 'reviewLink'] })}
             >
@@ -225,23 +226,21 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
         </Step>
 
         <Step
+          n={3}
           title={google ? 'Google review request' : 'Reminder'}
           when={google ? 'The next morning, if they haven’t opened Google' : '3 days later, if they haven’t answered'}
           last
         >
           {emailOn && (
-            <p className="flex items-start gap-1.5 text-xs text-ink-muted">
-              <Mail className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                {google
-                  ? 'Email: “Help the next guest”, with a button to review you on Google Maps.'
-                  : 'Email: the “How was your stay?” email again, as a reminder.'}
-              </span>
+            <p className="flex max-w-lg items-center gap-1.5 text-xs font-medium text-ink-muted">
+              <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {google ? '“Help the next guest” email, with a Google Maps button' : 'The email above, again'}
             </p>
           )}
+          {smsOn && emailOn && <Or>or, if an email can’t go</Or>}
           {smsOn && (
             <Channel
-              label={emailOn ? `${textFrom}, if there’s no email` : textFrom}
+              label={sender}
               icon="text"
               meter={wording('second')}
               locationName={property.name}
@@ -249,7 +248,7 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
                 tokens: ['firstName', 'locationName', 'reviewLink'],
                 linkName: google ? 'Google Maps link' : undefined,
                 meter: wording('second'),
-                help: swedish,
+                swedish: true,
               })}
             >
               <TextBubble text={textPreview('second')} />
@@ -269,20 +268,23 @@ const NAMES: Record<MessageKey, (google: boolean) => string> = {
   second: (google) => (google ? 'Google review text' : 'Reminder text'),
 };
 
-/** One point on the guest's way through the stay. */
-function Step({ title, when, muted, last, children }: {
-  title: string; when: ReactNode; muted?: boolean; last?: boolean; children: ReactNode;
+/** One point on the guest's way through the stay, numbered in order. */
+function Step({ n, title, when, muted, last, children }: {
+  n: number; title: string; when: ReactNode; muted?: boolean; last?: boolean; children: ReactNode;
 }) {
   return (
-    <li className={`grid grid-cols-[0.75rem_minmax(0,1fr)] gap-x-4 ${last ? '' : 'pb-8'}`}>
+    <li className={`grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 sm:gap-x-4 ${last ? '' : 'pb-8'}`}>
       <div aria-hidden="true" className="flex flex-col items-center">
-        <span className={`mt-1.5 h-3 w-3 shrink-0 rounded-full border-2 bg-card ${muted ? 'border-line' : 'border-brand-600'}`} />
-        {!last && <span className="mt-1.5 w-px flex-1 bg-line" />}
+        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${muted ? 'bg-muted text-ink-faint' : 'bg-brand-50 text-brand-700'}`}>
+          {n}
+        </span>
+        {!last && <span className="mt-2 w-px flex-1 bg-line" />}
       </div>
       <section aria-label={title} className="min-w-0 space-y-3">
-        <div>
-          <h3 className={`text-base font-semibold ${muted ? 'text-ink-muted' : 'text-ink'}`}>{title}</h3>
-          <p className="text-xs text-ink-muted">{when}</p>
+        <div className="sm:flex sm:items-baseline sm:gap-1.5">
+          <h3 className={`text-base font-semibold leading-6 ${muted ? 'text-ink-muted' : 'text-ink'}`}>{title}</h3>
+          <span aria-hidden="true" className="hidden text-ink-faint sm:inline">·</span>
+          <p className="text-sm text-ink-muted">{when}</p>
         </div>
         <div className={`space-y-4 ${muted ? 'opacity-70' : ''}`}>{children}</div>
       </section>
@@ -290,7 +292,7 @@ function Step({ title, when, muted, last, children }: {
   );
 }
 
-/** One way a message reaches the guest: what it is sent as, and what it says. */
+/** One way a message reaches the guest: who it is from, as the phone shows it, and what it says. */
 function Channel({ label, icon, editLabel, meter, locationName, open, onOpen, editor, children }: {
   label: string; icon: 'text' | 'email'; editLabel: string; meter?: string; locationName?: string;
   open: boolean; onOpen: () => void; editor: ReactNode; children: ReactNode;
@@ -301,9 +303,10 @@ function Channel({ label, icon, editLabel, meter, locationName, open, onOpen, ed
   return (
     <div className="max-w-lg space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <span className="flex min-w-0 items-start gap-1.5 text-xs text-ink-muted">
-          <Icon className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {label}
+        <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-ink-muted">
+          <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {icon === 'text' && <span className="sr-only">Text from </span>}
+          <span className="truncate">{label}</span>
         </span>
         {!open && (
           <button type="button" onClick={onOpen} aria-label={editLabel}
@@ -321,6 +324,15 @@ function Channel({ label, icon, editLabel, meter, locationName, open, onOpen, ed
       )}
       {editor}
     </div>
+  );
+}
+
+/** Between the message a guest gets and the one they get instead. */
+function Or({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex max-w-lg items-center gap-3 text-xs text-ink-faint before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+      {children}
+    </p>
   );
 }
 
@@ -400,11 +412,16 @@ function CheckinEmail({ words, locationName, question }: { words: string | null;
 type Token = 'firstName' | 'lastName' | 'locationName' | 'reviewLink' | 'question';
 
 /** The open message: its wording, the details to add, and what it costs as a text. */
-function Editor({ name, value, setValue, tokens, linkName, meter, locationName, help, standard, saving, onSave, onCancel }: {
+function Editor({ name, value, setValue, tokens, linkName, meter, locationName, help, swedish, standard, saving, onSave, onCancel }: {
   name: string; value: string; setValue: (next: string) => void; tokens: Token[]; linkName?: string;
-  meter?: string; locationName?: string; help?: ReactNode; standard: string; saving: boolean;
+  meter?: string; locationName?: string; help?: string; swedish?: boolean; standard: string; saving: boolean;
   onSave: () => void; onCancel: () => void;
 }) {
+  const isStandard = !value.trim() || value === standard;
+  // Standard wording goes to Swedish numbers in Swedish; the host's own is never translated.
+  const notes = [help, swedish && (isStandard
+    ? 'Guests with a Swedish number get this in Swedish.'
+    : 'Your own wording is sent as written, also to Swedish numbers.')].filter(Boolean).join(' ');
   const field = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -424,9 +441,9 @@ function Editor({ name, value, setValue, tokens, linkName, meter, locationName, 
         className="w-full [field-sizing:content] min-h-24 rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
       />
       <InsertFields field={field} name={name} tokens={tokens} linkName={linkName} value={value} setValue={setValue} />
-      <div id={`${id}-help`} className="space-y-1">
+      <div id={`${id}-help`} className="space-y-0.5">
         {meter !== undefined && <SmsMeter template={meter} locationName={locationName} />}
-        {help && <p className="text-[11px] text-ink-faint">{help}</p>}
+        {notes && <p className="text-[11px] text-ink-faint">{notes}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <button type="button" onClick={onSave} disabled={saving}
@@ -465,22 +482,18 @@ function SmsMeter({ template, locationName }: { template: string; locationName?:
   const times = segments === 2 ? 'twice' : `${segments} times`;
 
   return (
-    <div className={`text-[11px] ${tone}`}>
-      <span className="font-semibold">{units} characters</span>
-      <span aria-hidden="true"> &middot; </span>
+    <p className={`text-[11px] ${tone}`}>
       {overOneSegment
-        ? <span>Counts as {segments} texts, so each one costs {times} as much to send.</span>
-        : <span>Fits in one text &middot; {remaining} characters left</span>}
-      {offendingCharacter && (
-        <span> &ldquo;{offendingCharacter}&rdquo; makes each text hold 70 characters instead of 160.</span>
-      )}
-    </div>
+        ? <><span className="font-semibold">Counts as {segments} texts</span>, so it costs {times} as much to send &middot; {units} characters</>
+        : <><span className="font-semibold">One text</span> &middot; {units} of {units + remaining} characters</>}
+      {offendingCharacter && <> &middot; &ldquo;{offendingCharacter}&rdquo; makes a text hold 70 characters, not 160.</>}
+    </p>
   );
 }
 
 const FIELD_NAMES: Record<Token, string> = {
-  firstName: 'Guest’s first name',
-  lastName: 'Guest’s last name',
+  firstName: 'First name',
+  lastName: 'Last name',
   locationName: 'Property name',
   reviewLink: 'Review link',
   question: 'Check-in question',
