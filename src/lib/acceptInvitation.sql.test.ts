@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-const MIGRATION = resolve(__dirname, '../../supabase/migrations/20261211190000_team_invites_need_plan.sql');
+const MIGRATION = resolve(__dirname, '../../supabase/migrations/20261211182941_team_invites_need_plan.sql');
 
 const SCHEMA = `
   CREATE ROLE authenticated; CREATE ROLE anon; CREATE ROLE service_role;
