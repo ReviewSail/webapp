@@ -237,6 +237,26 @@ export default function SettingsPage() {
     };
   }, [unsaved]);
 
+  // The property menu in the top bar links here with ?add=property: open the
+  // form, then drop the flag so a reload or Back does not reopen it.
+  const newLocationField = useRef<HTMLInputElement>(null);
+  const addRequested = searchParams.get('add') === 'property';
+  useEffect(() => {
+    if (!addRequested) return;
+    setShowAddLocation(true);
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.delete('add');
+      return next;
+    }, { replace: true });
+  }, [addRequested, setSearchParams]);
+  // The form opens at the bottom of a long page, so bring it to the host.
+  useEffect(() => {
+    if (!showAddLocation) return;
+    const field = newLocationField.current;
+    field?.scrollIntoView?.({ block: 'center' });
+    field?.focus({ preventScroll: true });
+  }, [showAddLocation]);
   useEffect(() => {
     setDigestEnabled(digestSetting?.enabled ?? true);
     setDigestFrequency(digestSetting?.frequency ?? 'weekly');
@@ -698,6 +718,7 @@ export default function SettingsPage() {
                 <div>
                   <label htmlFor="new-location-name" className="block text-xs font-bold text-ink mb-1">Property name</label>
                   <input
+                    ref={newLocationField}
                     id="new-location-name"
                     type="text"
                     required

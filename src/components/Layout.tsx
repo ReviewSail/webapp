@@ -6,7 +6,7 @@ import { Sidebar } from './Sidebar';
 import { SailMark } from './brand/SailMark';
 import { useReviewSail } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
-import { MapPin, LogOut, Menu, Check, ChevronsUpDown, X, Settings as SettingsIcon } from 'lucide-react';
+import { LogOut, Menu, Check, ChevronDown, Plus, X, Settings as SettingsIcon } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { isAdmin } from '../lib/roles';
 import { cn } from '../lib/utils';
@@ -58,6 +58,34 @@ export function Layout() {
       </DropdownMenu.Content></DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
+  // The property's name and clock open one menu: the properties to switch
+  // between when there are several, then (for admins) this property's settings
+  // and adding another. Staff with a single property get plain text.
+  const admin = isAdmin(role);
+  const switching = locations.length > 1;
+  const hasPropertyMenu = switching || (admin && !!activeLocation);
+  const propertyHeading = (
+    <>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate text-sm font-semibold">{activeLocation ? propertyLabel(activeLocation.name) : switching ? 'Select property' : 'ReviewSail'}</span>
+        {hasPropertyMenu && <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />}
+      </span>
+      {activeLocation && <PropertyClock timezone={activeLocation.timezone} />}
+    </>
+  );
+  const propertyMenu = hasPropertyMenu ? (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild><button type="button" className="-mx-2 flex min-w-0 max-w-[65vw] flex-col rounded-lg px-2 py-1 text-left transition-colors hover:bg-canvas sm:max-w-sm">{propertyHeading}</button></DropdownMenu.Trigger>
+      <DropdownMenu.Portal><DropdownMenu.Content align="start" sideOffset={6} className="z-50 min-w-[14rem] max-w-[90vw] rounded-xl border border-line bg-card p-1 shadow-pop">
+        {switching && locations.map(item => <DropdownMenu.Item key={item.id} onSelect={() => setActiveLocationId(item.id)} className={itemClass}><Check className={cn('h-4 w-4 shrink-0 text-brand-700', item.id === activeLocationId ? 'opacity-100' : 'opacity-0')} /><span className="truncate">{propertyLabel(item.name)}</span></DropdownMenu.Item>)}
+        {switching && admin && <DropdownMenu.Separator className="my-1 h-px bg-line" />}
+        {admin && <>
+          <DropdownMenu.Item onSelect={() => navigate('/settings?tab=locations')} className={itemClass}><SettingsIcon className="h-4 w-4 shrink-0 text-ink-muted" />Property settings</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => navigate('/settings?tab=locations&add=property')} className={itemClass}><Plus className="h-4 w-4 shrink-0 text-ink-muted" />Add a property</DropdownMenu.Item>
+        </>}
+      </DropdownMenu.Content></DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  ) : <div className="flex min-w-0 flex-col">{propertyHeading}</div>;
   const signOutAlert = signOutError && <p role="alert" className="px-4 py-2 text-sm text-critical">{signOutError}</p>;
   if (focusedSetup) return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
@@ -91,13 +119,7 @@ export function Layout() {
                 </Dialog.Content>
               </Dialog.Portal>
             </Dialog.Root>
-            <div className="flex min-w-0 flex-col">
-            {locations.length > 1 ? <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild><button className="flex min-w-0 max-w-[65vw] items-center gap-2 rounded-lg px-2 py-1 text-sm transition-colors hover:bg-canvas sm:max-w-sm" aria-label="Switch location"><MapPin className="h-4 w-4 shrink-0 text-ink-muted" /><span className="truncate font-medium">{activeLocation ? propertyLabel(activeLocation.name) : 'Select property'}</span><ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" /></button></DropdownMenu.Trigger>
-              <DropdownMenu.Portal><DropdownMenu.Content align="start" sideOffset={6} className="z-50 max-w-[90vw] rounded-xl border border-line bg-card p-1 shadow-pop">{locations.map(item => <DropdownMenu.Item key={item.id} onSelect={() => setActiveLocationId(item.id)} className={itemClass}><Check className={cn('h-4 w-4 shrink-0 text-brand-700', item.id === activeLocationId ? 'opacity-100' : 'opacity-0')} /><span className="truncate">{propertyLabel(item.name)}</span></DropdownMenu.Item>)}</DropdownMenu.Content></DropdownMenu.Portal>
-            </DropdownMenu.Root> : <p className="truncate text-sm font-semibold">{activeLocation ? propertyLabel(activeLocation.name) : 'ReviewSail'}</p>}
-            {activeLocation && <div className={locations.length > 1 ? 'px-2' : undefined}><PropertyClock timezone={activeLocation.timezone} /></div>}
-            </div>
+            {propertyMenu}
           </div>
           {accountMenu}
         </header>
