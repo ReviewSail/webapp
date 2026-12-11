@@ -30,18 +30,19 @@ export function readOwnerAlerts(value: unknown, previous?: OwnerAlertSnapshot): 
 }
 
 export const ownerAlertLabels: Record<OwnerAlertState, string> = {
-  queued: 'Queued — not sent', processing: 'Sending — not yet confirmed',
-  accepted: 'Accepted by email provider — delivery unverified',
-  failed: 'Failed — needs attention', uncertain: 'Uncertain — held to prevent duplicate email',
+  // Plain words; "handed to the email service" is as far as we can see.
+  queued: 'Waiting to send', processing: 'Sending',
+  accepted: 'Handed to the email service',
+  failed: 'Not sent — something went wrong', uncertain: 'Unclear if sent — not tried again, to avoid a duplicate',
   cancelled: 'Cancelled — not sent',
 };
 export const ownerAlertReasons: Record<string, string> = {
-  daily_limit: 'The limit of 50 attempts per owner in 24 hours was reached.',
-  expired: 'The alert waited more than 24 hours and will not be sent late.',
-  provider_rejected: 'The email provider rejected this attempt.',
-  provider_ambiguous: 'The provider did not return a usable acknowledgement.',
-  transport_interrupted: 'The email connection was interrupted.',
-  worker_interrupted: 'The worker stopped before confirming the outcome.',
-  recipient_ineligible: 'The recipient is no longer an eligible, opted-in owner.',
-  preference_changed: 'Owner alert preferences changed.',
+  daily_limit: 'You had more than 50 alerts in 24 hours, so the rest weren’t sent.',
+  expired: 'It waited over 24 hours, so it wasn’t sent late.',
+  provider_rejected: 'The email service turned it down.',
+  provider_ambiguous: 'The email service gave no clear answer.',
+  transport_interrupted: 'The connection to the email service dropped.',
+  worker_interrupted: 'Sending stopped before it finished.',
+  recipient_ineligible: 'You no longer get problem alerts.',
+  preference_changed: 'Your problem alerts setting changed.',
 };
