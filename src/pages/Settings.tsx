@@ -1,5 +1,6 @@
 import { CheckinSettings, type ScheduleMode } from '../components/settings/CheckinSettings';
 import { EmailsToYou } from '../components/settings/EmailsToYou';
+import { Switch } from '../components/ui/Switch';
 import { ReviewLinkField } from '../components/settings/ReviewLinkHelp';
 import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
@@ -473,34 +474,14 @@ export default function SettingsPage() {
                       {enableEmail ? <Send className="h-4 w-4 text-brand-500" /> : <BellOff className="h-4 w-4 text-ink-faint" />}
                       <span className="text-sm font-semibold text-ink">Email</span>
                     </div>
-                    <button
-                      type="button" role="switch" aria-checked={enableEmail} aria-label="Email"
-                      onClick={() => setEnableEmail(!enableEmail)}
-                      className={`relative w-9 h-5 rounded-full transition-colors after:absolute after:-inset-3 ${
-                        enableEmail ? 'bg-brand-600' : 'bg-line'
-                      }`}
-                    >
-                      <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-card rounded-full shadow-sm transition-transform ${
-                        enableEmail ? 'translate-x-4' : ''
-                      }`} />
-                    </button>
+                    <Switch checked={enableEmail} onChange={setEnableEmail} label="Email" />
                   </div>
                   <div className="flex items-center justify-between p-3 bg-canvas rounded-xl border border-line">
                     <div className="flex items-center space-x-2">
                       {enableSms ? <MessageCircle className="h-4 w-4 text-brand-500" /> : <BellOff className="h-4 w-4 text-ink-faint" />}
                       <span className="text-sm font-semibold text-ink">Text messages (SMS)</span>
                     </div>
-                    <button
-                      type="button" role="switch" aria-checked={enableSms} aria-label="Text messages (SMS)"
-                      onClick={() => setEnableSms(!enableSms)}
-                      className={`relative w-9 h-5 rounded-full transition-colors after:absolute after:-inset-3 ${
-                        enableSms ? 'bg-brand-600' : 'bg-line'
-                      }`}
-                    >
-                      <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-card rounded-full shadow-sm transition-transform ${
-                        enableSms ? 'translate-x-4' : ''
-                      }`} />
-                    </button>
+                    <Switch checked={enableSms} onChange={setEnableSms} label="Text messages (SMS)" />
                   </div>
                 </div>
                 {enableSms && (
