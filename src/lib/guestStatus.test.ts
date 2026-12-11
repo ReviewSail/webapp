@@ -13,6 +13,11 @@ describe('one plain status per guest', () => {
     expect(guestStatus(request('clicked'), [], []).label).toBe('Replied privately');
     expect(guestStatus(request('private_feedback'), [tap], []).label).toBe('Tapped Google');
   });
+  it('says a cancelled stay is cancelled, whatever the invite got to', () => {
+    expect(guestStatus(request('pending'), [], [], 'direct', 'cancelled')).toMatchObject({ key: 'cancelled', label: 'Stay cancelled' });
+    expect(guestStatus(request('sent', { sentAt: '2026-12-08T09:00:00Z' }), [tap], [], 'booking_com', 'cancelled').label).toBe('Stay cancelled');
+    expect(guestStatus(request('pending'), [], [], 'direct', 'completed').label).toBe('Waiting to send');
+  });
   it('says when a guest asked for help rather than replied', () => {
     expect(guestStatus(request('private_feedback', { origin: 'qr' }), [], [{ requestId: 'r', kind: 'recovery', createdAt: '2026-12-08T10:00:00Z' } as any]).label).toBe('Asked for help');
   });

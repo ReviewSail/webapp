@@ -30,9 +30,9 @@ import {
   RESERVATION_SOURCES,
   buildTemplateCsv,
   downloadCsv,
-  validateRow,
   type ReservationSource,
 } from '../lib/csvImport';
+import { guestFormError } from '../lib/guestForm';
 import { localToday } from '../lib/stayDates';
 import { propertyToday } from '../lib/timezones';
 import { AIRBNB_NOTE, isAirbnbStay, looksLikeAirbnb } from '../lib/airbnb';
@@ -109,43 +109,11 @@ export default function SyncGuests() {
     setOpenSection(prev => prev === section ? null : section);
   };
 
-  /**
-   * Runs the same rules as the CSV importer rather than a second, weaker copy —
-   * a guest added by hand shouldn't be able to slip past a check that the
-   * bulk path enforces.
-   */
+  // The same rules as editing a guest and as the spreadsheet upload (lib/guestForm).
   const validateForm = () => {
-    const { issues } = validateRow({
-      lineNumber: 0,
-      firstName: formData.firstName.trim(),
-      lastName: formData.lastName.trim(),
-      email: formData.email.trim() || null,
-      phone: formData.phone.trim() || null,
-      checkoutDate: formData.checkoutDate || null,
-      checkinDate: formData.checkinDate || null,
-      source: formData.source || null,
-      raw: {},
-    });
-
-    // The importer treats a missing surname as acceptable; this form asks for
-    // both, so check them separately before falling through to shared rules.
-    if (!formData.firstName.trim() || !formData.lastName.trim()) {
-      setFeedback({ type: 'error', message: 'First and last name are both required.' });
-      return false;
-    }
-
-    const blocker = issues.find(i => i.level === 'error');
-    if (blocker) {
-      setFeedback({ type: 'error', message: blocker.message });
-      return false;
-    }
-
-    if (!formData.source) {
-      setFeedback({ type: 'error', message: 'Choose where this guest booked.' });
-      return false;
-    }
-
-    return true;
+    const problem = guestFormError(formData);
+    if (problem) setFeedback({ type: 'error', message: problem });
+    return !problem;
   };
 
   const handleDownloadTemplate = () => {

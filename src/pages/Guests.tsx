@@ -12,12 +12,16 @@ import { isAirbnbStay } from '../lib/airbnb';
 import { GuestStatusPill } from '../components/ui/GuestStatusPill';
 import { useToast } from '../components/ui/Toast';
 import { WhatsAppLink } from '../components/WhatsAppLink';
+import { useAuth } from '../context/AuthContext';
+import { isAdmin } from '../lib/roles';
 
 const SEARCH_FROM = 8;
 
 export default function Guests() {
   const { toast } = useToast();
-  const { customers, reviewRequests, orders, messageEvents, feedbacks, triggerSingleResend, activeLocationId, locations } = useReviewSail();
+  const { customers, reviewRequests, orders, messageEvents, feedbacks, triggerSingleResend, activeLocationId, locations,
+    updateGuestStay, setStayCancelled, deleteGuestStay } = useReviewSail();
+  const { role } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const contactFilter = searchParams.get('filter') === 'contact';
@@ -47,6 +51,25 @@ export default function Guests() {
     setIsDrawerOpen(false);
     setSelectedRequestId(null);
   };
+
+  // Anyone who can add guests can fix or cancel one; deleting is for administrators.
+  const stayActions = selectedRequest && selectedOrder && selectedCustomer ? {
+    onSave: async (values: Parameters<typeof updateGuestStay>[2]) => {
+      await updateGuestStay(selectedCustomer.id, selectedOrder.id, values);
+      toast.success(`Saved ${values.firstName.trim()} ${values.lastName.trim()}.`);
+    },
+    onSetCancelled: async (cancelled: boolean) => {
+      await setStayCancelled(selectedOrder.id, cancelled);
+      toast.success(cancelled ? 'Stay cancelled. Nothing more will be sent to it.' : 'Stay restored.');
+    },
+    onDelete: isAdmin(role) ? async () => {
+      await deleteGuestStay(selectedCustomer.id, selectedOrder.id);
+      handleCloseDrawer();
+      toast.success(`Deleted ${guestDisplayName(selectedCustomer, selectedRequest.origin)}.`);
+    } : undefined,
+    otherStays: orders.filter(order => order.customerId === selectedCustomer.id && order.id !== selectedOrder.id).length,
+    hasNotes: feedbacks.some(feedback => feedback.requestId === selectedRequest.id),
+  } : undefined;
 
   const handleResend = async (requestId: string): Promise<boolean> => {
     const result = await triggerSingleResend(requestId);
@@ -87,7 +110,10 @@ export default function Guests() {
     return {
       customer, request,
       name: guestDisplayName(customer, request?.origin),
-      status: request ? guestStatus(request, messageEvents, feedbacks, orders.find(order => order.id === request.orderId)?.source) : null,
+      status: request ? (() => {
+        const stay = orders.find(order => order.id === request.orderId);
+        return guestStatus(request, messageEvents, feedbacks, stay?.source, stay?.status);
+      })() : null,
     };
   // Most recent activity first; guests with none yet go last.
   }).sort((a, b) => (Date.parse(b.status?.lastActivity ?? '') || 0) - (Date.parse(a.status?.lastActivity ?? '') || 0));
@@ -104,7 +130,7 @@ export default function Guests() {
         }
       />
 
-      {contactFilter && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-caution-soft px-4 py-3 text-sm text-caution"><span>Guests waiting to send who have no email or phone</span><button className="font-medium underline pointer-coarse:min-h-11" onClick={() => setSearchParams({})}>Show all guests</button></div>}
+      {contactFilter && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-caution-soft px-4 py-3 text-sm text-caution"><span>Guests waiting to send who have no email or phone. Open one and use Edit to add theirs.</span><button className="font-medium underline pointer-coarse:min-h-11" onClick={() => setSearchParams({})}>Show all guests</button></div>}
       {/* Search only earns its place once the list is long. */}
       {(locationCustomerIds.size > SEARCH_FROM || search) && <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-faint" />
@@ -189,12 +215,14 @@ export default function Guests() {
 
       {isDrawerOpen && (
         <GuestDetailPanel
+          key={selectedRequestId ?? undefined}
           request={selectedRequest}
           order={selectedOrder}
           customer={selectedCustomer}
           events={selectedEvents}
           onClose={handleCloseDrawer}
           onResend={handleResend}
+          actions={stayActions}
         />
       )}
     </div>

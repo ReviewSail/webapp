@@ -21,3 +21,9 @@ export const localToday = (now: Date = new Date()): string => {
   const twoDigits = (value: number) => String(value).padStart(2, '0');
   return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
 };
+
+/** A saved stay date as a date input expects it (YYYY-MM-DD): its UTC day, as saved. */
+export const stayDateInput = (value?: string | null): string => {
+  if (!value || !Number.isFinite(Date.parse(value))) return '';
+  return new Date(value).toISOString().slice(0, 10);
+};

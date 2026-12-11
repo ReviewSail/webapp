@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Guests from './Guests';
 import { ToastProvider } from '../components/ui/Toast';
 
-const fixture = vi.hoisted(() => ({ state: {} as any }));
+const fixture = vi.hoisted(() => ({ state: {} as any, role: 'admin' as string }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: fixture.role }) }));
 vi.mock('../integrations/supabase/client', () => ({ supabase: {} }));
 vi.mock('../context/ReviewSailContext', async importOriginal => ({ ...(await importOriginal<object>()), useReviewSail: () => fixture.state }));
 const show = () => render(<MemoryRouter><ToastProvider><Guests /></ToastProvider></MemoryRouter>);
 
 beforeEach(() => {
+  fixture.role = 'admin';
   fixture.state = {
     activeLocationId: 'a', locations: [{ id: 'a', timezone: 'Europe/Stockholm', enableEmail: true }],
     customers: [
@@ -23,6 +25,9 @@ beforeEach(() => {
     ],
     messageEvents: [], feedbacks: [{ id: 'f', requestId: 'r2', locationId: 'a', kind: 'complaint', createdAt: '2026-12-08T02:33:30Z' }],
     triggerSingleResend: vi.fn(),
+    updateGuestStay: vi.fn().mockResolvedValue(undefined),
+    setStayCancelled: vi.fn().mockResolvedValue(undefined),
+    deleteGuestStay: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -55,5 +60,41 @@ describe('guest list in plain words', () => {
     const names = screen.getAllByRole('listitem').map(item => item.textContent);
     expect(names[0]).toContain('Test Guest');
     expect(names[1]).toContain('Guest (from help page)');
+  });
+});
+
+describe('fixing, cancelling and deleting from the guest list', () => {
+  const openTestGuest = () => fireEvent.click(screen.getByRole('button', { name: 'View details for Test Guest' }));
+
+  it('shows a cancelled stay as cancelled', () => {
+    fixture.state.orders[0].status = 'cancelled';
+    show();
+    expect(screen.getAllByText('Stay cancelled').length).toBeGreaterThan(0);
+  });
+
+  it('lets an administrator delete a guest, then closes the panel and says so', async () => {
+    show();
+    openTestGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete' })); });
+    expect(fixture.state.deleteGuestStay).toHaveBeenCalledWith('c1', 'o1');
+    expect(screen.queryByRole('dialog', { name: 'Guest details' })).not.toBeInTheDocument();
+    expect(screen.getByText('Deleted Test Guest.')).toBeInTheDocument();
+  });
+
+  it('lets staff fix and cancel a stay, but not delete a guest', async () => {
+    fixture.role = 'staff';
+    show();
+    openTestGuest();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel stay' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancel stay' })); });
+    expect(fixture.state.setStayCancelled).toHaveBeenCalledWith('o1', true);
+    expect(screen.getByText('Stay cancelled. Nothing more will be sent to it.')).toBeInTheDocument();
+  });
+
+  it('tells the host how to add a missing email or phone', () => {
+    render(<MemoryRouter initialEntries={['/guests?filter=contact']}><ToastProvider><Guests /></ToastProvider></MemoryRouter>);
+    expect(screen.getByText(/Open one and use Edit to add theirs/)).toBeInTheDocument();
   });
 });

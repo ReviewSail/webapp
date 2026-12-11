@@ -1,14 +1,15 @@
 import { isAirbnbStay } from './airbnb';
 import type { Customer, GuestFeedback, MessageEvent, ReviewRequest } from '../context/ReviewSailContext';
 
-export type GuestStatusKey = 'airbnb' | 'waiting' | 'asked' | 'bounced' | 'replied' | 'help' | 'unhappy' | 'tapped_google' | 'already_reviewed' | 'unsubscribed';
+export type GuestStatusKey = 'cancelled' | 'airbnb' | 'waiting' | 'asked' | 'bounced' | 'replied' | 'help' | 'unhappy' | 'tapped_google' | 'already_reviewed' | 'unsubscribed';
 
 /**
  * Colour is spent on the two outcomes the owner wants (a private reply, a
  * Google tap) and the one that needs a reaction; the rest stay neutral.
  */
 export const GUEST_STATUS_STYLE: Record<GuestStatusKey, string> = {
-  airbnb: 'bg-canvas text-ink-muted border-line',
+  cancelled: 'bg-canvas text-ink-muted border-line',
+  airbnb:'bg-canvas text-ink-muted border-line',
   waiting: 'bg-caution-soft text-caution border-caution/20',
   asked: 'bg-canvas text-ink-muted border-line',
   bounced: 'bg-caution-soft text-caution border-caution/20',
@@ -22,7 +23,8 @@ export const GUEST_STATUS_STYLE: Record<GuestStatusKey, string> = {
 };
 
 const LABELS: Record<GuestStatusKey, string> = {
-  airbnb: 'Not messaged (Airbnb)',
+  cancelled: 'Stay cancelled',
+  airbnb:'Not messaged (Airbnb)',
   waiting: 'Waiting to send',
   asked: 'Asked',
   bounced: 'Email bounced',
@@ -42,7 +44,7 @@ const LABELS: Record<GuestStatusKey, string> = {
  * own 'clicked' status means a private rating, so it counts as a reply.
  * An email that bounced (the "bounced" event resend-status records) shows
  * until the guest does something: the owner would otherwise think they were
- * asked.
+ * asked. A stay the host cancelled says so first: nothing more goes to it.
  */
 export function guestStatus(
   request: Pick<ReviewRequest, 'id' | 'status' | 'sentAt'>,
@@ -50,6 +52,8 @@ export function guestStatus(
   feedbacks: (Pick<GuestFeedback, 'requestId' | 'kind' | 'createdAt'> & Partial<Pick<GuestFeedback, 'starRating'>>)[],
   /** The stay's booking source: an Airbnb stay is never messaged (see lib/airbnb). */
   source?: string | null,
+  /** The stay's own status: 'cancelled' once the host cancels it. */
+  stayStatus?: string | null,
 ): { key: GuestStatusKey; label: string; lastActivity?: string } {
   const mine = events.filter(event => event.requestId === request.id);
   const replies = feedbacks.filter(feedback => feedback.requestId === request.id);
@@ -58,7 +62,8 @@ export function guestStatus(
   // whatever the guest did next, so it outranks a Google tap.
   const unhappy = replies.some(feedback => feedback.kind === 'complaint' || (feedback.starRating != null && feedback.starRating <= 3));
   const key: GuestStatusKey =
-    request.status === 'opted_out' ? 'unsubscribed'
+    stayStatus === 'cancelled' ? 'cancelled'
+    : request.status === 'opted_out' ? 'unsubscribed'
     : unhappy ? 'unhappy'
     : tapped ? 'tapped_google'
     : request.status === 'already_reviewed' ? 'already_reviewed'
