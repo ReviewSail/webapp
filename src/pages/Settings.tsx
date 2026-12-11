@@ -1,5 +1,5 @@
 import { CheckinSettings, type ScheduleMode } from '../components/settings/CheckinSettings';
-import { OwnerFeedbackAlerts } from '../components/dashboard/OwnerFeedbackAlerts';
+import { EmailsToYou } from '../components/settings/EmailsToYou';
 import { ReviewLinkField } from '../components/settings/ReviewLinkHelp';
 import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
@@ -39,7 +39,7 @@ import {
   Settings2,
   Info,
   Hotel,
-  BarChart3,
+  Mail,
   Send,
 } from 'lucide-react';
 import { format, subDays } from 'date-fns';
@@ -119,8 +119,6 @@ export default function SettingsPage() {
     addLocation,
     deleteLocation,
     updateLocationSettings,
-    digestSetting,
-    updateDigestSetting,
     sendTestReviewRequest,
   } = useReviewSail();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -158,8 +156,6 @@ export default function SettingsPage() {
   // Assessed live so the manager sees where guests will land before saving.
   const googleAssessment = useMemo(() => assessGoogleReviewUrl(googleUrl), [googleUrl]);
 
-  const [digestEnabled, setDigestEnabled] = useState(digestSetting?.enabled ?? true);
-  const [digestFrequency, setDigestFrequency] = useState<'weekly' | 'monthly'>(digestSetting?.frequency ?? 'weekly');
 
   const [testSending, setTestSending] = useState(false);
 
@@ -242,10 +238,6 @@ export default function SettingsPage() {
     field?.scrollIntoView?.({ block: 'center' });
     field?.focus({ preventScroll: true });
   }, [showAddLocation]);
-  useEffect(() => {
-    setDigestEnabled(digestSetting?.enabled ?? true);
-    setDigestFrequency(digestSetting?.frequency ?? 'weekly');
-  }, [digestSetting]);
 
   const handleAddLocation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -325,27 +317,10 @@ export default function SettingsPage() {
     }
   };
 
-  const handleDigestChange = async (enabled: boolean, freq?: 'weekly' | 'monthly') => {
-    const f = freq || digestFrequency;
-    const previous = { enabled: digestEnabled, frequency: digestFrequency };
-    setDigestEnabled(enabled);
-    setDigestFrequency(f);
-    try {
-      await updateDigestSetting(f, enabled);
-    } catch (err: any) {
-      // This used to console.error only, so a failed write left the toggle
-      // showing the new value and the database holding the old one.
-      setDigestEnabled(previous.enabled);
-      setDigestFrequency(previous.frequency);
-      toast.error(err.message || "Couldn't save your summary email setting. Try again.");
-    }
-  };
-
-
   const tabs = [
     { key: 'locations', label: 'Locations', icon: MapPin },
     { key: 'templates', label: 'Messages', icon: MessageSquare },
-    { key: 'digest', label: 'Emails to you', icon: BarChart3 },
+    { key: 'digest', label: 'Emails to you', icon: Mail },
     { key: 'team', label: 'Team', icon: UserPlus },
     { key: 'billing', label: 'Billing', icon: Zap },
     { key: 'account', label: 'Account', icon: Shield },
@@ -754,65 +729,8 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Digest Tab */}
-      {activeTab === 'digest' && (
-        <div className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-6">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-brand-50 rounded-xl">
-              <BarChart3 className="h-5 w-5 text-brand-600" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-ink">Summary email</h2>
-              <p className="text-xs text-ink-muted">How guests rated their stays, and what they said.</p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between p-4 bg-canvas rounded-xl border border-line">
-            <div>
-              <span id="summary-email-label" className="text-sm font-semibold text-ink">Summary email</span>
-              <p className="text-xs text-ink-faint mt-0.5">
-                {digestEnabled ? `On: you get it every ${digestFrequency === 'weekly' ? 'week' : 'month'}.` : 'Off. You won’t get summary emails.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={digestEnabled}
-              aria-labelledby="summary-email-label"
-              onClick={() => handleDigestChange(!digestEnabled)}
-              className={`relative w-9 h-5 rounded-full transition-colors after:absolute after:-inset-3 ${
-                digestEnabled ? 'bg-brand-600' : 'bg-line'
-              }`}
-            >
-              <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-card rounded-full shadow-sm transition-transform ${
-                digestEnabled ? 'translate-x-4' : ''
-              }`} />
-            </button>
-          </div>
-
-          {digestEnabled && (
-            <div className="flex space-x-2">
-              {(['weekly', 'monthly'] as const).map((freq) => (
-                <button
-                  key={freq}
-                  type="button"
-                  aria-pressed={digestFrequency === freq}
-                  onClick={() => handleDigestChange(true, freq)}
-                  className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold border transition-colors ${
-                    digestFrequency === freq
-                      ? 'bg-brand-600 text-white border-brand-600'
-                      : 'bg-card text-ink-muted border-line hover:bg-canvas'
-                  }`}
-                >
-                  {freq === 'weekly' ? 'Weekly' : 'Monthly'}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {/* Moved here from the Guest feedback page, which is now just the messages. */}
-      {activeTab === 'digest' && <OwnerFeedbackAlerts />}
+      {/* Emails to you: problem alerts and the summary email. */}
+      {activeTab === 'digest' && <EmailsToYou />}
 
       {/* Team Tab */}
       {activeTab === 'team' && <TeamSettings />}

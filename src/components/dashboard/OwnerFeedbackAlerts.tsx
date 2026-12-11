@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../integrations/supabase/client';
-import { Button } from '../ui/Button';
+import { Switch } from '../ui/Switch';
 import { ownerAlertLabels, ownerAlertReasons, readOwnerAlerts, type OwnerAlertSnapshot } from '../../lib/ownerAlerts';
 
+/**
+ * The "Problem alerts" row of Settings → Emails to you: a switch, what it is
+ * for, and the state of sending only when something needs the owner's eye.
+ */
 export function OwnerFeedbackAlerts() {
   const { session, role } = useAuth();
   // A new owner must never inherit the previous owner's status/draft mutation.
@@ -52,42 +57,41 @@ function OwnerAlertsForUser({ userId }: { userId: string }) {
       client.setQueryData(key, { ...state, enabled, version: '' });
       setNotice(enabled ? 'Problem alerts are on. You’ll get an email about new reports from now on.' : 'Problem alerts are off. An email already on its way may still arrive.');
       await client.invalidateQueries({ queryKey: key });
-    } catch { if (active.current) setSaveError('We couldn’t confirm the change. Check again, then try once more.'); }
+    } catch { if (active.current) setSaveError('We couldn’t confirm the change. Try again in a moment.'); }
     finally { busy.current = false; if (active.current) setSaving(false); }
   }
+  const id = useId();
+  // Sending health matters only once alerts are on.
   const workerStale = !state?.worker || state.worker.state !== 'ready' || Date.now() - Date.parse(state.worker.checkedAt) > 10 * 60_000;
-  const deliveryProblem = query.isError || (state?.enabled && (workerStale || state.attentionCount > 0));
-  return <section aria-label="Problem alerts" className="rounded-xl border border-line bg-card p-4 sm:p-5 space-y-3">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 className="font-semibold text-ink">Problem alerts{deliveryProblem && <span className="ml-2 text-sm font-normal text-caution">Check alert emails</span>}</h2>
-        <p className="mt-1 text-sm text-ink-muted">We email you when a guest reports a problem or rates their stay 1–3 stars, even when ReviewSail is closed.</p>
+  const feedback = <Link to="/inbox" className="font-medium underline">Guest feedback</Link>;
+  return <section aria-labelledby={`${id}-title`} className="space-y-2 py-4">
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h3 id={`${id}-title`} className="text-sm font-semibold text-ink">Problem alerts</h3>
+        <p id={`${id}-what`} className="mt-0.5 text-sm text-ink-muted">An email right away when a guest reports a problem or rates their stay <span className="whitespace-nowrap">1–3 stars</span>, so you can act fast.</p>
       </div>
-      <Button variant="secondary" size="sm" onClick={() => { void query.refetch(); }} disabled={saving || query.isFetching}>Check again</Button>
+      {state ? <Switch checked={state.enabled} onChange={() => { void toggle(); }} labelledBy={`${id}-title`} describedBy={`${id}-what`}
+        busy={saving} disabled={query.isError || (!state.enabled && !state.email)} /> : null}
     </div>
     {query.fetchStatus === 'paused' ? <p role="alert" className="text-sm text-critical">You’re offline, so we can’t check problem alerts.</p> : null}
     {query.isPending ? <p role="status" className="text-sm text-ink-muted">Checking problem alerts…</p> : null}
-    {query.isError ? <p role="alert" className="text-sm text-critical">We couldn’t check problem alerts just now. What you see is from the last check.</p> : null}
+    {query.isError ? <p role="alert" className="text-sm text-critical">We couldn’t check problem alerts just now.{' '}
+      <button type="button" onClick={() => { void query.refetch(); }} disabled={query.isFetching} className="relative font-medium underline after:absolute after:-inset-3">Try again</button></p> : null}
     {state === null ? <p role="alert" className="text-sm text-critical">Only an administrator can see problem alerts.</p> : null}
     {state ? <>
-      <p className="text-sm text-ink-muted">{state.email ? <>Sent to <span className="break-all text-ink">{state.email}</span>, your sign-in email.</> : 'Confirm your sign-in email to turn these on.'}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-sm font-medium">Problem alerts: {state.enabled ? 'On' : 'Off'}</span>
-        <Button variant="secondary" size="sm" loading={saving} disabled={query.isError || (!state.enabled && !state.email)} onClick={() => { void toggle(); }}>{state.enabled ? 'Turn off problem alerts' : 'Turn on problem alerts'}</Button>
-      </div>
-      {workerStale ? <p role="alert" className="text-sm text-critical">We can’t confirm alert emails are going out right now. Check Guest feedback here until this goes away.</p> : <p className="text-xs text-ink-muted">Alert sending is running.</p>}
-      {state.attentionCount > 0 ? <p role="alert" className="text-sm text-critical">{state.attentionCount === 1 ? '1 alert email may not have arrived.' : `${state.attentionCount} alert emails may not have arrived.`} Check Guest feedback here, and tell support if it keeps happening. These aren’t sent again.</p> : null}
+      {!state.email ? <p className="text-sm text-ink-muted">Confirm your sign-in email to turn these on.</p> : null}
+      {state.enabled && workerStale ? <p role="alert" className="rounded-lg bg-caution-soft px-3 py-2 text-sm text-caution">We can’t confirm alert emails are going out right now. Check {feedback} until this clears.</p> : null}
+      {state.attentionCount > 0 ? <p role="alert" className="text-sm text-critical">{state.attentionCount === 1 ? '1 alert email may not have arrived.' : `${state.attentionCount} alert emails may not have arrived.`} Check {feedback}, and tell support if it keeps happening. These aren’t sent again.</p> : null}
       {state.recent.length ? <details>
-        <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">Last {state.recent.length} alert emails</summary>
+        <summary className="cursor-pointer text-sm text-ink-muted pointer-coarse:py-3">Last {state.recent.length} alert emails</summary>
         <ul className="mt-3 space-y-3 text-sm">{state.recent.map(job => <li key={job.id} className="border-t border-line pt-2">
           <p className="font-medium">{job.property} · <time dateTime={job.createdAt}>{new Date(job.createdAt).toLocaleString()}</time></p>
           <p>{ownerAlertLabels[job.status]}</p>
           {job.reason && ownerAlertReasons[job.reason] ? <p className="text-xs text-ink-muted">{ownerAlertReasons[job.reason]}</p> : null}
         </li>)}</ul>
-      </details> : <p className="text-xs text-ink-muted">No alert emails yet. Turning alerts on doesn’t send emails about earlier feedback.</p>}
+      </details> : null}
     </> : null}
     {saveError ? <p role="alert" className="text-sm text-critical">{saveError}</p> : null}
     {notice ? <p role="status" className="text-sm text-ink-muted">{notice}</p> : null}
-    <p className="text-xs text-ink-muted">Only you get these emails, not the guest. To answer a guest, use Booking.com or however you usually reach them.</p>
   </section>;
 }
