@@ -38,7 +38,7 @@ it('shows the Google request, and says who gets it and when, where there is a li
   const google = step('Google review request');
   expect(google.getByText('The next morning, if they haven’t opened Google')).toBeInTheDocument();
   expect(google.getByText(/Hi Anna, help the next guest: review Test property on Google Maps:/)).toBeInTheDocument();
-  expect(google.getByText('Email: “Help the next guest”, with a button to review you on Google Maps.')).toBeInTheDocument();
+  expect(google.getByText('“Help the next guest” email, with a Google Maps button')).toBeInTheDocument();
   expect(within(screen.getByRole('group', { name: 'Add to Google review text' })).getByRole('button', { name: 'Google Maps link' })).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Reminder' })).not.toBeInTheDocument();
 });
@@ -47,7 +47,7 @@ it('keeps the reminder wording where there is no link', () => {
   expect(show('')).toHaveValue(reminderNow);
   const reminder = step('Reminder');
   expect(reminder.getByText('3 days later, if they haven’t answered')).toBeInTheDocument();
-  expect(reminder.getByText('Email: the “How was your stay?” email again, as a reminder.')).toBeInTheDocument();
+  expect(reminder.getByText('The email above, again')).toBeInTheDocument();
 });
 
 it("never replaces the owner's own wording", () => {
@@ -56,7 +56,7 @@ it("never replaces the owner's own wording", () => {
 
 it('says the first message goes on checkout day', () => {
   show('https://maps.app.goo.gl/abc');
-  expect(step('“How was your stay?”').getByText('Checkout day, 3 hours after checkout')).toBeInTheDocument();
+  expect(step('How was your stay?').getByText('3 hours after checkout')).toBeInTheDocument();
 });
 
 describe('the usual checkout time', () => {
@@ -110,15 +110,15 @@ it('names each message as the rest of the app does, and shows no code words unti
 it('puts a guest’s first name where the cursor is, from a plain button', () => {
   const field = show('', 'Hello  thanks') as HTMLTextAreaElement;
   field.setSelectionRange(6, 6);
-  fireEvent.click(within(screen.getByRole('group', { name: 'Add to Reminder text' })).getByRole('button', { name: 'Guest’s first name' }));
+  fireEvent.click(within(screen.getByRole('group', { name: 'Add to Reminder text' })).getByRole('button', { name: 'First name' }));
   expect(field).toHaveValue('Hello {firstName} thanks');
 });
 
 it('says how many texts a message counts as while it is open', () => {
   show('', 'Hi {firstName}, thanks for staying.');
-  expect(screen.getAllByText(/Fits in one text/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText('One text').length).toBeGreaterThan(0);
   cleanup();
   show('', 'Hi {firstName}, ' + 'thanks for staying with us, we hope you enjoyed it. '.repeat(4));
-  expect(screen.getAllByText('Counts as 2 texts, so each one costs twice as much to send.').length).toBeGreaterThan(0);
+  expect(screen.getByText('Counts as 2 texts').parentElement).toHaveTextContent(/^Counts as 2 texts, so it costs twice as much to send/);
   expect(screen.queryByText(/segment/i)).not.toBeInTheDocument();
 });

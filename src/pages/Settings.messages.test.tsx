@@ -48,11 +48,12 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('what guests get', () => {
-  it('lists the messages in the order guests get them, each with when it goes', () => {
+  it('lists the messages in the order guests get them, numbered, each with when it goes', () => {
     open();
-    expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Check-in', '“How was your stay?”', 'Reminder']);
+    expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Check-in', 'How was your stay?', 'Reminder']);
+    expect(screen.getAllByRole('listitem').map(item => item.textContent?.charAt(0))).toEqual(['1', '2', '3']);
     expect(step('Check-in').getByText('The day after arrival, around noon')).toBeInTheDocument();
-    expect(step('“How was your stay?”').getByText('Checkout day, 3 hours after checkout')).toBeInTheDocument();
+    expect(step('How was your stay?').getByText('3 hours after checkout')).toBeInTheDocument();
     expect(step('Reminder').getByText('3 days later, if they haven’t answered')).toBeInTheDocument();
   });
 
@@ -60,14 +61,14 @@ describe('what guests get', () => {
     open();
     expect(step('Check-in').getByText(/^Hi Anna! How was your first night\? Need anything\? Ask your host:/))
       .toHaveTextContent('app.reviewsail.com/help/stay/A8kQ2m… Stop texts via the link');
-    expect(step('“How was your stay?”').getByText(/^Hi Anna, thanks for staying at Test property! How was it\?/))
+    expect(step('How was your stay?').getByText(/^Hi Anna, thanks for staying at Test property! How was it\?/))
       .toHaveTextContent('app.reviewsail.com/r/A8kQ2m… Stop texts via the link');
     expect(screen.queryByText(/{\w+}/)).not.toBeInTheDocument();
   });
 
   it('shows the email as it reads: the words, then the button and the sign-off', () => {
     open();
-    const email = step('“How was your stay?”');
+    const email = step('How was your stay?');
     expect(email.getByText('Hi Anna, thanks for staying at Test property! If you have a moment, we\'d love to hear how it went.')).toBeInTheDocument();
     expect(email.getByText('Tell us about your stay')).toBeInTheDocument();
     expect(email.getByText(/Thank you,\s*Test property/)).toBeInTheDocument();
@@ -75,19 +76,27 @@ describe('what guests get', () => {
 
   it('says “this link” where the email’s link sits mid-sentence', () => {
     open({ templateText: 'Hi {firstName}, tell us at {reviewLink} how it went.' });
-    expect(step('“How was your stay?”').getByText('this link')).toBeInTheDocument();
+    expect(step('How was your stay?').getByText('this link')).toBeInTheDocument();
   });
 
-  it('names the sender guests see on a text, and that email goes when a text can’t', () => {
+  it('names the sender above each text, as a phone shows it', () => {
     open({ smsSenderName: 'Gransang' });
-    expect(step('“How was your stay?”').getByText('Text from “Gransang”')).toBeInTheDocument();
-    expect(step('“How was your stay?”').getByText('Email, if a text can’t go')).toBeInTheDocument();
-    expect(step('Reminder').getByText('Text from “Gransang”, if there’s no email')).toBeInTheDocument();
+    for (const name of ['Check-in', 'How was your stay?', 'Reminder']) {
+      expect(step(name).getByText('Gransang').parentElement).toHaveTextContent('Text from Gransang');
+    }
+  });
+
+  it('says which message goes instead when the first can’t', () => {
+    open();
+    expect(step('How was your stay?').getByText('or, if a text can’t go')).toBeInTheDocument();
+    expect(step('How was your stay?').getByText('Email')).toBeInTheDocument();
+    expect(step('Reminder').getByText('The email above, again')).toBeInTheDocument();
+    expect(step('Reminder').getByText('or, if an email can’t go')).toBeInTheDocument();
   });
 
   it('says nothing about length until a text runs long', () => {
     open();
-    expect(screen.queryByText(/characters|Fits in one text|Counts as/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/characters|One text|Counts as/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Swedish/)).not.toBeInTheDocument();
   });
 
@@ -97,8 +106,7 @@ describe('what guests get', () => {
     open({ name: 'Gransang Loft House' });
     expect(step('Reminder').queryByText(/Counts as/)).not.toBeInTheDocument();
     edit('Reminder text');
-    expect(step('Reminder').getByText(/^158 characters/)).toBeInTheDocument();
-    expect(step('Reminder').getByText(/Fits in one text/)).toBeInTheDocument();
+    expect(step('Reminder').getByText('One text').parentElement).toHaveTextContent('One text · 158 of 160 characters');
   });
 
   it('flags the standard Google text, which carries two links', () => {
@@ -108,7 +116,7 @@ describe('what guests get', () => {
 
   it('flags a text that counts as two, without opening it', () => {
     open({ smsTemplateText: `Hi {firstName}, ${'thanks for staying with us, we hope you enjoyed it. '.repeat(3)}{reviewLink}` });
-    expect(step('“How was your stay?”').getByText('Counts as 2 texts')).toBeInTheDocument();
+    expect(step('How was your stay?').getByText('Counts as 2 texts')).toBeInTheDocument();
   });
 });
 
@@ -119,15 +127,23 @@ describe('editing one message', () => {
     expect(field).toHaveValue(standardText);
     expect(field).toHaveFocus();
     expect(screen.getByRole('group', { name: 'Add to “How was your stay?” text' })).toBeInTheDocument();
-    expect(screen.getByText(/Fits in one text/)).toBeInTheDocument();
-    expect(screen.getByText(/Guests with a Swedish number get the standard wording in Swedish/)).toBeInTheDocument();
+    expect(screen.getByText('One text')).toBeInTheDocument();
+    expect(screen.getByText('Guests with a Swedish number get this in Swedish.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit “How was your stay?” text' })).not.toBeInTheDocument();
   });
 
-  it('shows the change in the preview as the host types', () => {
+  it('shows the change in the preview as the host types, and that it won’t be translated', () => {
     open();
     fireEvent.change(edit('“How was your stay?” text'), { target: { value: 'Hej {firstName}! {reviewLink}' } });
-    expect(step('“How was your stay?”').getByText(/^Hej Anna!/)).toBeInTheDocument();
+    expect(step('How was your stay?').getByText(/^Hej Anna!/)).toBeInTheDocument();
+    expect(screen.getByText('Your own wording is sent as written, also to Swedish numbers.')).toBeInTheDocument();
+  });
+
+  it('says what a long text costs while it is open', () => {
+    open({ smsTemplateText: `Hi {firstName}, ${'thanks for staying with us, we hope you enjoyed it. '.repeat(3)}{reviewLink}` });
+    edit('“How was your stay?” text');
+    expect(step('How was your stay?').getByText('Counts as 2 texts').parentElement)
+      .toHaveTextContent(/^Counts as 2 texts, so it costs twice as much to send · \d+ characters$/);
   });
 
   it('saves only the message that changed, then closes it', async () => {
@@ -234,6 +250,7 @@ describe('what is on or off', () => {
   it('shows only email when texts are off', () => {
     open({ enableSms: false });
     expect(screen.queryByText(/Text from/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^or, /)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit “How was your stay?” text' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit Reminder text' })).not.toBeInTheDocument();
     expect(step('Check-in').getByText('How’s your stay?')).toBeInTheDocument();
@@ -243,7 +260,8 @@ describe('what is on or off', () => {
   it('shows only texts when email is off', () => {
     open({ enableEmail: false });
     expect(screen.queryByRole('button', { name: 'Edit “How was your stay?” email' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Email(,|:|$)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Email$|The email above/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^or, /)).not.toBeInTheDocument();
   });
 
   it('warns when nothing can be sent, and still shows the wording', () => {
