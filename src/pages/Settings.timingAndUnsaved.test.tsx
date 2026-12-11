@@ -47,9 +47,13 @@ it('names the send hour for the message it times, with its window', () => {
   expect(screen.getByText('The reminder goes out between 10:00 and 14:00. So does a “How was your stay?” message that can’t go on checkout day.')).toBeVisible();
 });
 
-it('ends a late window at midnight, as sending does', () => {
-  fireEvent.change(screen.getByRole('slider', { name: 'Reminder time' }), { target: { value: '21' } });
-  expect(screen.getByText(/between 21:00 and midnight\./)).toBeVisible();
+it('keeps the reminder to daytime, so it never reaches a guest at night', () => {
+  // Every other message goes between 09:00 and 20:00; the reminder's window is 4 hours.
+  const slider = screen.getByRole('slider', { name: 'Reminder time' });
+  expect(slider).toHaveAttribute('min', '9');
+  expect(slider).toHaveAttribute('max', '16');
+  fireEvent.change(slider, { target: { value: '16' } });
+  expect(screen.getByText(/between 16:00 and 20:00\./)).toBeVisible();
 });
 
 it('says nothing about saving until something changes', () => {

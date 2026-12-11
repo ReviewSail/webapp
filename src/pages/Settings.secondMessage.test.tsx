@@ -91,7 +91,7 @@ it('names each message as the rest of the app does, without code words', () => {
   for (const name of ['Check-in message', '“How was your stay?” email', '“How was your stay?” text', 'Reminder text']) {
     expect(screen.getByLabelText(name)).toBeInTheDocument();
   }
-  expect(screen.queryByText(/Variables:|Day-N|Template/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Variables:|Day-N|[Tt]emplate/)).not.toBeInTheDocument();
 });
 
 it('puts a guest’s first name where the cursor is, from a plain button', () => {
