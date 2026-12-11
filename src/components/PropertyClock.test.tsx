@@ -35,7 +35,9 @@ it('keeps the time current', () => {
   expect(screen.getByText('8:41 PM in Stockholm')).toBeVisible();
 });
 
-it('sends a property with no country chosen to the setting', () => {
+it('asks for the country of a property with none chosen', () => {
   show('UTC');
-  expect(screen.getByRole('link', { name: 'Set where the property is' })).toHaveAttribute('href', '/settings');
+  // Text, not a link: the clock sits inside the property menu's button.
+  expect(screen.getByText('Set where the property is')).toBeVisible();
+  expect(screen.queryByRole('link')).not.toBeInTheDocument();
 });

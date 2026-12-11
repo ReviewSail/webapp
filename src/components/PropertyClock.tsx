@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { browserTimezone } from '../lib/timezones';
 import { countryOfZone, differenceFromYou, localTime, placeName } from '../lib/propertyTime';
 
@@ -22,19 +21,21 @@ function useMinute(): Date {
 /**
  * The time at the property, under its name in the top bar, so a host who is
  * travelling sees at a glance what "10:00" in their settings means for them.
+ * It sits inside the property menu's button, so it is text only: the menu's
+ * "Property settings" is the way to fix a missing country.
  */
 export function PropertyClock({ timezone, deviceZone = browserTimezone() }: { timezone: string; deviceZone?: string }) {
   const now = useMinute();
   if (!countryOfZone(timezone)) {
-    return <Link to="/settings" className="block truncate text-xs font-medium text-caution hover:underline">Set where the property is</Link>;
+    return <span className="block truncate text-xs font-medium text-caution">Set where the property is</span>;
   }
   const difference = differenceFromYou(timezone, deviceZone, now);
   // A phone's top bar fits "6 hours ahead" but not "6 hours ahead of you".
   const [, gap, toYou] = /^(.*?)((?: of)? you)$/.exec(difference ?? '') ?? [];
   return (
-    <p className="truncate text-xs text-ink-muted tnum">
+    <span className="block truncate text-xs text-ink-muted tnum">
       <span>{localTime(timezone, now)} in {placeName(timezone)}</span>
       {gap && <> · <span>{gap}</span><span className="max-sm:hidden">{toYou}</span></>}
-    </p>
+    </span>
   );
 }

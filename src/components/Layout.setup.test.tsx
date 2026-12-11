@@ -10,7 +10,7 @@ vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ locatio
 vi.mock('./Sidebar', () => ({ Sidebar: () => <nav>Side menu</nav> }));
 vi.mock('@radix-ui/react-dropdown-menu', () => {
   const Pass = ({ children }: { children: ReactNode }) => <>{children}</>;
-  return { Root: Pass, Trigger: Pass, Portal: Pass, Content: Pass, Item: ({ children, onSelect }: { children: ReactNode; onSelect: () => void }) => <button onClick={onSelect}>{children}</button> };
+  return { Root: Pass, Trigger: Pass, Portal: Pass, Content: Pass, Separator: () => <hr />, Item: ({ children, onSelect }: { children: ReactNode; onSelect: () => void }) => <button onClick={onSelect}>{children}</button> };
 });
 vi.mock('@radix-ui/react-dialog', () => {
   const Pass = ({ children }: { children: ReactNode }) => <>{children}</>;
