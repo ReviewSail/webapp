@@ -64,9 +64,17 @@ export const analyzeSms = (text: string): SegmentInfo => {
 };
 
 /**
+ * The links in a real text: the app's address (APP_URL on the send worker,
+ * https://app.reviewsail.com since 29 Nov 2026), a path, and a 22-character code.
+ */
+const LINK_ORIGIN = 'https://app.reviewsail.com';
+const LINK_CODE = 'A8kQ2mPz9xLm3nRt5vWq7Y';
+
+/**
  * Template placeholders are far shorter than what replaces them — {reviewLink}
- * is 12 characters but renders to ~60 — so a raw count of the template would
+ * is 12 characters but renders to 51 — so a raw count of the template would
  * badly understate the real message. Substitute representative values first.
+ * {helpLink} stands for the check-in's link to the host, which ReviewSail adds.
  */
 export const previewSms = (
   template: string,
@@ -76,7 +84,7 @@ export const previewSms = (
     .replace(/{firstName}/g, sample.firstName ?? 'Jean-Pierre')
     .replace(/{lastName}/g, sample.lastName ?? 'Dubois')
     .replace(/{locationName}/g, sample.locationName ?? 'Seaside Inn')
-    // Length of a real short link: origin + "/r/" + 22-char code.
-    .replace(/{reviewLink}/g, sample.reviewLink ?? 'https://webapp-nine-teal.vercel.app/r/A8kQ2mPz9xLm3nRt5vWq7Y')
+    .replace(/{reviewLink}/g, sample.reviewLink ?? `${LINK_ORIGIN}/r/${LINK_CODE}`)
     // The stop link in the Google text is the same length.
-    .replace(/{stopLink}/g, sample.reviewLink ?? 'https://webapp-nine-teal.vercel.app/u/A8kQ2mPz9xLm3nRt5vWq7Y');
+    .replace(/{stopLink}/g, sample.reviewLink ?? `${LINK_ORIGIN}/u/${LINK_CODE}`)
+    .replace(/{helpLink}/g, `${LINK_ORIGIN}/help/stay/${LINK_CODE}`);

@@ -87,9 +87,23 @@ describe('what guests get', () => {
 
   it('says nothing about length until a text runs long', () => {
     open();
-    expect(step('“How was your stay?”').queryByText(/characters|Fits in one text|Counts as/)).not.toBeInTheDocument();
-    expect(step('Check-in').queryByText(/characters|Fits in one text|Counts as/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/characters|Fits in one text|Counts as/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Swedish/)).not.toBeInTheDocument();
+  });
+
+  // Counted with links as long as the real ones. A retired, longer address
+  // used to flag the standard reminder as two texts for most property names.
+  it('counts the standard reminder as one text, even for a long property name', () => {
+    open({ name: 'Gransang Loft House' });
+    expect(step('Reminder').queryByText(/Counts as/)).not.toBeInTheDocument();
+    edit('Reminder text');
+    expect(step('Reminder').getByText(/^158 characters/)).toBeInTheDocument();
+    expect(step('Reminder').getByText(/Fits in one text/)).toBeInTheDocument();
+  });
+
+  it('flags the standard Google text, which carries two links', () => {
+    open({ name: 'Gransang Loft House', googlePlaceUrl: 'https://maps.app.goo.gl/abc' });
+    expect(step('Google review request').getByText('Counts as 2 texts')).toBeInTheDocument();
   });
 
   it('flags a text that counts as two, without opening it', () => {

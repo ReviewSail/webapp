@@ -153,8 +153,8 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
     stored: shown(key), language: 'en', ...GUEST, locationName,
     reviewLink: google && key === 'second' ? LINK.google : LINK.review, stopLink: LINK.stop,
   });
-  // Counted as before: the check-in with its question, link and stop line added.
-  const checkinMeter = `${wording('checkin').replace(/{question}/g, 'How was your first night?')} {reviewLink} Stop texts via the link`;
+  // Counted as sent: the check-in with its question, the link to the host and the stop line.
+  const checkinMeter = `${wording('checkin').replace(/{question}/g, 'How was your first night?')} {helpLink} Stop texts via the link`;
   const swedish = 'Guests with a Swedish number get the standard wording in Swedish. Wording you write yourself is sent as you wrote it.';
 
   const textFrom = `Text from “${sender}”`;
