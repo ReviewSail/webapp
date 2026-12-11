@@ -5,7 +5,10 @@
 
 import { standardText } from './textRules.ts';
 
-const BUTTON_LABEL = 'Tell us about your stay';
+export const BUTTON_LABEL = 'Tell us about your stay';
+/** The first email's standard wording, before a host writes their own. */
+export const EMAIL_WORDING =
+  "Hi {firstName}, thanks for staying at {locationName}! If you have a moment, we'd love to hear how it went: {reviewLink}";
 const LINK_SLOT = '{reviewLink}';
 // The reviewsail.com button blues. Mail apps without gradients get the solid one.
 const BUTTON_COLOURS = 'background-color:#0071c2;'
@@ -203,16 +206,24 @@ export const guestEmail = (message: {
   reply_to: replyToAddress(message.contactEmail),
 });
 
-export const composeInviteEmail = (email: InviteEmail): { subject: string; text: string; html: string } => {
-  const { locationName, reviewUrl, alreadyReviewedUrl, unsubscribeUrl } = email;
+/**
+ * The owner's words around the button: what reads before it, with {reviewLink}
+ * left in where the link sits mid-sentence, and the sign-off after it.
+ * Settings → Messages previews the email with this too.
+ */
+export const inviteEmailWords = (
+  template: string,
+  guest: { firstName: string; lastName: string; locationName: string },
+): { intro: string; signOff: string } => {
+  const { locationName } = guest;
 
   // Function replacements, so a "$" in a name is not read as a pattern.
   const fill = (part: string) => part
-    .replace(/{firstName}/g, () => email.firstName)
-    .replace(/{lastName}/g, () => email.lastName)
+    .replace(/{firstName}/g, () => guest.firstName)
+    .replace(/{lastName}/g, () => guest.lastName)
     .replace(/{locationName}/g, () => locationName);
 
-  const [rawBefore, ...rest] = email.template.split(LINK_SLOT);
+  const [rawBefore, ...rest] = template.split(LINK_SLOT);
   const rawAfter = rest.join('');
   const sameLine = rawAfter.split('\n')[0];
   const midSentence = /[\p{L}\p{N}]/u.test(sameLine);
@@ -229,10 +240,18 @@ export const composeInviteEmail = (email: InviteEmail): { subject: string; text:
   }
 
   // An owner who wrote something after the link has already signed off.
-  const signOff = outro || `Thank you,\n${locationName}`;
+  return { intro, signOff: outro || `Thank you,\n${locationName}` };
+};
 
-  // Short, so it stays on one line. The sender already names the property.
-  const subject = email.reminder ? 'Reminder: how was your stay?' : 'How was your stay?';
+/** The subject of the first email and of its reminder. Short, so it stays on one line. */
+export const inviteSubject = (reminder?: boolean): string =>
+  reminder ? 'Reminder: how was your stay?' : 'How was your stay?';
+
+export const composeInviteEmail = (email: InviteEmail): { subject: string; text: string; html: string } => {
+  const { locationName, reviewUrl, alreadyReviewedUrl, unsubscribeUrl } = email;
+  const { intro, signOff } = inviteEmailWords(email.template, email);
+  // The sender already names the property.
+  const subject = inviteSubject(email.reminder);
 
   const text = [
     intro.replace(LINK_SLOT, () => reviewUrl),
