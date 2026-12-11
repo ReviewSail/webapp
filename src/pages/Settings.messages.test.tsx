@@ -60,9 +60,9 @@ describe('what guests get', () => {
   it('shows each message filled in for an example guest, with the links ReviewSail adds', () => {
     open();
     expect(step('Check-in').getByText(/^Hi Anna! How was your first night\? Need anything\? Ask your host:/))
-      .toHaveTextContent('app.reviewsail.com/help/stay/A8kQ2m… Stop texts via the link');
+      .toHaveTextContent('reviewsail.com/r/C2mX7aTe5J Stop texts via the link');
     expect(step('How was your stay?').getByText(/^Hi Anna, thanks for staying at Test property! How was it\?/))
-      .toHaveTextContent('app.reviewsail.com/r/A8kQ2m… Stop texts via the link');
+      .toHaveTextContent('reviewsail.com/r/K7pQ2xMa9Z Stop texts via the link');
     expect(screen.queryByText(/{\w+}/)).not.toBeInTheDocument();
   });
 
@@ -106,12 +106,15 @@ describe('what guests get', () => {
     open({ name: 'Gransang Loft House' });
     expect(step('Reminder').queryByText(/Counts as/)).not.toBeInTheDocument();
     edit('Reminder text');
-    expect(step('Reminder').getByText('One text').parentElement).toHaveTextContent('One text · 158 of 160 characters');
+    expect(step('Reminder').getByText('One text').parentElement).toHaveTextContent('One text · 134 of 160 characters');
   });
 
-  it('flags the standard Google text, which carries two links', () => {
+  // Two long links made it two texts; two short ones fit in one.
+  it('counts the standard Google text, with both its links, as one text', () => {
     open({ name: 'Gransang Loft House', googlePlaceUrl: 'https://maps.app.goo.gl/abc' });
-    expect(step('Google review request').getByText('Counts as 2 texts')).toBeInTheDocument();
+    expect(step('Google review request').queryByText(/Counts as/)).not.toBeInTheDocument();
+    edit('Google review text');
+    expect(step('Google review request').getByText('One text').parentElement).toHaveTextContent('One text · 147 of 160 characters');
   });
 
   it('flags a text that counts as two, without opening it', () => {

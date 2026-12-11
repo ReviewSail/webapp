@@ -9,6 +9,7 @@ import {
   sendInOrder, senderNameFor, textCountry, textSegments, toE164,
 } from './textRules.ts'
 import { isOwnTestSend } from './testSend.ts'
+import { linksFor, type GuestPage } from './guestLinks.ts'
 import { SINGLE_SEND_ERRORS, unsuccessfulStatus, type ChannelOutcome } from './sendResult.ts'
 
 const corsHeaders = {
@@ -189,18 +190,19 @@ serve(async (req) => {
     const appUrl = (Deno.env.get('APP_URL') || supabaseUrl).replace(/\/+$/, '');
 
     /**
-     * Base64url of the request UUID's 16 raw bytes: 36 hex characters become 22,
-     * taking the link from 97 characters to 60. Mirrors src/lib/shortLink.ts —
-     * keep the two in step or the links resolve to nothing.
+     * One request's guest links: reviewsail.com/r/<code> in a text, the app's
+     * address with the same code in an email (see guestLinks.ts). If the codes
+     * cannot be read, the message goes with the links used before them.
      */
-    const shortCode = (uuid: string): string | null => {
-      const hex = uuid.replace(/-/g, '');
-      if (!/^[0-9a-f]{32}$/i.test(hex)) return null;
-      let binary = '';
-      for (let i = 0; i < 32; i += 2) {
-        binary += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+    const guestLinks = async (requestId: string, pages: GuestPage[]) => {
+      try {
+        // EGRESS-COST: low — one 10-character code per page, at most three.
+        const { data, error } = await supabase.rpc('guest_link_codes', { p_request_id: requestId, p_pages: pages });
+        if (error) console.warn(`[process-reviews] Short links unavailable for request ${requestId}; sending the long ones.`);
+        return linksFor(appUrl, requestId, error ? null : data);
+      } catch {
+        return linksFor(appUrl, requestId, null);
       }
-      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     };
 
     const DEFAULT_EMAIL_TEMPLATE =
@@ -594,11 +596,8 @@ serve(async (req) => {
         // Carries the request, not the address. The address used to travel in
         // the query string, which meant anyone could unsubscribe anyone simply
         // by editing the link.
-        const unsubUrl = `${appUrl}/unsubscribe?request_id=${request.id}`;
-        const alreadyReviewedUrl = `${appUrl}/already-reviewed?request_id=${request.id}`;
-        const feedbackGateUrl = `${appUrl}/feedback-gate?request_id=${request.id}`;
-        const code = shortCode(request.id);
-        const smsReviewLink = code ? `${appUrl}/r/${code}` : feedbackGateUrl;
+        const hasGoogle = !!publicReviewUrl(location.google_place_url);
+        const links = await guestLinks(request.id, hasGoogle ? ['review', 'stop'] : ['review', 'stop', 'reviewed']);
 
         // One button, to the private page. The public review is asked for in
         // the second message.
@@ -606,15 +605,15 @@ serve(async (req) => {
           template: templateFor(location, 'email'),
           firstName: customer.first_name || '', lastName: customer.last_name || '',
           locationName: location.name || '',
-          reviewUrl: feedbackGateUrl, unsubscribeUrl: unsubUrl,
-          alreadyReviewedUrl: publicReviewUrl(location.google_place_url) ? undefined : alreadyReviewedUrl,
+          reviewUrl: links.email('review'), unsubscribeUrl: links.email('stop'),
+          alreadyReviewedUrl: hasGoogle ? undefined : links.email('reviewed'),
           photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
         });
         const emailMessage = invite.text;
 
         // One link, to the private page, which also has a Stop messages link:
         // a sender name cannot receive a STOP reply.
-        const smsMessage = textFor('initial', location, customer, smsReviewLink, { stored: storedTemplate(location, 'sms') });
+        const smsMessage = textFor('initial', location, customer, links.text('review'), { stored: storedTemplate(location, 'sms') });
 
         // SMS bills per 160-character segment, so length is a cost signal worth
         // having in the logs.
@@ -759,31 +758,28 @@ serve(async (req) => {
                 continue;
               }
 
-              const unsubUrl = `${appUrl}/unsubscribe?request_id=${request.id}`;
-              const alreadyReviewedUrl = `${appUrl}/already-reviewed?request_id=${request.id}`;
-              const feedbackGateUrl = `${appUrl}/feedback-gate?request_id=${request.id}`;
-              const code = shortCode(request.id);
-              const smsReviewLink = code ? `${appUrl}/r/${code}` : feedbackGateUrl;
+              // The Google link goes through ReviewSail, so a tap is recorded and
+              // no further reminder follows. It opens Google straight away, so
+              // the Google text carries its own stop link.
+              const ask = kind === 'google' ? 'google' : 'review';
+              const links = await guestLinks(request.id, [ask, 'stop', 'reviewed']);
 
               const email = {
                 firstName: customer.first_name || '', locationName: location.name || '',
-                alreadyReviewedUrl, unsubscribeUrl: unsubUrl,
+                alreadyReviewedUrl: links.email('reviewed'), unsubscribeUrl: links.email('stop'),
                 photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
               };
-              // Through ReviewSail, so a tap is recorded and no further reminder follows.
-              const googleLink = code ? `${appUrl}/g/${code}` : googleUrl!;
               const followUp = kind === 'google'
-                ? composeShareEmail({ ...email, googleUrl: googleLink })
+                ? composeShareEmail({ ...email, googleUrl: links.email('google') })
                 : composeInviteEmail({
                     ...email, template: templateFor(location, 'email'),
-                    lastName: customer.last_name || '', reviewUrl: feedbackGateUrl, reminder: true,
+                    lastName: customer.last_name || '', reviewUrl: links.email('review'), reminder: true,
                   });
 
               // No "[Reminder]" prefix on SMS — it wastes 11 of 160 characters
               // and reads oddly in a text. The reminder template says it in prose.
               const smsMessage = textFor(kind === 'google' ? 'google' : 'reminder', location, customer,
-                kind === 'google' ? googleLink : smsReviewLink,
-                { stored: storedTemplate(location, 'sms_reminder'), stopLink: code ? `${appUrl}/u/${code}` : unsubUrl });
+                links.text(ask), { stored: storedTemplate(location, 'sms_reminder'), stopLink: links.text('stop') });
 
               const channels = await sendChannels(
                 order.id, request.id, 'reminder',
@@ -890,7 +886,8 @@ serve(async (req) => {
             }
 
             // The SQL selector and locked send claim share the property-local schedule.
-            const helpLink = `${appUrl}/help/stay/${shortCode(reviewRequest.id)}`;
+            const links = await guestLinks(reviewRequest.id, ['help']);
+            const helpLink = links.text('help');
             const prompt = phase === 'arrival' ? "How are you settling in?" : "How was your first night?";
             const wording = location.checkin_schedule ? prompt : "How is your stay going?";
             // A text message stays one short line; the email gets the photo and a button.
@@ -904,7 +901,7 @@ serve(async (req) => {
               : textFor('checkin', location, customer, helpLink, { question });
             const checkin = composeCheckinEmail({
               firstName: customer.first_name || '', locationName: location.name || '', question: wording,
-              helpUrl: helpLink, photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
+              helpUrl: links.email('help'), photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
               ownWords: ownWording ? fillCheckin(ownWording, guest) : undefined,
             });
 

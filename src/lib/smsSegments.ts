@@ -64,16 +64,16 @@ export const analyzeSms = (text: string): SegmentInfo => {
 };
 
 /**
- * The links in a real text: the app's address (APP_URL on the send worker,
- * https://app.reviewsail.com since 29 Nov 2026), a path, and a 22-character code.
+ * The link in a real text: the root domain, /r/ and a 10-character code,
+ * without https:// (process-reviews/guestLinks.ts). Every link a text carries
+ * is this long, whichever page it opens.
  */
-const LINK_ORIGIN = 'https://app.reviewsail.com';
-const LINK_CODE = 'A8kQ2mPz9xLm3nRt5vWq7Y';
+const LINK = 'reviewsail.com/r/K7pQ2xMa9Z';
 
 /**
- * Template placeholders are far shorter than what replaces them — {reviewLink}
- * is 12 characters but renders to 51 — so a raw count of the template would
- * badly understate the real message. Substitute representative values first.
+ * Template placeholders are shorter than what replaces them — {reviewLink}
+ * is 12 characters but renders to 27 — so a raw count of the template would
+ * understate the real message. Substitute representative values first.
  * {helpLink} stands for the check-in's link to the host, which ReviewSail adds.
  */
 export const previewSms = (
@@ -84,7 +84,7 @@ export const previewSms = (
     .replace(/{firstName}/g, sample.firstName ?? 'Jean-Pierre')
     .replace(/{lastName}/g, sample.lastName ?? 'Dubois')
     .replace(/{locationName}/g, sample.locationName ?? 'Seaside Inn')
-    .replace(/{reviewLink}/g, sample.reviewLink ?? `${LINK_ORIGIN}/r/${LINK_CODE}`)
+    .replace(/{reviewLink}/g, sample.reviewLink ?? LINK)
     // The stop link in the Google text is the same length.
-    .replace(/{stopLink}/g, sample.reviewLink ?? `${LINK_ORIGIN}/u/${LINK_CODE}`)
-    .replace(/{helpLink}/g, `${LINK_ORIGIN}/help/stay/${LINK_CODE}`);
+    .replace(/{stopLink}/g, sample.reviewLink ?? LINK)
+    .replace(/{helpLink}/g, LINK);

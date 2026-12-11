@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeSms, previewSms } from './smsSegments';
 import { composeText, standardText } from '../../supabase/functions/process-reviews/textRules';
+import { linksFor } from '../../supabase/functions/process-reviews/guestLinks';
 
 describe('the text counter’s example values', () => {
   it('uses links as long as the ones guests get', () => {
-    // https://app.reviewsail.com + /r/ + a 22-character code.
-    expect(previewSms('{reviewLink}')).toHaveLength(51);
-    expect(previewSms('{stopLink}')).toHaveLength(51);
-    // The check-in's link to the host: /help/stay/ + the same code.
-    expect(previewSms('{helpLink}')).toHaveLength(59);
+    // reviewsail.com/r/ + a 10-character code, for every page a text links to.
+    for (const placeholder of ['{reviewLink}', '{stopLink}', '{helpLink}']) {
+      expect(previewSms(placeholder)).toBe('reviewsail.com/r/K7pQ2xMa9Z');
+    }
+    const links = linksFor('https://app.reviewsail.com', '03d364c0-b5e9-4692-929c-bdb891fcd3f2', { review: 'R3eY6uWn8B' });
+    expect(previewSms('{reviewLink}')).toHaveLength(links.text('review').length);
   });
 
   it('counts a standard text exactly as long as the text that is sent', () => {
@@ -19,6 +21,6 @@ describe('the text counter’s example values', () => {
     });
     const counted = previewSms(standardText('reminder', 'en'), { locationName: 'Gransang Loft House' });
     expect(counted).toBe(sent);
-    expect(analyzeSms(counted)).toMatchObject({ units: 158, segments: 1 });
+    expect(analyzeSms(counted)).toMatchObject({ units: 134, segments: 1 });
   });
 });

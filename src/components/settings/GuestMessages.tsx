@@ -47,15 +47,15 @@ function standardWording(key: MessageKey, google: boolean): string {
   }
 }
 
-// The example guest, and links shortened the way they read on a phone.
+// The example guest, and links as a text carries them (process-reviews/guestLinks.ts).
 const GUEST = { firstName: 'Anna', lastName: 'Berg' };
 const LINK = {
-  review: 'app.reviewsail.com/r/A8kQ2m…',
-  help: 'app.reviewsail.com/help/stay/A8kQ2m…',
-  google: 'app.reviewsail.com/g/A8kQ2m…',
-  stop: 'app.reviewsail.com/u/A8kQ2m…',
+  review: 'reviewsail.com/r/K7pQ2xMa9Z',
+  help: 'reviewsail.com/r/C2mX7aTe5J',
+  google: 'reviewsail.com/r/G4wN8tRb2H',
+  stop: 'reviewsail.com/r/S9dV3kPq6M',
 };
-const LINK_PATTERN = /(app\.reviewsail\.com\/\S+…)/;
+const LINK_PATTERN = /(reviewsail\.com\/r\/[A-Za-z0-9]{10})/;
 
 type Question = 'arrival' | 'first_night' | 'general';
 

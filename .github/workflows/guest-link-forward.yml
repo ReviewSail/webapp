@@ -1,0 +1,35 @@
+name: Guest link forward
+
+# Guest texts link to reviewsail.com/r/<code>, written without https://.
+# reviewsail.com is the marketing site (Review-Sail/FigmaWebsite, deployed from
+# its `production` branch), whose vercel.json forwards /r/ to app.reviewsail.com.
+# That forward is only in the production branch: a website deploy from Figma's
+# `main` would drop it, and every link in a guest's text would stop working.
+# This follows a link the way a phone does, once a day, and fails (GitHub emails
+# the failure) when it no longer lands in the app.
+
+on:
+  schedule:
+    # 06:17 UTC, before the day's guest messages go out.
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  forward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: A link in a text opens the app
+        run: |
+          # A code of the right shape that opens nothing: only where the tap
+          # lands is checked, and curl runs none of the page.
+          code=Check2Link
+          landed=$(curl -sSL --max-time 30 --retry 3 --retry-delay 20 --retry-all-errors \
+            -o /dev/null -w '%{url_effective} %{http_code}' "http://reviewsail.com/r/$code" || true)
+          echo "http://reviewsail.com/r/$code -> $landed"
+          if [ "$landed" != "https://app.reviewsail.com/r/$code 200" ]; then
+            echo "::error::reviewsail.com/r/ no longer opens the app, so links in guest texts are broken. Restore the /r/:path* redirect in the website's vercel.json (production branch) and redeploy the website."
+            exit 1
+          fi

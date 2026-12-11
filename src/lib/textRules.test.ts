@@ -91,20 +91,20 @@ describe('channelOrder', () => {
 describe('composeText', () => {
   const base = {
     firstName: 'Anna', locationName: 'Gransäng Loft House',
-    reviewLink: 'https://app.reviewsail.com/r/A9Nkw0xlRpKSm9u4kc_T8g',
+    reviewLink: 'reviewsail.com/r/K7pQ2xMa9Z',
   };
 
   it('writes the standard ask in Swedish to a Swedish guest, in one segment', () => {
     const text = composeText({ ...base, kind: 'initial', stored: null, language: 'sv' });
     expect(text).toBe('Hej Anna! Tack för att du bodde på Gransäng Loft House. Hur var det? '
-      + 'https://app.reviewsail.com/r/A9Nkw0xlRpKSm9u4kc_T8g Avsluta sms via länken');
+      + 'reviewsail.com/r/K7pQ2xMa9Z Avsluta sms via länken');
     expect(textSegments(text)).toBe(1);
   });
 
   it('writes the standard ask in English to anyone else', () => {
     const text = composeText({ ...base, kind: 'initial', stored: null, language: 'en' });
     expect(text).toBe('Hi Anna, thanks for staying at Gransäng Loft House! How was it? '
-      + 'https://app.reviewsail.com/r/A9Nkw0xlRpKSm9u4kc_T8g Stop texts via the link');
+      + 'reviewsail.com/r/K7pQ2xMa9Z Stop texts via the link');
     expect(textSegments(text)).toBe(1);
   });
 
@@ -117,7 +117,7 @@ describe('composeText', () => {
   it('keeps an owner’s own wording as written', () => {
     const own = 'Hallå {firstName}, tack! {reviewLink}';
     expect(composeText({ ...base, kind: 'initial', stored: own, language: 'en' }))
-      .toBe('Hallå Anna, tack! https://app.reviewsail.com/r/A9Nkw0xlRpKSm9u4kc_T8g');
+      .toBe('Hallå Anna, tack! reviewsail.com/r/K7pQ2xMa9Z');
   });
 
   it('reads well without a first name', () => {
@@ -130,17 +130,23 @@ describe('composeText', () => {
   it('puts a stop link in the Google text, whose link leaves for Google', () => {
     const text = composeText({
       ...base, kind: 'google', stored: null, language: 'en',
-      reviewLink: 'https://app.reviewsail.com/g/A9Nkw0xlRpKSm9u4kc_T8g',
-      stopLink: 'https://app.reviewsail.com/u/A9Nkw0xlRpKSm9u4kc_T8g',
+      reviewLink: 'reviewsail.com/r/G4wN8tRb2H',
+      stopLink: 'reviewsail.com/r/S9dV3kPq6M',
     });
-    expect(text).toContain('https://app.reviewsail.com/u/A9Nkw0xlRpKSm9u4kc_T8g');
+    expect(text).toContain('reviewsail.com/r/S9dV3kPq6M');
     expect(text).toContain('Google Maps');
+    // Two short links still fit one text; two long ones took two.
+    expect(textSegments(text)).toBe(1);
+    expect(textSegments(composeText({
+      ...base, kind: 'google', stored: null, language: 'sv',
+      reviewLink: 'reviewsail.com/r/G4wN8tRb2H', stopLink: 'reviewsail.com/r/S9dV3kPq6M',
+    }))).toBe(1);
   });
 
   it('asks the check-in question in the guest’s language', () => {
     const text = composeText({
       ...base, kind: 'checkin', stored: null, language: 'sv', question: 'first_night',
-      reviewLink: 'https://app.reviewsail.com/help/stay/A9Nkw0xlRpKSm9u4kc_T8g',
+      reviewLink: 'reviewsail.com/r/C2mX7aTe5J',
     });
     expect(text).toContain('Hur var första natten?');
     expect(text).toContain('Avsluta sms via länken');
@@ -212,8 +218,8 @@ describe('sendInOrder', () => {
 });
 
 describe('the standard check-in text', () => {
-  // A real link: /help/stay/ and a 22-character code.
-  const link = 'https://app.reviewsail.com/help/stay/A9Nkw0xlRpKSm9u4kc_T8g';
+  // A real link: reviewsail.com/r/ and a 10-character code.
+  const link = 'reviewsail.com/r/C2mX7aTe5J';
   const checkin = (language: 'en' | 'sv', question: 'arrival' | 'first_night' | 'general', firstName = 'Anna') =>
     composeText({ kind: 'checkin', stored: null, language, firstName, locationName: 'Gransäng Loft House', reviewLink: link, question });
   it('fits in one text with a real link, in both languages, for every question', () => {
