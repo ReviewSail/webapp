@@ -17,8 +17,9 @@ const LABELS: Record<UpcomingKind, string> = {
   google: 'Google review reminder',
   reminder: 'Reminder',
   arrival: 'Arrival check-in',
-  first_night: 'First-night follow-up',
-  midstay: 'Mid-stay check-in',
+  first_night: 'First-night check-in',
+  // The older schedule; Settings calls it the older check-in.
+  midstay: 'Older check-in',
 };
 
 /** The rows, or null when the reply is not the shape we asked for. */

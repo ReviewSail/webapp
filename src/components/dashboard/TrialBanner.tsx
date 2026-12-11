@@ -68,7 +68,7 @@ export function TrialBanner({ status, onUpgrade, upgrading }: TrialBannerProps) 
       }
     >
       {isCanceled
-        ? 'Restart Premium Pro to resume automated invites, reminders, and mid-stay check-ins.'
+        ? 'Restart Premium Pro to resume check-ins, “How was your stay?” messages and reminders.'
         : 'Premium Pro sends invites automatically, adds custom message templates, and follows up for you.'}
     </Notice>
   );

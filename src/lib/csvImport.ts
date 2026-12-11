@@ -36,7 +36,7 @@ export const IMPORT_FIELDS: Array<{
   { key: 'email', label: 'Email', required: false, hint: 'Email or phone required' },
   { key: 'phone', label: 'Phone', required: false, hint: 'Email or phone required' },
   { key: 'checkoutDate', label: 'Check-out date', required: true },
-  { key: 'checkinDate', label: 'Check-in date', required: false, hint: 'Enables mid-stay check-ins' },
+  { key: 'checkinDate', label: 'Check-in date', required: false, hint: 'Needed for check-ins' },
   { key: 'expectedArrival', label: 'Expected arrival time', required: false, hint: 'Property local time, HH:MM' },
   { key: 'source', label: 'Reservation source', required: false, hint: 'Only if your file has a source column' },
   { key: 'externalReference', label: 'Booking reference', required: false, hint: 'Recommended: identifies the same booking across exports' },
@@ -510,7 +510,7 @@ export const validateRow = (row: MappedRow, today: Date = new Date()): Validated
       const daysAway = Math.abs(ageDays);
       issues.push({
         level: 'info',
-        message: `Checks out in ${daysAway} ${daysAway === 1 ? 'day' : 'days'} — invitations start the following day, subject to sending checks`,
+        message: `Checks out in ${daysAway} ${daysAway === 1 ? 'day' : 'days'} — their messages start with the stay, subject to sending checks`,
       });
     }
   }

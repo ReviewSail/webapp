@@ -9,7 +9,7 @@ const DEFAULT_PLAN_NAME = 'Premium Pro';
 
 const INCLUDED = [
   'Automated review invites by email and SMS',
-  'Mid-stay check-ins and reminders',
+  'Check-ins during the stay, and reminders',
   'Private feedback inbox and service recovery',
   'Full reporting and weekly digests',
 ];

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsPage from './Settings';
@@ -23,7 +23,7 @@ const property = (extra: object = {}) => {
 const show = (googlePlaceUrl: string, smsReminderText = standard) => {
   property({ googlePlaceUrl, smsReminderText });
   render(<MemoryRouter initialEntries={['/settings?tab=templates']}><SettingsPage /></MemoryRouter>);
-  return screen.getByLabelText('Second text message');
+  return screen.getByLabelText('Reminder text');
 };
 
 beforeEach(() => { fixture.state = {}; fixture.save.mockReset().mockResolvedValue(undefined); });
@@ -81,7 +81,30 @@ describe('the check-in message', () => {
     const field = open({ checkinText: 'Hej {firstName}!' });
     expect(field).toHaveValue('Hej {firstName}!');
     fireEvent.change(field, { target: { value: 'Hej {firstName}! {question}' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Templates' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save messages' }));
     await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ checkinText: 'Hej {firstName}! {question}' })));
   });
+});
+
+it('names each message as the rest of the app does, without code words', () => {
+  show('');
+  for (const name of ['Check-in message', '“How was your stay?” email', '“How was your stay?” text', 'Reminder text']) {
+    expect(screen.getByLabelText(name)).toBeInTheDocument();
+  }
+  expect(screen.queryByText(/Variables:|Day-N|Template/)).not.toBeInTheDocument();
+});
+
+it('puts a guest’s first name where the cursor is, from a plain button', () => {
+  const field = show('', 'Hello  thanks') as HTMLTextAreaElement;
+  field.setSelectionRange(6, 6);
+  fireEvent.click(within(screen.getByRole('group', { name: 'Add to Reminder text' })).getByRole('button', { name: 'Guest’s first name' }));
+  expect(field).toHaveValue('Hello {firstName} thanks');
+});
+
+it('says how many texts a message counts as', () => {
+  show('', 'Hi {firstName}, thanks for staying.');
+  expect(screen.getAllByText(/Fits in one text/).length).toBeGreaterThan(0);
+  show('', 'Hi {firstName}, ' + 'thanks for staying with us, we hope you enjoyed it. '.repeat(4));
+  expect(screen.getAllByText('Counts as 2 texts, so each one costs twice as much to send.').length).toBeGreaterThan(0);
+  expect(screen.queryByText(/segment/i)).not.toBeInTheDocument();
 });

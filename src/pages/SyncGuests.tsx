@@ -508,8 +508,8 @@ export default function SyncGuests() {
               </button>
               <p className="text-sm text-ink-muted">
                 You'll need a <strong>name</strong> column, a <strong>check-out date</strong>, and at least one way to
-                reach the guest (<strong>email</strong> or <strong>phone</strong>). Adding a <strong>check-in date</strong> is
-                optional and enables mid-stay check-ins.
+                reach the guest (<strong>email</strong> or <strong>phone</strong>). A <strong>check-in date</strong> is
+                needed for check-ins.
               </p>
 
               {/* Booking.com */}

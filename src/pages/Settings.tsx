@@ -2,7 +2,7 @@ import { unknownCheckinPlaceholders } from '../lib/checkinWording';
 import { CheckinSettings, type ScheduleMode } from '../components/settings/CheckinSettings';
 import { OwnerFeedbackAlerts } from '../components/dashboard/OwnerFeedbackAlerts';
 import { ReviewLinkField } from '../components/settings/ReviewLinkHelp';
-import { useState, useEffect, useMemo, type ReactNode } from 'react';
+import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
 import { formatHourInZone } from '../lib/timezones';
 import { PropertyLocationPicker } from '../components/settings/PropertyLocationPicker';
@@ -133,6 +133,11 @@ export default function SettingsPage() {
   const [checkinWording, setCheckinWording] = useState(activeLoc?.checkinText || CHECKIN_WORDING);
   // Shown as it will be sent: with a Google link the second message is the review invitation.
   const asksForReview = !!publicReviewUrl(activeLoc?.googlePlaceUrl);
+  // The message fields, so the add-a-detail buttons can insert at the cursor.
+  const checkinField = useRef<HTMLTextAreaElement>(null);
+  const emailField = useRef<HTMLTextAreaElement>(null);
+  const textField = useRef<HTMLTextAreaElement>(null);
+  const reminderField = useRef<HTMLTextAreaElement>(null);
   const [smsReminderText, setSmsReminderText] = useState(
     secondTextTemplate(activeLoc?.smsReminderText || '', asksForReview),
   );
@@ -259,7 +264,7 @@ export default function SettingsPage() {
     }
     try {
       await updateLocationSettings(activeLocationId, { templateText, smsTemplateText, smsReminderText, checkinText: checkinWording });
-      toast.success('Templates saved.');
+      toast.success('Messages saved.');
     } catch (err: any) {
       toast.error(err.message || "Couldn't save the templates. Try again.");
     }
@@ -336,7 +341,7 @@ export default function SettingsPage() {
 
   const tabs = [
     { key: 'locations', label: 'Locations', icon: MapPin },
-    { key: 'templates', label: 'Templates', icon: MessageSquare },
+    { key: 'templates', label: 'Messages', icon: MessageSquare },
     { key: 'digest', label: 'Emails to you', icon: BarChart3 },
     { key: 'team', label: 'Team', icon: UserPlus },
     { key: 'billing', label: 'Billing', icon: Zap },
@@ -434,7 +439,7 @@ export default function SettingsPage() {
                   locationName={activeLoc?.name} checkinWording={checkinWording}
                   onEditWording={() => setActiveTab('templates')} />
               </SettingsGroup>
-              <SettingsGroup title="After checkout" note="Guests are asked to review their stay, then get a second message.">
+              <SettingsGroup title="After checkout" note="Guests get the “How was your stay?” message, then a reminder.">
                 <div>
                   <label htmlFor="usual-checkout" className="block text-xs font-bold text-ink mb-1">Usual checkout time</label>
                   <input
@@ -449,15 +454,15 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  {/* Named as Templates names the message it times. It used to read
+                  {/* Named as Settings → Messages names the message it times. It used to read
                       "Preferred send hour", which sounded like it timed everything. */}
                   <label htmlFor="second-message-time" className="block text-xs font-bold text-ink mb-1">
-                    Second message time · {formatHourInZone(sendHour)}
+                    Reminder time · {formatHourInZone(sendHour)}
                   </label>
                   <input
                     id="second-message-time"
                     type="range"
-                    aria-label="Second message time"
+                    aria-label="Reminder time"
                     aria-valuetext={formatHourInZone(sendHour)}
                     min={0}
                     max={23}
@@ -471,7 +476,7 @@ export default function SettingsPage() {
                     <span>23:00</span>
                   </div>
                   <p className="text-[11px] text-ink-faint mt-1">
-                    The second message goes out {secondMessageWindow(sendHour)}. So does a review request that can’t go on checkout day.
+                    The reminder goes out {secondMessageWindow(sendHour)}. So does a “How was your stay?” message that can’t go on checkout day.
                     {mode === 'legacy' && midstayEnabled && ' The older check-in uses this time too.'}
                   </p>
                 </div>
@@ -731,8 +736,8 @@ export default function SettingsPage() {
                   <MessageSquare className="h-5 w-5 text-brand-600" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-ink">Message Templates</h2>
-                  <p className="text-xs text-ink-muted">Customize the invitation message for email and SMS.</p>
+                  <h2 className="text-lg font-bold text-ink">Message wording</h2>
+                  <p className="text-xs text-ink-muted">What each message says. ReviewSail fills in the guest’s and the property’s details.</p>
                 </div>
               </div>
 
@@ -742,54 +747,58 @@ export default function SettingsPage() {
                   <p className="text-[11px] text-ink-faint mb-1">Sent during the stay, when check-ins are on, by text or email.</p>
                   <textarea
                     id="checkin-message"
+                    ref={checkinField}
                     rows={3}
                     value={checkinWording}
                     onChange={(e) => setCheckinWording(e.target.value)}
                     className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
                   />
+                  <InsertFields field={checkinField} name="Check-in message" tokens={['firstName', 'locationName', 'question']} value={checkinWording} setValue={setCheckinWording} />
                   <SmsMeter template={`${checkinWording.replace(/{question}/g, 'How was your first night?')} {reviewLink} Stop texts via the link`} locationName={activeLoc?.name} />
                   <p className="text-[11px] text-ink-faint mt-1">
-                    Variables: {'{firstName}'}, {'{locationName}'}, {'{question}'} (“How are you settling in?”, “How was your first night?”, or on the old Day-N schedule “How is your stay going?”). ReviewSail adds the link to reach you, and in a text how to stop texts.
+                    The check-in question is “How are you settling in?”, “How was your first night?”, or with the older check-in “How is your stay going?”. ReviewSail adds the link to reach you, and in a text how to stop texts.
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">Email Template</label>
+                  <label htmlFor="first-email" className="block text-xs font-bold text-ink mb-1">“How was your stay?” email</label>
                   <p className="text-[11px] text-ink-faint mb-1">Sent on checkout day, 3 hours after checkout.</p>
                   <textarea
+                    id="first-email"
+                    ref={emailField}
                     rows={4}
                     value={templateText}
                     onChange={(e) => setTemplateText(e.target.value)}
                     className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
                   />
-                  <p className="text-[11px] text-ink-faint mt-1">
-                    Variables: {'{firstName}'}, {'{lastName}'}, {'{locationName}'}, {'{reviewLink}'}
-                  </p>
+                  <InsertFields field={emailField} name="“How was your stay?” email" tokens={['firstName', 'lastName', 'locationName', 'reviewLink']} value={templateText} setValue={setTemplateText} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">SMS Template</label>
+                  <label htmlFor="first-text" className="block text-xs font-bold text-ink mb-1">“How was your stay?” text</label>
                   <textarea
+                    id="first-text"
+                    ref={textField}
                     rows={3}
                     value={smsTemplateText}
                     onChange={(e) => setSmsTemplateText(e.target.value)}
                     className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
                   />
+                  <InsertFields field={textField} name="“How was your stay?” text" tokens={['firstName', 'lastName', 'locationName', 'reviewLink']} value={smsTemplateText} setValue={setSmsTemplateText} />
                   <SmsMeter template={smsTemplateText} locationName={activeLoc?.name} />
-                  <p className="text-[11px] text-ink-faint mt-1">
-                    Variables: {'{firstName}'}, {'{lastName}'}, {'{locationName}'}, {'{reviewLink}'}
-                  </p>
                   <p className="text-[11px] text-ink-faint mt-1">
                     Guests with a Swedish number get the standard texts in Swedish. Wording you write yourself is sent as you wrote it.
                   </p>
                 </div>
                 <div>
-                  <label htmlFor="second-text" className="block text-xs font-bold text-ink mb-1">Second text message</label>
+                  <label htmlFor="second-text" className="block text-xs font-bold text-ink mb-1">Reminder text</label>
                   <textarea
                     id="second-text"
+                    ref={reminderField}
                     rows={3}
                     value={smsReminderText}
                     onChange={(e) => setSmsReminderText(e.target.value)}
                     className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
                   />
+                  <InsertFields field={reminderField} name="Reminder text" tokens={['firstName', 'locationName', 'reviewLink']} value={smsReminderText} setValue={setSmsReminderText} />
                   <SmsMeter template={smsReminderText} locationName={activeLoc?.name} />
                   <p className="text-[11px] text-ink-faint mt-1">
                     {asksForReview
@@ -802,7 +811,7 @@ export default function SettingsPage() {
                   className="bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors flex items-center space-x-2"
                 >
                   <CheckCircle className="h-4 w-4" />
-                  <span>Save Templates</span>
+                  <span>Save messages</span>
                 </button>
               </div>
 
@@ -938,27 +947,60 @@ export default function SettingsPage() {
  */
 function SmsMeter({ template, locationName }: { template: string; locationName?: string }) {
   const rendered = previewSms(template, { locationName: locationName || 'Seaside Inn' });
-  const { encoding, units, segments, remaining, offendingCharacter } = analyzeSms(rendered);
+  const { units, segments, remaining, offendingCharacter } = analyzeSms(rendered);
 
   if (!template.trim()) return null;
 
   const overOneSegment = segments > 1;
   const tone = offendingCharacter || overOneSegment ? 'text-caution' : 'text-ink-faint';
+  const times = segments === 2 ? 'twice' : `${segments} times`;
 
   return (
     <div className={`text-[11px] mt-1 ${tone}`}>
-      <span className="font-semibold">
-        {units} characters &middot; {segments} SMS segment{segments === 1 ? '' : 's'}
-      </span>
-      {!overOneSegment && !offendingCharacter && (
-        <span className="text-ink-faint"> &middot; {remaining} left before a second segment</span>
-      )}
+      <span className="font-semibold">{units} characters</span>
+      <span aria-hidden="true"> &middot; </span>
+      {overOneSegment
+        ? <span>Counts as {segments} texts, so each one costs {times} as much to send.</span>
+        : <span>Fits in one text &middot; {remaining} characters left</span>}
       {offendingCharacter && (
-        <span> &middot; &ldquo;{offendingCharacter}&rdquo; forces {encoding}, cutting each segment from 160 to 70 characters</span>
+        <span> &ldquo;{offendingCharacter}&rdquo; makes each text hold 70 characters instead of 160.</span>
       )}
-      {overOneSegment && !offendingCharacter && (
-        <span> &middot; costs {segments}x per send</span>
-      )}
+    </div>
+  );
+}
+
+const FIELD_NAMES: Record<string, string> = {
+  firstName: 'Guest’s first name',
+  lastName: 'Guest’s last name',
+  locationName: 'Property name',
+  reviewLink: 'Review link',
+  question: 'Check-in question',
+};
+
+/**
+ * Plain buttons for the details ReviewSail fills in, rather than a list of
+ * {codeWords} to type. Each puts its code word where the cursor is.
+ */
+function InsertFields({ field, name, tokens, value, setValue }: {
+  field: React.RefObject<HTMLTextAreaElement | null>; name: string; tokens: string[]; value: string; setValue: (next: string) => void;
+}) {
+  const insert = (token: string) => {
+    const el = field.current;
+    const text = `{${token}}`;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? value.length;
+    setValue(value.slice(0, start) + text + value.slice(end));
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(start + text.length, start + text.length); });
+  };
+  return (
+    <div role="group" aria-label={`Add to ${name}`} className="mt-1 flex flex-wrap items-center gap-1.5">
+      <span className="text-[11px] text-ink-faint">Add:</span>
+      {tokens.map(token => (
+        <button key={token} type="button" onClick={() => insert(token)}
+          className="rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-ink-muted hover:border-brand-500 hover:text-brand-700 pointer-coarse:min-h-11">
+          {FIELD_NAMES[token]}
+        </button>
+      ))}
     </div>
   );
 }

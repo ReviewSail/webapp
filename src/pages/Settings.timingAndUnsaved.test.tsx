@@ -41,14 +41,14 @@ const leaving = () => {
 };
 
 it('names the send hour for the message it times, with its window', () => {
-  // Templates calls it the "Second text message"; the slider uses the same name.
-  expect(screen.getByRole('slider', { name: 'Second message time' })).toHaveValue('10');
+  // Templates calls it the "Reminder text"; the slider uses the same name.
+  expect(screen.getByRole('slider', { name: 'Reminder time' })).toHaveValue('10');
   expect(screen.queryByText(/Preferred send hour/)).not.toBeInTheDocument();
-  expect(screen.getByText('The second message goes out between 10:00 and 14:00. So does a review request that can’t go on checkout day.')).toBeVisible();
+  expect(screen.getByText('The reminder goes out between 10:00 and 14:00. So does a “How was your stay?” message that can’t go on checkout day.')).toBeVisible();
 });
 
 it('ends a late window at midnight, as sending does', () => {
-  fireEvent.change(screen.getByRole('slider', { name: 'Second message time' }), { target: { value: '21' } });
+  fireEvent.change(screen.getByRole('slider', { name: 'Reminder time' }), { target: { value: '21' } });
   expect(screen.getByText(/between 21:00 and midnight\./)).toBeVisible();
 });
 

@@ -82,7 +82,7 @@ export function guestDisplayName(customer: Pick<Customer, 'firstName' | 'lastNam
 
 /** A message event as the owner reads it in a guest's history. */
 export function messageEventLabel(eventType: string): string {
-  if (eventType === 'midstay_checkin') return 'Mid-stay check-in sent';
+  if (eventType === 'midstay_checkin') return 'Check-in sent';
   if (eventType === 'bounced') return 'Email bounced';
   const words = eventType.replace(/_/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);

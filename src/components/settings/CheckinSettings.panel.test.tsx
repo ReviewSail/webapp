@@ -82,7 +82,7 @@ it('links to the wording where it can be changed', () => {
 
 it('says where the wording is changed when there is no link', () => {
   render(<Panel />);
-  expect(screen.getByText('You can change the wording later in Settings → Templates.')).toBeVisible();
+  expect(screen.getByText('You can change the wording later in Settings → Messages.')).toBeVisible();
 });
 
 it('keeps the quiet-hours and arrival-time rules to the new schedules', () => {

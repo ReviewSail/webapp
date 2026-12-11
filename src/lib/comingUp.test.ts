@@ -58,3 +58,8 @@ describe('the Coming up lines', () => {
     expect(yours()).toEqual([['Tomorrow, 12:30 AM', null], ['Tomorrow, 10:00 AM', null]]);
   });
 });
+
+it('names each check-in as Settings does', () => {
+  const rows = readUpcoming([row('a', 'first_night', '2026-12-09T09:00:00Z'), row('b', 'midstay', '2026-12-10T09:00:00Z')])!;
+  expect(comingUp({ rows, orders, customers, timezone: 'Europe/Stockholm', now }).map(line => line.what)).toEqual(['First-night check-in', 'Older check-in']);
+});

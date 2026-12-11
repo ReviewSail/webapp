@@ -11,7 +11,7 @@ export function bookingStatusIssue(raw: string | null | undefined): string | nul
   const value = raw.trim().toLowerCase().replace(/[\s_-]+/g, '');
   if (ALLOWED.has(value)) return null;
   return INELIGIBLE.has(value)
-    ? 'Canceled booking or no-show — not eligible for a new invitation. Previously imported stays are not canceled by this upload.'
+    ? 'Canceled booking or no-show — gets no messages. Previously imported stays are not canceled by this upload.'
     : 'Unrecognized or blank booking status — verify the reservation before importing; do not assume it is confirmed.';
 }
 

@@ -109,7 +109,7 @@ export default function Analytics() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-ink">Analytics</h1>
-            <p className="text-sm text-ink-muted mt-1">Track invitations and guest feedback over time.</p>
+            <p className="text-sm text-ink-muted mt-1">Messages sent and what guests said, over time.</p>
           </div>
         </div>
 
@@ -136,7 +136,7 @@ export default function Analytics() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-ink">Analytics</h1>
-          <p className="text-sm text-ink-muted mt-1">Track invitations and guest feedback over time.</p>
+          <p className="text-sm text-ink-muted mt-1">Messages sent and what guests said, over time.</p>
         </div>
 
         {/* Time Range Toggle */}
@@ -281,7 +281,7 @@ export default function Analytics() {
 
       {/* Line Chart */}
       <div className="bg-card rounded-2xl border border-line shadow-sm p-6">
-        <h2 className="text-lg font-bold text-ink mb-6">Invitations and rated responses</h2>
+        <h2 className="text-lg font-bold text-ink mb-6">“How was your stay?” messages and ratings</h2>
         {chartData.length > 0 ? (
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -367,7 +367,7 @@ export default function Analytics() {
                     {event.type === 'request_sent' ? (
                       <>
                         <Send className="h-3 w-3 mr-1 text-brand-400" />
-                        Invitation recorded as sent
+                        “How was your stay?” message sent
                       </>
                     ) : (
                       <>
