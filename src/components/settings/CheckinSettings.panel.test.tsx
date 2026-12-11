@@ -24,7 +24,7 @@ it('names each choice by when it goes', () => {
 it('previews each message with its time and the words guests get', () => {
   render(<Panel />);
   expect(screen.getByText('Friday, 6:00 PM')).toBeVisible();
-  expect(screen.getByText('“Hi Anna! How are you settling in? If you need anything at Harbour Inn, your host is a tap away.”')).toBeVisible();
+  expect(screen.getByText('“Hi Anna! How are you settling in? Need anything? Ask your host.”')).toBeVisible();
   expect(screen.getByText('Saturday, 12:00 PM')).toBeVisible();
   expect(screen.getByText(/How was your first night\?/)).toBeVisible();
 });

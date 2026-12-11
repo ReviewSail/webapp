@@ -211,16 +211,41 @@ describe('sendInOrder', () => {
   });
 });
 
+describe('the standard check-in text', () => {
+  // A real link: /help/stay/ and a 22-character code.
+  const link = 'https://app.reviewsail.com/help/stay/A9Nkw0xlRpKSm9u4kc_T8g';
+  const checkin = (language: 'en' | 'sv', question: 'arrival' | 'first_night' | 'general', firstName = 'Anna') =>
+    composeText({ kind: 'checkin', stored: null, language, firstName, locationName: 'Gransäng Loft House', reviewLink: link, question });
+  it('fits in one text with a real link, in both languages, for every question', () => {
+    for (const language of ['en', 'sv'] as const) {
+      for (const question of ['arrival', 'first_night', 'general'] as const) {
+        expect(textSegments(checkin(language, question, 'Christopher'))).toBe(1);
+      }
+    }
+  });
+  it('greets the guest, then asks the question', () => {
+    expect(checkin('en', 'arrival')).toBe(`Hi Anna! How are you settling in? Need anything? Ask your host: ${link} Stop texts via the link`);
+    expect(checkin('sv', 'first_night')).toBe(`Hej Anna! Hur var första natten? Behöver ni något? Fråga värden: ${link} Avsluta sms via länken`);
+  });
+  it('fits the host’s default wording in one text too, once the link is added', () => {
+    const text = checkinText({ own: CHECKIN_WORDING, language: 'en', firstName: 'Christopher', locationName: 'Gransäng Loft House', question: 'first_night', link });
+    expect(textSegments(text)).toBe(1);
+  });
+});
+
 describe('the check-in in the host’s own words', () => {
   it('counts blank or unchanged wording as the standard one', () => {
     expect(ownCheckinWording(null)).toBeNull();
     expect(ownCheckinWording('  ')).toBeNull();
     expect(ownCheckinWording(CHECKIN_WORDING)).toBeNull();
+    // The earlier default, as Settings may have stored it: still the default,
+    // so a Swedish guest still gets the Swedish check-in.
+    expect(ownCheckinWording('Hi {firstName}! {question} If you need anything at {locationName}, your host is a tap away.')).toBeNull();
     expect(ownCheckinWording(' Hej {firstName}! ')).toBe('Hej {firstName}!');
   });
   it('fills in the guest, the property and the question', () => {
     expect(fillCheckin(CHECKIN_WORDING, { firstName: 'Anna', locationName: 'Gransäng Loft House', question: 'arrival' }))
-      .toBe('Hi Anna! How are you settling in? If you need anything at Gransäng Loft House, your host is a tap away.');
+      .toBe('Hi Anna! How are you settling in? Need anything? Ask your host.');
     expect(fillCheckin('{question} Ring oss.', { firstName: '', locationName: 'X', question: 'first_night' }))
       .toBe('How was your first night? Ring oss.');
   });

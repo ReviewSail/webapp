@@ -240,7 +240,7 @@ describe('property setup', () => {
     atStep('3');
     mock.state.locations[0] = { ...mock.state.locations[0], midstayEnabled: true, checkinSchedule: 'arrival' };
     const view = render(content());
-    expect(screen.getAllByText('“Hi Anna! How are you settling in? If you need anything at Harbour Inn, your host is a tap away.”').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('“Hi Anna! How are you settling in? Need anything? Ask your host.”').length).toBeGreaterThan(0);
     view.unmount();
     mock.state.locations[0] = { ...mock.state.locations[0], checkinText: 'Hej {firstName}! Välkommen till {locationName}.' };
     render(content());
