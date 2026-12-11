@@ -111,9 +111,9 @@ const STANDARD: Record<TextKind, Record<Language, string>> = {
     en: 'Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Stop texts: {stopLink}',
     sv: 'Hej {firstName}! Hjälp nästa gäst: recensera {locationName} på Google Maps: {reviewLink} Avsluta sms: {stopLink}',
   },
-  // Short enough for one text with a real link (/help/stay/ and a 22-character
-  // code) and a first name of up to about 15 letters. The property's name
-  // would make it two, and the sender's name already says it.
+  // Short enough for one text with a real link (reviewsail.com/r/ and a
+  // 10-character code) and a long first name. The property's name is left
+  // out: the sender's name already says it.
   checkin: {
     en: 'Hi {firstName}! {question} Need anything? Ask your host: {reviewLink} Stop texts via the link',
     sv: 'Hej {firstName}! {question} Behöver ni något? Fråga värden: {reviewLink} Avsluta sms via länken',

@@ -9,9 +9,13 @@
  *   /feedback-gate?request_id=03d364c0-b5e9-4692-929c-bdb891fcd3f2   97 chars
  *   /r/A9Nkw...                                                      60 chars
  *
- * Note: process-reviews carries a small Deno copy of encodeRequestId. Keep the
- * two in step — a mismatch produces links that resolve to nothing.
+ * Messages sent before short codes carry these, and the app still opens
+ * them. New messages carry a random 10-character code instead (see the end of
+ * this file). process-reviews keeps a Deno copy of encodeRequestId
+ * (legacyCode in guestLinks.ts) for when it cannot read those: keep the two in
+ * step, or such links resolve to nothing.
  */
+import { GUEST_LINK_CODE, type GuestPage } from '../../supabase/functions/process-reviews/guestLinks';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -70,3 +74,24 @@ export const decodeRequestId = (code: string): string | null => {
  */
 export const encodeShortId = encodeRequestId;
 export const decodeShortId = decodeRequestId;
+
+/**
+ * The short code in a new message: reviewsail.com/r/K7pQ2xMa9Z.
+ * It is random, kept in public.guest_links, and opens one page of one stay.
+ */
+export const isGuestLinkCode = (code: string | null | undefined): code is string =>
+  !!code && GUEST_LINK_CODE.test(code);
+
+/** The page a short code opens, at the address its long link always had. */
+export const guestPagePath = (page: string, requestId: string): string | null => {
+  const code = encodeRequestId(requestId);
+  if (!code) return null;
+  const paths: Record<GuestPage, string> = {
+    review: `/r/${code}`,
+    google: `/g/${code}`,
+    stop: `/u/${code}`,
+    help: `/help/stay/${code}`,
+    reviewed: `/already-reviewed?request_id=${requestId}`,
+  };
+  return Object.prototype.hasOwnProperty.call(paths, page) ? paths[page as GuestPage] : null;
+};

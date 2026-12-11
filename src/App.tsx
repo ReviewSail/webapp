@@ -18,6 +18,7 @@ const AlreadyReviewed = lazy(() => import("./pages/AlreadyReviewed"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const FeedbackGate = lazy(() => import("./pages/FeedbackGate"));
 const GoogleRedirect = lazy(() => import("./pages/GoogleRedirect"));
+const GuestLink = lazy(() => import("./pages/GuestLink"));
 const ReviewReply = lazy(() => import("./pages/ReviewReply"));
 const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 const Inbox = lazy(() => import("./pages/Inbox"));
@@ -88,9 +89,10 @@ function AppRoutes() {
       <Route path="/u/:code" element={<Unsubscribe />} />
       <Route path="/feedback" element={<Feedback />} />
       <Route path="/feedback-gate" element={<FeedbackGate />} />
-      {/* Short form used in SMS, where the long URL costs most of a segment.
-          The legacy /feedback-gate?request_id= route stays for links already sent. */}
-      <Route path="/r/:code" element={<FeedbackGate />} />
+      {/* The link in every guest message (reviewsail.com/r/<code> in a text
+          forwards here): a short code opens its page, an old 22-character one
+          the feedback page. /feedback-gate?request_id= stays for links already sent. */}
+      <Route path="/r/:code" element={<GuestLink />} />
       {/* Posters printed before 7 Dec 2026 encode /p/<location code>. They open
           the help page, which asks for no review, rating or contact details:
           every guest sees a poster, Airbnb's too (lib/airbnb). */}
