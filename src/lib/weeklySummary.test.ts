@@ -156,7 +156,12 @@ describe('weekly summary scheduled handler with synthetic database and provider'
     expect(message.html).toContain('Average guest rating: <strong>3.5</strong>');
     expect(message.html).toContain('Low ratings (1–3 stars): <strong>1</strong>');
     expect(message.html).toContain('Follow-up messages: <strong>1</strong>');
-    expect(message.html).toContain('Mid-stay check-ins recorded sent: <strong>1</strong>');
+    // Named as the app names them; the first check-in of a stay sets midstay_sent_at.
+    expect(message.html).toContain('Check-ins recorded sent: <strong>1</strong>');
+    expect(message.html).not.toMatch(/mid-stay/i);
+    // The summary email's switch is under Settings → Emails to you.
+    expect(message.html).toContain('/settings?tab=digest');
+    expect(message.html).not.toContain('tab=account');
     expect(message.html).toContain('&lt;A &amp; B&gt;'); expect(message.html).toContain('&lt;Manager&gt;');
     expect(message.html).not.toContain('Other house'); expect(message.html).not.toContain('/unsubscribe');
     expect(calls.find(call => call.table === 'review_requests')?.filters).toContain('gte:sent_at');

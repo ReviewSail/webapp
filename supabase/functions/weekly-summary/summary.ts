@@ -118,12 +118,12 @@ export function renderSummary(account: string, owner: string, frequency: Frequen
   Average guest rating: <strong>${average(total)}</strong><br>
   Low ratings (1–3 stars): <strong>${total.lowRatings}</strong><br>
   Follow-up messages: <strong>${total.followups}</strong><br>
-  Mid-stay check-ins recorded sent: <strong>${total.midstay}</strong></p>
+  Check-ins recorded sent: <strong>${total.midstay}</strong></p>
   <table cellpadding="8" border="1"><caption>Completed reporting dates in each property's timezone</caption>
-  <thead><tr><th scope="col">Property / dates</th><th scope="col">Invitations</th><th scope="col">Ratings</th><th scope="col">Average</th><th scope="col">Low ratings</th><th scope="col">Follow-ups</th><th scope="col">Mid-stay check-ins</th></tr></thead><tbody>${rows}</tbody></table>
+  <thead><tr><th scope="col">Property / dates</th><th scope="col">Invitations</th><th scope="col">Ratings</th><th scope="col">Average</th><th scope="col">Low ratings</th><th scope="col">Follow-ups</th><th scope="col">Check-ins</th></tr></thead><tbody>${rows}</tbody></table>
   <p>Ratings are private feedback collected by ReviewSail, including property QR responses, not confirmed Google or Booking.com reviews.
-  Invitations and mid-stay check-ins use recorded send timestamps, not confirmed delivery. Reminders are not additional invitations.
-  Mid-stay check-ins are not a count of resolved guest issues. Test stays are excluded where linked to the feedback.</p>
+  Invitations and check-ins use recorded send timestamps, not confirmed delivery. Reminders are not additional invitations.
+  Check-ins are not a count of resolved guest issues. Test stays are excluded where linked to the feedback.</p>
   <p><a href="${escapeHtml(appUrl)}/inbox">Open your feedback inbox</a>. Contact guests separately through Booking.com or your usual channel; an internal note does not send a reply.</p>
-  <p><a href="${escapeHtml(appUrl)}/settings?tab=account">Manage or disable email summaries in Settings</a> (sign-in required).</p></body></html>`;
+  <p><a href="${escapeHtml(appUrl)}/settings?tab=digest">Change or turn off this summary in Settings, under Emails to you</a> (sign-in required).</p></body></html>`;
 }
