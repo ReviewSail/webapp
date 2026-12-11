@@ -21,7 +21,13 @@ it('retains a working encoded link for a property without a saved address', asyn
   render(<PropertyQrCard locationId="4e3dbda1-1dff-4980-984b-6a7918fae18b" locationName="Existing House" />);
   expect(screen.getByRole('link', { name: 'Preview as guest' }).getAttribute('href')).toContain('/help/property/Tj29oR3_SYCYS2p5GPrhiw');
 });
-it('says to print the code, and not to send the link in Airbnb messages', () => {
+it('says to print the code, and not to share the link in Airbnb messages', () => {
   render(<PropertyQrCard locationId="4e3dbda1-1dff-4980-984b-6a7918fae18b" locationName="House" />);
-  expect(screen.getByText('Print this code for your property, so guests can report a problem as soon as they arrive. Don’t send the link in Airbnb messages: Airbnb doesn’t allow links that take guests off Airbnb.')).toBeVisible();
+  expect(screen.getByText('Print this code for your property, so guests can report a problem as soon as they arrive. Don’t share this link in Airbnb messages.')).toBeVisible();
+});
+
+it('doesn’t mention Airbnb to a host who doesn’t take Airbnb guests', () => {
+  render(<PropertyQrCard locationId="4e3dbda1-1dff-4980-984b-6a7918fae18b" locationName="House" takesAirbnb={false} />);
+  expect(screen.getByText('Print this code for your property, so guests can report a problem as soon as they arrive.')).toBeVisible();
+  expect(screen.queryByText(/Airbnb/)).not.toBeInTheDocument();
 });

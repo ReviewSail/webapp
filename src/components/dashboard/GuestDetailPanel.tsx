@@ -7,7 +7,7 @@ import { encodeShortId } from '../../lib/shortLink';
 import { formatStayDate, stayDateInput } from '../../lib/stayDates';
 import { RESERVATION_SOURCES, type ReservationSource } from '../../lib/csvImport';
 import { guestFormError, type GuestFormValues } from '../../lib/guestForm';
-import { AIRBNB_NOTE, isAirbnbStay, looksLikeAirbnb } from '../../lib/airbnb';
+import { AIRBNB_KEPT, isAirbnbStay, looksLikeAirbnb } from '../../lib/airbnb';
 import { StatusBadge } from '../ui/StatusBadge';
 import { Button } from '../ui/Button';
 import { WhatsAppLink } from '../WhatsAppLink';
@@ -170,7 +170,7 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
             <option value="" disabled>Choose where they booked</option>
             {RESERVATION_SOURCES.map(source => <option key={source.value} value={source.value}>{source.label}</option>)}
           </select>
-          {isAirbnbStay(values.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_NOTE}</p>}
+          {isAirbnbStay(values.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_KEPT}</p>}
         </div>
         {alreadyMessaged && <p className="text-sm text-ink-muted">Messages already sent aren’t sent again to a new email or phone.</p>}
         {errorLine}

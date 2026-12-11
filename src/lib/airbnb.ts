@@ -4,7 +4,8 @@
  * guests to review an Airbnb stay, or fill in a survey about it, on another
  * website, and from 20 Nov 2026 may not ask them for an email or phone at all.
  * ReviewSail's messages do the first, so Airbnb stays get none of them. The database enforces this
- * (public.message_send_is_due); the app only says so.
+ * (public.message_send_is_due). Hosts aren't asked to learn the rule: the app
+ * says what happens to an Airbnb stay, once, where one is added.
  */
 export const isAirbnbStay = (source?: string | null): boolean => (source ?? '').trim().toLowerCase() === 'airbnb';
 
@@ -20,7 +21,5 @@ const AIRBNB_CODE = /^HM[A-Z0-9]{8}$/i;
 export const looksLikeAirbnb = (email?: string | null, reference?: string | null): boolean =>
   AIRBNB_EMAIL.test((email ?? '').trim()) || AIRBNB_CODE.test((reference ?? '').trim());
 
-export const AIRBNB_NOTE = 'Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests.';
-
-/** Setup leads with what works, then the limit, then what to do instead. */
-export const AIRBNB_SETUP_NOTE = `Booking.com and direct guests get all of this. ${AIRBNB_NOTE} Ask them for an Airbnb review in Airbnb’s own messages instead.`;
+/** What happens to an Airbnb stay, in one line; the why is Airbnb's business. */
+export const AIRBNB_KEPT = 'Airbnb stays are kept for your records, not messaged.';

@@ -46,7 +46,7 @@ export default function GuestLinkCard({ code, onReset }: { code?: string | null;
         Guest details link
       </h3>
       <p className="text-sm text-ink-muted">Paste it into your booking confirmations. Guests add their own details, and ReviewSail does the rest.</p>
-      <p className="text-sm text-ink-muted mb-4">Only for guests who book with you directly, not through Airbnb or Booking.com.</p>
+      <p className="text-sm text-ink-muted mb-4">Only for guests who book with you directly.</p>
       <code className="block text-xs text-ink bg-canvas border border-line rounded-lg px-3 py-2 break-all">{link}</code>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" onClick={copyLink}

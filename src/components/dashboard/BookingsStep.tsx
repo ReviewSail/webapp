@@ -1,6 +1,5 @@
 import { cn } from '../../lib/utils';
-import { AIRBNB_SETUP_NOTE } from '../../lib/airbnb';
-import { AirbnbMessages } from '../airbnb/AirbnbMessages';
+import { AIRBNB_KEPT } from '../../lib/airbnb';
 
 /** Listed by how often small hosts use them. Nothing connects to any of them yet. */
 export const CHANNEL_MANAGERS = ['Smoobu', 'Beds24', 'Hostaway', 'Lodgify', 'Guesty'];
@@ -26,9 +25,10 @@ export const chosenChannelManager = ({ route, manager, otherName }: BookingsChoi
  * then gets. The finer points live where they matter: what a booking needs on
  * the add-booking screens, the Booking.com step in Getting started.
  */
-export function BookingsStep({ choice, onChange, checkins, googleReminder, inputClass, locationName = '' }: {
+export function BookingsStep({ choice, onChange, checkins, googleReminder, inputClass, takesAirbnb = true }: {
   choice: BookingsChoice;
-  locationName?: string;
+  /** Whether the host takes Airbnb guests (lib/bookingSites); unanswered counts as yes. */
+  takesAirbnb?: boolean;
   onChange: (choice: BookingsChoice) => void;
   checkins: boolean;
   googleReminder: boolean;
@@ -76,11 +76,7 @@ export function BookingsStep({ choice, onChange, checkins, googleReminder, input
             <dt className="text-ink-muted">{when}</dt><dd className="text-ink">{what}</dd>
           </div>)}
         </dl>
-        <p className="mt-3 text-xs text-ink-muted">{AIRBNB_SETUP_NOTE}</p>
-        <details className="mt-2">
-          <summary className="cursor-pointer text-xs font-medium text-brand-700 pointer-coarse:py-3.5">Ready-made messages for Airbnb guests</summary>
-          <div className="mt-3"><AirbnbMessages locationName={locationName} /></div>
-        </details>
+        {takesAirbnb && <p className="mt-3 text-xs text-ink-muted">{AIRBNB_KEPT}</p>}
       </section>
     </>
   );

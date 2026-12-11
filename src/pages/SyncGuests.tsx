@@ -13,7 +13,6 @@ import {
   AlertCircle,
   UserPlus,
   RefreshCw,
-  Home,
   BookOpen,
   X,
   ChevronDown,
@@ -35,31 +34,36 @@ import {
 import { guestFormError } from '../lib/guestForm';
 import { localToday } from '../lib/stayDates';
 import { propertyToday } from '../lib/timezones';
-import { AIRBNB_NOTE, isAirbnbStay, looksLikeAirbnb } from '../lib/airbnb';
-import { AirbnbFaq, AirbnbMessages } from '../components/airbnb/AirbnbMessages';
+import { AIRBNB_KEPT, isAirbnbStay, looksLikeAirbnb } from '../lib/airbnb';
+import { takesSite, type BookingSite } from '../lib/bookingSites';
 
 /**
  * How the guest booked decides what the host can do, so the page asks that
  * first and shows only what fits. It used to show every route at once, with
  * the list's template buttons at the top of the page, far from the upload.
+ * Only the ways this property's guests book are offered (lib/bookingSites):
+ * one way needs no question at all. Airbnb stays are never messaged, so
+ * Airbnb has no tab; its stays can still be added, and say so.
  */
-type BookingPath = 'direct' | 'booking' | 'airbnb';
-// Three equal buttons, so all three show on a phone; the line under them explains each.
-const BOOKING_PATHS: { key: BookingPath; label: string; icon: LucideIcon }[] = [
-  { key: 'direct', label: 'Direct', icon: User },
-  { key: 'booking', label: 'Booking.com & others', icon: Building2 },
-  { key: 'airbnb', label: 'Airbnb', icon: Home },
-];
+type BookingPath = 'direct' | 'booking';
 // A host's bookings mostly come one way, so the last choice opens next time.
 const PATH_KEY = 'reviewsail:add-guests-path';
-const savedPath = (): BookingPath => {
+const savedPath = (): BookingPath | null => {
   try {
     const saved = localStorage.getItem(PATH_KEY);
-    return saved === 'booking' || saved === 'airbnb' ? saved : 'direct';
+    return saved === 'booking' || saved === 'direct' ? saved : null;
   } catch {
-    return 'direct';
+    return null;
   }
 };
+
+/** The upload tab, named for the sites the host takes. */
+function uploadPath(sites: BookingSite[] | null): { label: string; intro: string } {
+  const booking = takesSite(sites, 'booking_com'), other = takesSite(sites, 'other');
+  if (booking && other) return { label: 'Booking.com & others', intro: 'Upload the reservations list from Booking.com, Expedia or VRBO. Add anyone the list leaves out, such as a guest with no email, by hand.' };
+  if (booking) return { label: 'Booking.com', intro: 'Upload the reservations list from Booking.com. Add anyone the list leaves out, such as a guest with no email, by hand.' };
+  return { label: 'Other sites', intro: 'Upload the reservations list from Expedia, VRBO or another booking site. Add anyone the list leaves out, such as a guest with no email, by hand.' };
+}
 
 // The same field style as Settings. These had no background of their own, so
 // in dark mode they showed the browser's grey and looked switched off.
@@ -71,16 +75,16 @@ export default function SyncGuests() {
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const [path, setPath] = useState<BookingPath>(savedPath);
+  const [chosenPath, setChosenPath] = useState<BookingPath | null>(savedPath);
   const choosePath = (key: string) => {
     const next = key as BookingPath;
-    setPath(next);
+    setChosenPath(next);
     try { localStorage.setItem(PATH_KEY, next); } catch { /* private mode: just not remembered */ }
   };
 
   // Modal & Accordion State
   const [isGuideOpen, setIsGuideOpen] = useState(false);
-  const [openSection, setOpenSection] = useState<'booking' | 'airbnb' | 'expedia' | null>('booking');
+  const [openSection, setOpenSection] = useState<'booking' | 'expedia' | null>('booking');
 
   const [formData, setFormData] = useState({
     firstName: '',
@@ -94,6 +98,13 @@ export default function SyncGuests() {
   });
   // A stay that began before today misses its check-in; only worth saying when check-ins are on.
   const activeLocation = locations.find(location => location.id === activeLocationId);
+  const sites = activeLocation?.bookingSites ?? null;
+  const upload = uploadPath(sites);
+  const paths: { key: BookingPath; label: string; icon: LucideIcon }[] = [
+    ...(takesSite(sites, 'direct') ? [{ key: 'direct' as const, label: 'Direct', icon: User }] : []),
+    ...(takesSite(sites, 'booking_com') || takesSite(sites, 'other') ? [{ key: 'booking' as const, label: upload.label, icon: Building2 }] : []),
+  ];
+  const path = paths.find(each => each.key === chosenPath)?.key ?? paths[0]?.key ?? null;
   // Not on the old Day-N schedule, which doesn't look at when a booking was
   // added, and not for an Airbnb stay, which gets no messages at all.
   const arrivedAlready = !!formData.checkinDate && activeLocation?.midstayEnabled !== false
@@ -105,7 +116,7 @@ export default function SyncGuests() {
     && !formData.checkinDate && !!formData.checkoutDate
     && formData.checkoutDate > propertyToday(activeLocation?.timezone || 'UTC').slice(0, 10);
 
-  const toggleSection = (section: 'booking' | 'airbnb' | 'expedia') => {
+  const toggleSection = (section: 'booking' | 'expedia') => {
     setOpenSection(prev => prev === section ? null : section);
   };
 
@@ -298,8 +309,9 @@ export default function SyncGuests() {
               <option key={s.value} value={s.value}>{s.label}</option>
             ))}
           </select>
-          {looksLikeAirbnb(formData.email) && <p className="mt-1 text-xs text-ink-muted">This is an Airbnb email address, so this stay is marked Airbnb.</p>}
-          {isAirbnbStay(formData.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_NOTE} You don’t need to add Airbnb stays.</p>}
+          {looksLikeAirbnb(formData.email)
+            ? <p className="mt-1 text-xs text-ink-muted">That’s an Airbnb email address, so this is an Airbnb stay. {AIRBNB_KEPT}</p>
+            : isAirbnbStay(formData.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_KEPT}</p>}
         </div>
 
         <button
@@ -333,6 +345,15 @@ export default function SyncGuests() {
         </p>
       </div>
 
+      {/* Until the host says where guests book, the page shows every way. */}
+      {isAdmin(role) && activeLocation && !sites && (
+        <p className="text-sm text-ink-muted">
+          Tell us{' '}
+          <Link to="/settings?tab=locations" className="font-medium text-brand-700 hover:underline">where your guests book</Link>,
+          {' '}and this page shows only what you need.
+        </p>
+      )}
+
       {/* Location warning */}
       {!activeLocationId && (
         <div className="flex items-center gap-3 p-4 rounded-lg bg-caution-soft border border-caution/20 text-caution text-sm">
@@ -341,10 +362,11 @@ export default function SyncGuests() {
         </div>
       )}
 
-      <section aria-labelledby="booking-path-title" className="space-y-4">
+      <section aria-labelledby={paths.length > 1 ? 'booking-path-title' : undefined} className="space-y-4">
+        {paths.length > 1 && <>
         <h2 id="booking-path-title" className="text-base font-semibold text-ink">Where did the guest book?</h2>
-        <div role="tablist" aria-labelledby="booking-path-title" className="grid max-w-2xl grid-cols-3 gap-2">
-          {BOOKING_PATHS.map(({ key, label, icon: Icon }) => (
+        <div role="tablist" aria-labelledby="booking-path-title" className="grid max-w-md grid-cols-2 gap-2">
+          {paths.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               type="button"
@@ -361,9 +383,10 @@ export default function SyncGuests() {
             </button>
           ))}
         </div>
+        </>}
 
         {path === 'direct' && (
-          <div role="tabpanel" aria-label="Direct" className="space-y-4">
+          <div role={paths.length > 1 ? 'tabpanel' : undefined} aria-label="Direct" className="space-y-4">
             <p className="text-sm text-ink-muted">Booked on your website, by phone or in person. Send them the guest details link to fill in, or add them yourself.</p>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
               {/* Direct-booking guests add their own stay through this link. */}
@@ -375,13 +398,13 @@ export default function SyncGuests() {
         )}
 
         {path === 'booking' && (
-          <div role="tabpanel" aria-label="Booking.com & others" className="space-y-4">
-            <p className="text-sm text-ink-muted">Upload the reservations list from Booking.com, Expedia or VRBO. Add anyone the list leaves out, such as a guest with no email, by hand.</p>
+          <div role={paths.length > 1 ? 'tabpanel' : undefined} aria-label={upload.label} className="space-y-4">
+            <p className="text-sm text-ink-muted">{upload.intro}</p>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
               <CsvImportWizard actions={<>
                 <button
                   type="button"
-                  onClick={() => setIsGuideOpen(true)}
+                  onClick={() => { setOpenSection(takesSite(sites, 'booking_com') ? 'booking' : 'expedia'); setIsGuideOpen(true); }}
                   className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 transition-colors pointer-coarse:min-h-11"
                 >
                   <BookOpen size={15} />
@@ -401,12 +424,17 @@ export default function SyncGuests() {
           </div>
         )}
 
-        {/* Airbnb guests are never messaged (lib/airbnb): what the host can do instead. */}
-        {path === 'airbnb' && (
-          <div role="tabpanel" aria-label="Airbnb" className="rounded-xl border border-line bg-card px-6 py-5 space-y-3 text-sm text-ink-muted">
-            <p>{AIRBNB_NOTE} You don’t need to add Airbnb stays. Message those guests in Airbnb instead:</p>
-            <AirbnbMessages locationName={activeLocation?.name || ''} />
-            <AirbnbFaq />
+        {/* A host whose guests all book on Airbnb: ReviewSail never messages
+            them (lib/airbnb), so there is no booking to add. */}
+        {!path && (
+          <div className="rounded-xl border border-line bg-card px-6 py-5 space-y-2 text-sm text-ink-muted">
+            <p>ReviewSail doesn’t message Airbnb guests, so there’s nothing to add here. Your guest help poster works for every guest.</p>
+            {isAdmin(role) && (
+              <p>
+                Guests book another way too?{' '}
+                <Link to="/settings?tab=locations" className="font-medium text-brand-700 hover:underline">Change where your guests book</Link>.
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -439,7 +467,7 @@ export default function SyncGuests() {
           <summary className="cursor-pointer text-sm font-semibold text-ink pointer-coarse:py-3">QR code guests scan at the property</summary>
           <div className="mt-3">
             <PropertyQrCard locationId={activeLocationId} locationName={activeLocation?.name || ''}
-              publicHelpSlug={activeLocation?.publicHelpSlug} headingLevel="h4" />
+              publicHelpSlug={activeLocation?.publicHelpSlug} headingLevel="h4" takesAirbnb={takesSite(sites, 'airbnb')} />
           </div>
         </details>
       )}
@@ -481,6 +509,7 @@ export default function SyncGuests() {
               </p>
 
               {/* Booking.com */}
+              {takesSite(sites, 'booking_com') && (
               <div className="border border-line rounded-lg overflow-hidden">
                 <button
                   onClick={() => toggleSection('booking')}
@@ -500,24 +529,10 @@ export default function SyncGuests() {
                   </div>
                 )}
               </div>
-
-              {/* Airbnb */}
-              <div className="border border-line rounded-lg overflow-hidden">
-                <button
-                  onClick={() => toggleSection('airbnb')}
-                  className="w-full flex items-center justify-between px-4 py-3 bg-canvas hover:bg-muted transition-colors"
-                >
-                  <span className="font-medium text-sm text-ink">From Airbnb</span>
-                  {openSection === 'airbnb' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </button>
-                {openSection === 'airbnb' && (
-                  <div className="px-4 py-3 space-y-2 text-sm text-ink-muted">
-                    <p>{AIRBNB_NOTE} You don’t need to upload Airbnb stays. Ready-made messages to send in Airbnb are under <strong>Airbnb</strong>, at the top of this page.</p>
-                  </div>
-                )}
-              </div>
+              )}
 
               {/* Expedia */}
+              {takesSite(sites, 'other') && (
               <div className="border border-line rounded-lg overflow-hidden">
                 <button
                   onClick={() => toggleSection('expedia')}
@@ -533,6 +548,7 @@ export default function SyncGuests() {
                   </div>
                 )}
               </div>
+              )}
 
               {/* Custom format */}
               <div className="border border-line rounded-lg p-4 bg-canvas">
