@@ -33,14 +33,14 @@ describe('property dashboard metrics', () => {
       events: [event('2026-09-02T10:00:00Z', 'old')],
       feedbacks: [feedback, { ...feedback, id: 'again' }, { ...feedback, id: 'qr', requestId: null, createdAt: '2026-09-03T10:00:00Z' },
         { ...feedback, id: 'late', requestId: 'old', createdAt: '2026-09-04T10:00:00Z' }] });
-    expect(result).toMatchObject({ sent: 1, replied: 1, clicked: 0, otherNotes: 2 });
+    expect(result).toMatchObject({ sent: 1, replied: 1, clicked: 0, helpPageNotes: 1, earlierNotes: 1 });
   });
   it('does not substitute undated clicked status for timestamped activity', () => {
     expect(dashboardSummary({ ...base, requests: [{ ...request, status: 'clicked', sentAt: undefined }] })).toMatchObject({ sent: 0, clicked: 0 });
   });
   it('scopes metrics and attention to the selected property, including QR feedback', () => {
     const result = dashboardSummary({ ...base, orders: [order, { ...order, id: 'other', locationId: 'b' }], requests: [request, { ...request, id: 'other', orderId: 'other' }], events: [event('2026-09-01T10:00:00Z', 'other')], feedbacks: [feedback, { ...feedback, id: 'qr', requestId: null, kind: 'rating', starRating: 5 }, { ...feedback, id: 'other', locationId: 'b' }] });
-    expect(result).toMatchObject({ sent: 1, clicked: 0, replied: 1, otherNotes: 1, unread: 1 });
+    expect(result).toMatchObject({ sent: 1, clicked: 0, replied: 1, helpPageNotes: 1, earlierNotes: 0, unread: 1 });
   });
   it('does not treat notes as read or read as resolved', () => {
     expect(dashboardSummary({ ...base, feedbacks: [{ ...feedback, managerResponse: 'Internal note' }, { ...feedback, id: 'read', isRead: true }] }).unread).toBe(1);
@@ -76,5 +76,19 @@ describe('property dashboard metrics', () => {
     const result = dashboardSummary({ ...base, orders: [order, { ...order, id: 'test', source: 'reviewsail_test' }],
       requests: [request, { ...request, id: 'test-ask', orderId: 'test' }] });
     expect(result.sent).toBe(1);
+  });
+  it('leaves the owner’s test replies out of the counts, and marks them as tests', () => {
+    // Analytics never counted them; Overview counted one as "a note from other stays".
+    const result = dashboardSummary({ ...base, orders: [order, { ...order, id: 'test', source: 'reviewsail_test' }],
+      requests: [request, { ...request, id: 'test-ask', orderId: 'test' }],
+      feedbacks: [{ ...feedback, id: 'mine', requestId: 'test-ask', kind: 'rating', starRating: 5, feedbackText: null, createdAt: '2026-09-10T00:00:00Z' }] });
+    expect(result).toMatchObject({ helpPageNotes: 0, earlierNotes: 0 });
+    expect(result.latestNotes.map(note => [note.id, note.isTest])).toEqual([['mine', true]]);
+  });
+  it('counts a help-page note sent through a stay’s help link as from the help page', () => {
+    const result = dashboardSummary({ ...base, requests: [request, { ...request, id: 'help', origin: 'qr' }],
+      feedbacks: [{ ...feedback, id: 'via-link', requestId: 'help', createdAt: '2026-09-10T00:00:00Z' }] });
+    expect(result).toMatchObject({ helpPageNotes: 1, earlierNotes: 0 });
+    expect(result.latestNotes[0].isTest).toBe(false);
   });
 });
