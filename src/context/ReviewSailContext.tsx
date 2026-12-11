@@ -12,6 +12,7 @@ import { fetchAllPages } from '../lib/pagedFetch';
 import { propertyToday } from '../lib/timezones';
 import { deletePropertyPhoto, preparePropertyPhoto, propertyPhotoUrl, savePropertyPhoto } from '../lib/propertyPhoto';
 import type { DigestSetting } from '../types/reviewSail';
+import type { GuestFormValues } from '../lib/guestForm';
 import { standardText } from '../../supabase/functions/process-reviews/textRules';
 
 export type { DigestSetting } from '../types/reviewSail';
@@ -194,6 +195,15 @@ type ReviewSailContextType = ReviewSailState & {
   addCustomer: (customer: Omit<Customer, 'id'>) => Promise<Customer | null>;
   addOrder: (order: Omit<Order, 'id'>) => Promise<Order | null>;
   addReviewRequest: (orderId: string) => Promise<void>;
+  /** Saves a guest's details and their stay's dates and source. */
+  updateGuestStay: (customerId: string, orderId: string, values: GuestFormValues) => Promise<void>;
+  /** Cancels a stay, so nothing more is sent to it, or restores it. */
+  setStayCancelled: (orderId: string, cancelled: boolean) => Promise<void>;
+  /**
+   * Deletes a stay and its message history, and the guest too when they have
+   * no other stay. Notes the guest wrote stay in the inbox.
+   */
+  deleteGuestStay: (customerId: string, orderId: string) => Promise<void>;
   updateLocationSettings: (id: string, settings: Partial<Location>) => Promise<void>;
   /** A new guest details link; the old one stops working. Admins only. */
   resetGuestLink: (locationId: string) => Promise<void>;
@@ -715,6 +725,62 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     await invalidate('reviewRequests');
   };
 
+  // Each write below names its row and asks for it back. A row this account
+  // can't reach changes nothing without an error, and that must not read as done.
+  const updateGuestStay = async (customerId: string, orderId: string, values: GuestFormValues) => {
+    // EGRESS-COST: low — one row, id only.
+    const { data: guest, error: guestError } = await supabase.from('customers').update({
+      first_name: values.firstName.trim(),
+      last_name: values.lastName.trim(),
+      email: values.email.trim() || null,
+      phone: values.phone.trim() || null,
+    }).eq('id', customerId).select('id');
+    if (guestError || guest?.length !== 1) {
+      await invalidate('customers');
+      throw new Error('We couldn’t save the guest’s details. Please try again.');
+    }
+    // EGRESS-COST: low — one row, id only.
+    const { data: stay, error: stayError } = await supabase.from('orders').update({
+      checkout_date: values.checkoutDate,
+      checkin_date: values.checkinDate || null,
+      // Check-ins time from the arrival, which only means something with a check-in date.
+      expected_arrival: values.checkinDate ? values.expectedArrival || null : null,
+      source: values.source || null,
+    }).eq('id', orderId).select('id');
+    await invalidate('customers', 'orders');
+    if (stayError || stay?.length !== 1) {
+      throw new Error('The guest’s details were saved, but not the stay’s dates or source. Please try again.');
+    }
+  };
+
+  // The sender only messages a 'completed' stay (message_send_is_due), so a
+  // cancelled one gets nothing more, a manual send included.
+  const setStayCancelled = async (orderId: string, cancelled: boolean) => {
+    // EGRESS-COST: low — one row, id only.
+    const { data, error } = await supabase.from('orders')
+      .update({ status: cancelled ? 'cancelled' : 'completed' }).eq('id', orderId).select('id');
+    await invalidate('orders');
+    if (error || data?.length !== 1) {
+      throw new Error(cancelled ? 'We couldn’t cancel this stay. Please try again.' : 'We couldn’t restore this stay. Please try again.');
+    }
+  };
+
+  const deleteGuestStay = async (customerId: string, orderId: string) => {
+    // EGRESS-COST: low — at most one other stay's id.
+    const { data: others, error: lookupError } = await supabase.from('orders')
+      .select('id').eq('customer_id', customerId).neq('id', orderId).limit(1);
+    if (lookupError || !others) throw new Error('We couldn’t delete this guest. Please try again.');
+    // A guest with no other stay goes too; the database takes the stay, its
+    // invite and its message history with them. Notes the guest wrote stay in
+    // the inbox, no longer linked to the stay.
+    // EGRESS-COST: low — one row, id only.
+    const { data, error } = others.length
+      ? await supabase.from('orders').delete().eq('id', orderId).select('id')
+      : await supabase.from('customers').delete().eq('id', customerId).select('id');
+    await invalidate('customers', 'orders', 'reviewRequests', 'messageEvents', 'feedbacks');
+    if (error || data?.length !== 1) throw new Error('We couldn’t delete this guest. Please try again.');
+  };
+
   const completeOnboarding = async (locationId: string) => {
     const { error } = await supabase.from('locations').update({ onboarding_complete: true }).eq('id', locationId);
     if (error) throw error;
@@ -1008,6 +1074,9 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         addCustomer,
         addOrder,
         addReviewRequest,
+        updateGuestStay,
+        setStayCancelled,
+        deleteGuestStay,
         updateLocationSettings,
         resetGuestLink,
         setPropertyPhoto,
