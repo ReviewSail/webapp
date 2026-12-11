@@ -29,3 +29,8 @@ it('does not refresh a new user because the old user’s request completed late'
   expect(await screen.findByText('Invite not accepted')).toBeInTheDocument();
   await act(async () => resolve({ error: null })); expect(mock.refreshIdentity).not.toHaveBeenCalled();
 });
+it('says plainly when the inviting team has no active plan, and that the same link works later', async () => {
+  mock.rpc.mockResolvedValue({ error: { message: 'invite_plan_inactive' } }); render(tree());
+  expect(await screen.findByText(/plan isn't active right now, so new people can't join/)).toBeInTheDocument();
+  expect(screen.getByText(/then open this link again/)).toBeInTheDocument(); expect(mock.refreshIdentity).not.toHaveBeenCalled();
+});

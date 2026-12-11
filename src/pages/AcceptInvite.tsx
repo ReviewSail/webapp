@@ -17,6 +17,8 @@ const ERRORS: Record<string, string> = {
     'This invite was sent to a different email address. Sign in with that address to accept it.',
   invite_account_has_data:
     "This account already has guests and locations of its own, so it can't be merged into another team. Accept the invite from an email address that isn't already using ReviewSail.",
+  invite_plan_inactive:
+    "This team's ReviewSail plan isn't active right now, so new people can't join. Ask the person who invited you to restart it, then open this link again.",
   not_authenticated: 'Sign in to accept this invite.',
 };
 

@@ -3,8 +3,7 @@ import { format } from 'date-fns';
 import { CheckCircle, Sparkles, RefreshCw, Zap, AlertTriangle, CreditCard, ExternalLink } from 'lucide-react';
 import { useReviewSail } from '../../context/ReviewSailContext';
 import { useToast } from '../ui/Toast';
-
-const PLAN_PRICE = '$15/mo';
+import { PLAN_PRICE } from '../../lib/plan';
 const DEFAULT_PLAN_NAME = 'Premium Pro';
 
 const INCLUDED = [
@@ -12,6 +11,7 @@ const INCLUDED = [
   'Check-ins during the stay, and reminders',
   'Private feedback inbox and service recovery',
   'Full reporting and weekly digests',
+  'Team access: your co-host and cleaners get their own sign-in',
 ];
 
 const formatDate = (iso: string | null) => (iso ? format(new Date(iso), 'MMM d, yyyy') : null);

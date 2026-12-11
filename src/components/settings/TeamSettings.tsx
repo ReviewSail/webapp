@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { Users, UserPlus, Mail, Trash2, RefreshCw, Send, X } from 'lucide-react';
+import { Users, UserPlus, Mail, Trash2, RefreshCw, Send, X, Inbox, BellRing, KeyRound } from 'lucide-react';
 import { supabase } from '../../integrations/supabase/client';
 import { useAuth } from '../../context/AuthContext';
+import { useReviewSail, type SubscriptionStatus } from '../../context/ReviewSailContext';
 import { readFunctionError } from '../../lib/functionError';
 import { fetchAllPages } from '../../lib/pagedFetch';
+import { hasPlan, PLAN_PRICE } from '../../lib/plan';
 import { Card, CardHeader } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { useToast } from '../ui/Toast';
@@ -35,8 +37,36 @@ const rolePill = (role: string) =>
 
 const formatDate = (iso: string | null) => (iso ? format(new Date(iso), 'MMM d, yyyy') : '—');
 
+/** What each role can do, in the words the owner sees. Matches the RLS policies. */
+const ROLES = [
+  { name: 'Staff', does: "Sees guests and feedback, adds stays, and handles problems. Can't open Settings." },
+  { name: 'Admin', does: 'Everything you can do, including Settings, billing, and the team.' },
+];
+
+const BENEFITS = [
+  {
+    icon: Inbox,
+    title: 'One shared feedback inbox',
+    body: 'Everyone sees what guests tell you, the moment they say it.',
+  },
+  {
+    icon: BellRing,
+    title: "Problems get fixed while you're away",
+    body: 'Your cleaner spots “no hot water” and sorts it before checkout, not after the bad review.',
+  },
+  {
+    icon: KeyRound,
+    title: 'No shared passwords',
+    body: 'Each person signs in as themselves. Remove someone in one click.',
+  },
+];
+
+const primaryButton =
+  'inline-flex items-center justify-center space-x-2 bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50';
+
 export function TeamSettings() {
   const { user } = useAuth();
+  const { subscriptionStatus, loading: accountLoading } = useReviewSail();
   const { toast } = useToast();
 
   const [inviteEmail, setInviteEmail] = useState('');
@@ -80,7 +110,11 @@ export function TeamSettings() {
 
   const members = teamQuery.data?.members ?? [];
   const invitations = teamQuery.data?.invitations ?? [];
-  const loading = teamQuery.isPending;
+  const loading = teamQuery.isPending || accountLoading;
+  // Inviting needs the plan or its free trial. invite-team-member and
+  // accept_invitation() refuse otherwise; this only avoids offering a form
+  // that would fail. People already on the team keep their access.
+  const onPlan = hasPlan(subscriptionStatus);
 
   /** Re-read the team after a write that changed it. */
   const load = async () => {
@@ -190,118 +224,109 @@ export function TeamSettings() {
     }
   };
 
+  if (loading) {
+    return (
+      <Card className="p-12 flex justify-center">
+        <RefreshCw className="h-5 w-5 animate-spin text-ink-faint" aria-label="Loading your team" />
+      </Card>
+    );
+  }
+
+  // Nobody to manage yet and no plan to invite with: show what a team is for.
+  if (!onPlan && members.length <= 1 && invitations.length === 0) {
+    return <TeamPitch status={subscriptionStatus} />;
+  }
+
   return (
     <div className="space-y-6">
       {/* Members */}
       <Card className="overflow-hidden">
         <div className="p-6 pb-4">
-          <CardHeader
-            icon={Users}
-            title="Team members"
-            description="Everyone who can sign in to this account."
-          />
+          <CardHeader icon={Users} title="Your team" description="Everyone who can sign in to this account." />
         </div>
 
-        {loading ? (
-          <div className="p-12 flex justify-center">
-            <RefreshCw className="h-5 w-5 animate-spin text-ink-faint" />
-          </div>
-        ) : members.length <= 1 ? (
+        {members.length <= 1 ? (
           <EmptyState
             icon={Users}
             size="sm"
             bare
             title="You're the only person here"
-            description="Invite a teammate below to share the feedback inbox."
+            description={
+              onPlan ? "Invite your co-host or cleaner below, so guest problems get seen while you're away." : undefined
+            }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-line">
-              <thead className="bg-canvas">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider">Member</th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider">Role</th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-ink-muted uppercase tracking-wider">Joined</th>
-                  <th className="px-6 py-3 text-right text-xs font-bold text-ink-muted uppercase tracking-wider">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {members.map((member) => {
-                  const isSelf = member.id === user?.id;
-                  const isBusy = busyId === member.id;
-                  // The trigger enforces this server-side too; disabling here
-                  // just avoids offering an action that will always fail.
-                  const isLastAdmin = member.role === 'admin' && adminCount === 1;
+          <ul className="divide-y divide-line border-t border-line">
+            {members.map((member) => {
+              const isSelf = member.id === user?.id;
+              const isBusy = busyId === member.id;
+              const name = member.full_name || member.email || 'Unnamed member';
+              // The trigger enforces this server-side too; disabling here
+              // just avoids offering an action that will always fail.
+              const isLastAdmin = member.role === 'admin' && adminCount === 1;
 
-                  return (
-                    <tr key={member.id} className="hover:bg-canvas/50 transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center space-x-3">
-                          <div className="h-8 w-8 rounded-full bg-brand-50 text-brand-700 font-bold text-xs flex items-center justify-center shrink-0">
-                            {(member.full_name || member.email || '?').slice(0, 2).toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-ink truncate">
-                              {member.full_name || member.email}
-                              {isSelf && <span className="ml-2 text-xs font-normal text-ink-faint">You</span>}
-                            </p>
-                            {member.full_name && member.email && (
-                              <p className="text-xs text-ink-faint truncate">{member.email}</p>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {isLastAdmin ? (
-                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${rolePill(member.role)}`}>
-                            {roleLabel(member.role)}
-                          </span>
-                        ) : (
-                          <select
-                            value={member.role}
-                            disabled={isBusy}
-                            onChange={(e) => handleRoleChange(member, e.target.value as 'admin' | 'staff')}
-                            className="rounded-lg border border-line bg-card py-1 pl-2 pr-7 text-xs font-semibold text-ink focus:border-brand-500 focus:ring-brand-500 disabled:opacity-50"
-                            aria-label={`Role for ${member.full_name || member.email}`}
-                          >
-                            <option value="admin">Admin</option>
-                            <option value="staff">Staff</option>
-                          </select>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-ink-muted">
-                        {formatDate(member.created_at)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right">
+              return (
+                <li key={member.id} className="flex items-start gap-3 px-6 py-3 sm:items-center">
+                  <div className="h-8 w-8 rounded-full bg-brand-50 text-brand-700 font-bold text-xs flex items-center justify-center shrink-0">
+                    {name.slice(0, 2).toUpperCase()}
+                  </div>
+                  {/* On a phone the controls go under the name, so long addresses stay readable. */}
+                  <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                    <div className="min-w-0 sm:flex-1">
+                      <p className="text-sm font-semibold text-ink truncate">
+                        {name}
+                        {isSelf && <span className="ml-2 text-xs font-normal text-ink-faint">You</span>}
+                      </p>
+                      {member.full_name && member.email && (
+                        <p className="text-xs text-ink-faint truncate">{member.email}</p>
+                      )}
+                    </div>
+                    <div className="mt-2 flex items-center gap-2 sm:mt-0 sm:gap-3">
+                      {isLastAdmin ? (
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${rolePill(member.role)}`}>
+                          {roleLabel(member.role)}
+                        </span>
+                      ) : (
+                        <select
+                          value={member.role}
+                          disabled={isBusy}
+                          onChange={(e) => handleRoleChange(member, e.target.value as 'admin' | 'staff')}
+                          className="rounded-lg border border-line bg-card py-1 pl-2 pr-7 text-xs font-semibold text-ink focus:border-brand-500 focus:ring-brand-500 disabled:opacity-50 pointer-coarse:min-h-11"
+                          aria-label={`Role for ${name}`}
+                        >
+                          <option value="admin">Admin</option>
+                          <option value="staff">Staff</option>
+                        </select>
+                      )}
+                      <div className="flex w-8 shrink-0 justify-end pointer-coarse:w-11">
                         {!isSelf && !isLastAdmin && (
                           <button
                             onClick={() => setConfirmRemove(member)}
                             disabled={isBusy}
                             className="p-1.5 hover:bg-critical-soft rounded-lg text-ink-faint hover:text-critical transition-colors disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                            title={`Remove ${member.full_name || member.email}`}
+                            title={`Remove ${name}`}
+                            aria-label={`Remove ${name}`}
                           >
                             {isBusy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                           </button>
                         )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
+
+        {!onPlan && <PlanLapsed status={subscriptionStatus} hasTeammates={members.length > 1} />}
       </Card>
 
       {/* Pending invites */}
       {invitations.length > 0 && (
         <Card className="overflow-hidden">
           <div className="p-6 pb-4">
-            <CardHeader
-              icon={Mail}
-              title="Pending invites"
-              description="Sent, but not accepted yet."
-            />
+            <CardHeader icon={Mail} title="Pending invites" description="Sent, but not accepted yet." />
           </div>
           <div className="divide-y divide-line border-t border-line">
             {invitations.map((invite) => {
@@ -319,13 +344,15 @@ export function TeamSettings() {
                     </p>
                   </div>
                   <div className="flex items-center space-x-2 shrink-0">
-                    <button
-                      onClick={() => handleResend(invite)}
-                      disabled={isBusy}
-                      className="text-xs font-semibold text-ink-muted hover:text-ink bg-muted hover:bg-line py-1.5 px-3 rounded-lg transition-colors disabled:opacity-50 pointer-coarse:min-h-11"
-                    >
-                      {isBusy ? 'Working…' : 'Resend'}
-                    </button>
+                    {onPlan && (
+                      <button
+                        onClick={() => handleResend(invite)}
+                        disabled={isBusy}
+                        className="text-xs font-semibold text-ink-muted hover:text-ink bg-muted hover:bg-line py-1.5 px-3 rounded-lg transition-colors disabled:opacity-50 pointer-coarse:min-h-11"
+                      >
+                        {isBusy ? 'Working…' : 'Resend'}
+                      </button>
+                    )}
                     <button
                       onClick={() => handleRevoke(invite)}
                       disabled={isBusy}
@@ -341,48 +368,49 @@ export function TeamSettings() {
         </Card>
       )}
 
-      {/* Invite form */}
-      <Card className="p-6 space-y-4">
-        <CardHeader
-          icon={UserPlus}
-          title="Invite a team member"
-          description="They'll get an email with a link that expires in 7 days."
-        />
-        <form onSubmit={handleInvite} className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3">
-            <input
-              type="email"
-              required
-              value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
-              placeholder="teammate@example.com"
-              className="w-full rounded-xl border border-line py-2.5 px-3 text-sm focus:border-brand-500 focus:ring-brand-500"
-              aria-label="Email address"
-            />
-            <select
-              value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value as 'admin' | 'staff')}
-              className="rounded-xl border border-line py-2.5 px-3 text-sm focus:border-brand-500 focus:ring-brand-500"
-              aria-label="Role"
-            >
-              <option value="staff">Staff</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
-          <button
-            type="submit"
-            disabled={sending || !inviteEmail.trim()}
-            className="inline-flex items-center space-x-2 bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50"
-          >
-            {sending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            <span>{sending ? 'Sending…' : 'Send invite'}</span>
-          </button>
-        </form>
-        <p className="text-xs text-ink-muted">
-          Staff can see guests, feedback, and analytics. Admins can also change settings, billing,
-          and the team.
-        </p>
-      </Card>
+      {/* Invite form: only where the server will accept it. */}
+      {onPlan && (
+        <Card className="p-6 space-y-4">
+          <CardHeader
+            icon={UserPlus}
+            title="Invite someone"
+            description="They get an email with a link that works for 7 days."
+          />
+          <form onSubmit={handleInvite} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3">
+              <input
+                type="email"
+                required
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                placeholder="cleaner@example.com"
+                className="w-full rounded-xl border border-line bg-card py-2.5 px-3 text-sm text-ink focus:border-brand-500 focus:ring-brand-500"
+                aria-label="Email address"
+              />
+              <select
+                value={inviteRole}
+                onChange={(e) => setInviteRole(e.target.value as 'admin' | 'staff')}
+                className="rounded-xl border border-line bg-card py-2.5 px-3 text-sm text-ink focus:border-brand-500 focus:ring-brand-500"
+                aria-label="Role"
+              >
+                <option value="staff">Staff</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <button type="submit" disabled={sending || !inviteEmail.trim()} className={primaryButton}>
+              {sending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              <span>{sending ? 'Sending…' : 'Send invite'}</span>
+            </button>
+          </form>
+          <ul className="space-y-1 text-xs text-ink-muted">
+            {ROLES.map((r) => (
+              <li key={r.name}>
+                <span className="font-semibold text-ink">{r.name}.</span> {r.does}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {confirmRemove && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 backdrop-blur-sm p-4 animate-fade-in">
@@ -421,6 +449,114 @@ export function TeamSettings() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The one way to get the plan back for this status: the trial for an account
+ * that never had one, checkout again after a plan ended, or the billing
+ * portal when a payment failed.
+ */
+function usePlanAction(status: SubscriptionStatus) {
+  const { subscribe, openBillingPortal } = useReviewSail();
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const pastDue = status === 'past_due';
+  const label = pastDue ? 'Update payment' : status === 'canceled' ? 'Restart plan' : 'Start your free trial';
+
+  const run = async () => {
+    setBusy(true);
+    try {
+      const result = pastDue ? await openBillingPortal() : await subscribe();
+      if (result.success && result.url) {
+        window.location.href = result.url;
+        return;
+      }
+      toast.error(
+        result.error && result.error !== 'no_customer'
+          ? result.error
+          : "Couldn't open billing. Try again in a moment."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const button = (
+    <button onClick={run} disabled={busy} className={`${primaryButton} shrink-0`}>
+      {busy && <RefreshCw className="h-4 w-4 animate-spin" />}
+      <span>{busy ? 'Opening…' : label}</span>
+    </button>
+  );
+  return { button };
+}
+
+function TeamPitch({ status }: { status: SubscriptionStatus }) {
+  const { button } = usePlanAction(status);
+  const note =
+    status === 'past_due'
+      ? "Your last payment didn't go through."
+      : status === 'canceled'
+        ? `${PLAN_PRICE}. Cancel any time.`
+        : `14 days free, no card needed. Then ${PLAN_PRICE}.`;
+
+  return (
+    <Card className="p-6 sm:p-8 space-y-6">
+      <div>
+        <h2 className="text-lg font-semibold text-ink">Bring your team into ReviewSail</h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          Give your co-host, cleaner, or manager their own sign-in. Included with your plan.
+        </p>
+      </div>
+
+      <ul className="space-y-4">
+        {BENEFITS.map(({ icon: Icon, title, body }) => (
+          <li key={title} className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50">
+              <Icon className="h-[18px] w-[18px] text-brand-600" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">{title}</p>
+              <p className="text-sm text-ink-muted">{body}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {ROLES.map((r) => (
+          <div key={r.name} className="rounded-lg border border-line bg-canvas p-3">
+            <p className="text-sm font-semibold text-ink">{r.name}</p>
+            <p className="mt-0.5 text-xs text-ink-muted">{r.does}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {button}
+        <p className="text-xs text-ink-muted">{note}</p>
+      </div>
+    </Card>
+  );
+}
+
+function PlanLapsed({ status, hasTeammates }: { status: SubscriptionStatus; hasTeammates: boolean }) {
+  const { button } = usePlanAction(status);
+  const reason =
+    status === 'past_due'
+      ? "Your last payment didn't go through, so nobody new can join."
+      : status === 'canceled'
+        ? 'Your plan has ended, so nobody new can join.'
+        : 'Inviting people comes with your plan.';
+
+  return (
+    <div className="border-t border-line px-6 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
+      <p className="flex-1 text-sm text-ink-muted">
+        {reason}
+        {hasTeammates && ' Everyone already here keeps their access.'}
+      </p>
+      {button}
     </div>
   );
 }
