@@ -21,44 +21,44 @@ beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(new Date('2026-09-15T10:00:0
 afterEach(()=>{cleanup();clients.splice(0).forEach(c=>c.clear());vi.useRealTimers();focusManager.setFocused(undefined);});
 describe('owner alert settings through React and TanStack Query',()=>{
   it('defaults off, names the verified recipient, warns about inactive worker and promises no guest reply',async()=>{
-    await mount();expect(screen.getByText('Preference: Off')).toBeInTheDocument();expect(screen.getByText('owner@example.invalid')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('not confirmed active');expect(screen.getByText(/Reply separately through Booking.com/)).toBeInTheDocument();
+    await mount();expect(screen.getByText('Problem alerts: Off')).toBeInTheDocument();expect(screen.getByText('owner@example.invalid')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('can’t confirm alert emails are going out');expect(screen.getByText(/use Booking.com or however you usually reach them/)).toBeInTheDocument();
     expect(mocks.rpc).toHaveBeenCalledWith('get_owner_alert_status_v1',{p_known_version:null});
   });
   it('does not read or display owner data for staff or logged-out users',async()=>{
-    mocks.role='staff';const view=await mount();expect(mocks.rpc).not.toHaveBeenCalled();expect(screen.queryByText('Owner email alerts')).not.toBeInTheDocument();
+    mocks.role='staff';const view=await mount();expect(mocks.rpc).not.toHaveBeenCalled();expect(screen.queryByText('Problem alerts')).not.toBeInTheDocument();
     mocks.role='admin';mocks.user=null;view.rerender(view.content());await flush();expect(mocks.rpc).not.toHaveBeenCalled();
   });
   it('requires a verified email before enabling',async()=>{
-    mocks.rpc.mockResolvedValue(result({email:null}));await mount();expect(screen.getByRole('button',{name:'Enable my alerts'})).toBeDisabled();
+    mocks.rpc.mockResolvedValue(result({email:null}));await mount();expect(screen.getByRole('button',{name:'Turn on problem alerts'})).toBeDisabled();
   });
   it('waits for matching acknowledgement; double clicks make only one opt-in call',async()=>{
     const view=await mount();let finish!:(x:unknown)=>void;
     mocks.rpc.mockImplementation((name:string)=>name==='set_owner_alert_preference_v1'?new Promise(resolve=>{finish=resolve;}):result({enabled:true}));
-    fireEvent.click(screen.getByRole('button',{name:'Enable my alerts'}));fireEvent.click(screen.getByRole('button',{name:'Enable my alerts'}));await flush();
-    expect(screen.getByText('Preference: Off')).toBeInTheDocument();expect(screen.queryByText(/Preference saved/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Turn on problem alerts'}));fireEvent.click(screen.getByRole('button',{name:'Turn on problem alerts'}));await flush();
+    expect(screen.getByText('Problem alerts: Off')).toBeInTheDocument();expect(screen.queryByText(/Problem alerts are on/)).not.toBeInTheDocument();
     expect(mocks.rpc.mock.calls.filter(c=>c[0]==='set_owner_alert_preference_v1')).toEqual([['set_owner_alert_preference_v1',{p_enabled:true,p_account_id:'account-a'}]]);
     finish({data:{enabled:true,accountId:'account-a'},error:null});await flush();
-    expect(screen.getByText('Preference: On')).toBeInTheDocument();expect(screen.getByRole('status')).toHaveTextContent('Only new feedback');
+    expect(screen.getByText('Problem alerts: On')).toBeInTheDocument();expect(screen.getByRole('status')).toHaveTextContent('from now on');
     expect(view.client.getQueryData(['owner-alerts','owner-a'])).toMatchObject({enabled:true});
   });
   it.each([{data:null,error:null},{data:{enabled:true,accountId:'foreign'},error:null},{data:{enabled:false,accountId:'account-a'},error:null},{data:null,error:{message:'offline'}}])('does not claim preference success for unconfirmed save: %j',async ack=>{
-    await mount();mocks.rpc.mockResolvedValue(ack);fireEvent.click(screen.getByRole('button',{name:'Enable my alerts'}));await flush();
-    expect(screen.getByText('Preference: Off')).toBeInTheDocument();expect(screen.getByText(/change could not be confirmed/)).toBeInTheDocument();expect(screen.queryByText(/Preference saved/)).not.toBeInTheDocument();
+    await mount();mocks.rpc.mockResolvedValue(ack);fireEvent.click(screen.getByRole('button',{name:'Turn on problem alerts'}));await flush();
+    expect(screen.getByText('Problem alerts: Off')).toBeInTheDocument();expect(screen.getByText(/couldn’t confirm the change/)).toBeInTheDocument();expect(screen.queryByText(/Problem alerts are on/)).not.toBeInTheDocument();
   });
   it('explains in-flight mail after confirmed opt-out',async()=>{
     mocks.rpc.mockResolvedValue(result({enabled:true}));await mount();
     mocks.rpc.mockImplementation(name=>name==='set_owner_alert_preference_v1'?{data:{enabled:false,accountId:'account-a'},error:null}:result());
-    fireEvent.click(screen.getByRole('button',{name:'Turn off my alerts'}));await flush();expect(screen.getByRole('status')).toHaveTextContent('already in flight may still arrive');
+    fireEvent.click(screen.getByRole('button',{name:'Turn off problem alerts'}));await flush();expect(screen.getByRole('status')).toHaveTextContent('already on its way may still arrive');
   });
   it('labels provider acceptance honestly and exposes held/failed statuses',async()=>{
     mocks.rpc.mockResolvedValue(result({attentionCount:2,worker:{state:'ready',checkedAt:'2026-09-15T10:00:00Z'},recent:[
       {id:'a',property:'House',createdAt:'2026-09-15T09:58:00Z',status:'accepted',reason:null},
       {id:'b',property:'House',createdAt:'2026-09-15T09:59:00Z',status:'uncertain',reason:'transport_interrupted'},
       {id:'c',property:'House',createdAt:'2026-09-15T10:00:00Z',status:'failed',reason:'daily_limit'},
-    ]}));await mount();expect(screen.queryByText(/Alert settings/, {selector:'summary'})).not.toBeInTheDocument();fireEvent.click(screen.getByText('Latest 3 alert attempts'));
-    expect(screen.getByText('Accepted by email provider — delivery unverified')).toBeVisible();expect(screen.getByText(/held to prevent duplicate/)).toBeVisible();
-    expect(screen.getByText(/50 attempts per owner/)).toBeVisible();expect(screen.getByRole('alert')).toHaveTextContent('2 alert(s)');
+    ]}));await mount();expect(screen.queryByText(/Alert settings/, {selector:'summary'})).not.toBeInTheDocument();fireEvent.click(screen.getByText('Last 3 alert emails'));
+    expect(screen.getByText('Handed to the email service')).toBeVisible();expect(screen.getByText(/not tried again, to avoid a duplicate/)).toBeVisible();
+    expect(screen.getByText(/50 alerts in 24 hours/)).toBeVisible();expect(screen.getByRole('alert')).toHaveTextContent('2 alert emails may not have arrived');
   });
   it('uses conditional polling, pauses in background and refreshes on focus',async()=>{
     await mount();mocks.rpc.mockResolvedValue({data:{version:'v1',data:null},error:null});await flush(30_000);
@@ -68,12 +68,12 @@ describe('owner alert settings through React and TanStack Query',()=>{
   });
   it('does not turn an unknown status or broken connection into a successful/off state',async()=>{
     mocks.rpc.mockResolvedValue({data:{version:'v-bad',data:null},error:null});await mount();
-    expect(screen.getByText(/Could not check owner alerts/)).toBeInTheDocument();expect(screen.queryByText('Preference: Off')).not.toBeInTheDocument();
+    expect(screen.getByText(/couldn’t check problem alerts/)).toBeInTheDocument();expect(screen.queryByText('Problem alerts: Off')).not.toBeInTheDocument();
   });
   it('purges private status on access denial and logout',async()=>{
     const view=await mount();mocks.rpc.mockResolvedValue({data:null,error:{code:'42501'}});await flush(30_000);
-    expect(screen.queryByText('owner@example.invalid')).not.toBeInTheDocument();expect(screen.getByText(/Owner account access is unavailable/)).toBeInTheDocument();
-    mocks.user=null;view.rerender(view.content());await flush();expect(screen.queryByText('Owner email alerts')).not.toBeInTheDocument();
+    expect(screen.queryByText('owner@example.invalid')).not.toBeInTheDocument();expect(screen.getByText(/Only an administrator can see problem alerts/)).toBeInTheDocument();
+    mocks.user=null;view.rerender(view.content());await flush();expect(screen.queryByText('Problem alerts')).not.toBeInTheDocument();
   });
   it('does not show a previous owner’s late query after switching users',async()=>{
     let finish!:(x:unknown)=>void;mocks.rpc.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));const view=await mount();
@@ -83,9 +83,9 @@ describe('owner alert settings through React and TanStack Query',()=>{
   it('does not recreate cleared private cache from a late preference save after logout',async()=>{
     const view=await mount();let finish!:(x:unknown)=>void;
     mocks.rpc.mockImplementation(name=>name==='set_owner_alert_preference_v1'?new Promise(resolve=>{finish=resolve;}):result());
-    fireEvent.click(screen.getByRole('button',{name:'Enable my alerts'}));await flush();
+    fireEvent.click(screen.getByRole('button',{name:'Turn on problem alerts'}));await flush();
     mocks.user=null;view.rerender(view.content());await flush();view.client.clear();
     finish({data:{enabled:true,accountId:'account-a'},error:null});await flush();
-    expect(view.client.getQueryData(['owner-alerts','owner-a'])).toBeUndefined();expect(screen.queryByText('Owner email alerts')).not.toBeInTheDocument();
+    expect(view.client.getQueryData(['owner-alerts','owner-a'])).toBeUndefined();expect(screen.queryByText('Problem alerts')).not.toBeInTheDocument();
   });
 });

@@ -329,7 +329,7 @@ export default function SettingsPage() {
       // showing the new value and the database holding the old one.
       setDigestEnabled(previous.enabled);
       setDigestFrequency(previous.frequency);
-      toast.error(err.message || "Couldn't save your digest preference. Try again.");
+      toast.error(err.message || "Couldn't save your summary email setting. Try again.");
     }
   };
 
@@ -819,19 +819,23 @@ export default function SettingsPage() {
               <BarChart3 className="h-5 w-5 text-brand-600" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-ink">Digest Settings</h2>
-              <p className="text-xs text-ink-muted">Receive regular email summaries of your review performance.</p>
+              <h2 className="text-lg font-bold text-ink">Summary email</h2>
+              <p className="text-xs text-ink-muted">How guests rated their stays, and what they said.</p>
             </div>
           </div>
 
           <div className="flex items-center justify-between p-4 bg-canvas rounded-xl border border-line">
             <div>
-              <span className="text-sm font-semibold text-ink">Digest Enabled</span>
+              <span id="summary-email-label" className="text-sm font-semibold text-ink">Summary email</span>
               <p className="text-xs text-ink-faint mt-0.5">
-                {digestEnabled ? 'You will receive digest emails.' : 'Digest emails are disabled.'}
+                {digestEnabled ? `On: you get it every ${digestFrequency === 'weekly' ? 'week' : 'month'}.` : 'Off. You won’t get summary emails.'}
               </p>
             </div>
             <button
+              type="button"
+              role="switch"
+              aria-checked={digestEnabled}
+              aria-labelledby="summary-email-label"
               onClick={() => handleDigestChange(!digestEnabled)}
               className={`relative w-9 h-5 rounded-full transition-colors after:absolute after:-inset-3 ${
                 digestEnabled ? 'bg-brand-600' : 'bg-line'
@@ -848,6 +852,8 @@ export default function SettingsPage() {
               {(['weekly', 'monthly'] as const).map((freq) => (
                 <button
                   key={freq}
+                  type="button"
+                  aria-pressed={digestFrequency === freq}
                   onClick={() => handleDigestChange(true, freq)}
                   className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold border transition-colors ${
                     digestFrequency === freq
