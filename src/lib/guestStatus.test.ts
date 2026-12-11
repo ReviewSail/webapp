@@ -59,7 +59,7 @@ describe('an email that bounced', () => {
   });
   it('reads plainly in the guest’s history', () => {
     expect(messageEventLabel('bounced')).toBe('Email bounced');
-    expect(messageEventLabel('midstay_checkin')).toBe('Mid-stay check-in sent');
+    expect(messageEventLabel('midstay_checkin')).toBe('Check-in sent');
     expect(messageEventLabel('reminder_sent')).toBe('Reminder sent');
   });
 });

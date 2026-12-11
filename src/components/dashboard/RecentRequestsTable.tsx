@@ -149,7 +149,7 @@ export function RecentRequestsTable({
                         <GuestStatusPill status={statusOf(req)} />
                         {order?.midstaySent && (
                           <span className="rounded-full border border-brand-100 bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700">
-                            Mid-stay sent
+                            Check-in sent
                           </span>
                         )}
 

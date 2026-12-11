@@ -206,7 +206,7 @@ export function CheckinSettings(p: Props) {
                 Change the wording
               </button>
             ) : (
-              <p className="mt-2 text-xs text-ink-muted">You can change the wording later in Settings → Templates.</p>
+              <p className="mt-2 text-xs text-ink-muted">You can change the wording later in Settings → Messages.</p>
             )}
           </div>
         </>

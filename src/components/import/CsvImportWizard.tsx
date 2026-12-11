@@ -725,8 +725,8 @@ export default function CsvImportWizard({ actions }: { actions?: ReactNode } = {
           {counts.upcoming > 0 && (
             <p className="text-sm text-ink-muted flex items-start gap-2">
               <CalendarClock size={16} className="mt-0.5 shrink-0 text-ink-faint" />
-              {counts.upcoming} {counts.upcoming === 1 ? 'stay is' : 'stays are'} still upcoming. Those invites are
-              eligible for automatic invitations starting the day after checkout, subject to sending checks.
+              {counts.upcoming} {counts.upcoming === 1 ? 'stay is' : 'stays are'} still upcoming. Their messages start with the stay,
+              subject to sending checks.
             </p>
           )}
 

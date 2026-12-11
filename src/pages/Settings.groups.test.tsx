@@ -32,7 +32,7 @@ it('puts each setting in the group you would look for it in', () => {
   expect(within(group('Your property')).getByLabelText('Country')).toBeInTheDocument();
   expect(within(group('During the stay')).getByRole('region', { name: 'Guest check-ins' })).toBeInTheDocument();
   expect(within(group('After checkout')).getByLabelText('Usual checkout time')).toBeInTheDocument();
-  expect(within(group('After checkout')).getByRole('slider', { name: 'Second message time' })).toBeInTheDocument();
+  expect(within(group('After checkout')).getByRole('slider', { name: 'Reminder time' })).toBeInTheDocument();
   expect(within(group('How guests reach you')).getByRole('switch', { name: 'Email' })).toHaveAttribute('aria-checked', 'true');
   expect(within(group('How guests reach you')).getByRole('switch', { name: 'Text messages (SMS)' })).toHaveAttribute('aria-checked', 'false');
   expect(within(group('How guests reach you')).getByLabelText('Your contact email')).toBeInTheDocument();
