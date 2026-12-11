@@ -74,7 +74,7 @@ describe('the check-in message', () => {
     return screen.getByLabelText('Check-in message');
   };
   it('starts with the standard wording and says ReviewSail adds the link', () => {
-    expect(open()).toHaveValue('Hi {firstName}! {question} If you need anything at {locationName}, your host is a tap away.');
+    expect(open()).toHaveValue('Hi {firstName}! {question} Need anything? Ask your host.');
     expect(screen.getByText(/ReviewSail adds the link to reach you/)).toBeInTheDocument();
   });
   it('shows and saves the host’s own wording', async () => {

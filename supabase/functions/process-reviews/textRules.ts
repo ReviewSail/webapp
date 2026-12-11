@@ -111,9 +111,12 @@ const STANDARD: Record<TextKind, Record<Language, string>> = {
     en: 'Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Stop texts: {stopLink}',
     sv: 'Hej {firstName}! Hjälp nästa gäst: recensera {locationName} på Google Maps: {reviewLink} Avsluta sms: {stopLink}',
   },
+  // Short enough for one text with a real link (/help/stay/ and a 22-character
+  // code) and a first name of up to about 15 letters. The property's name
+  // would make it two, and the sender's name already says it.
   checkin: {
-    en: 'Hi {firstName}, {question} If you need anything at {locationName}, reach your host here: {reviewLink} Stop texts via the link',
-    sv: 'Hej {firstName}! {question} Behöver ni något på {locationName} når ni värden här: {reviewLink} Avsluta sms via länken',
+    en: 'Hi {firstName}! {question} Need anything? Ask your host: {reviewLink} Stop texts via the link',
+    sv: 'Hej {firstName}! {question} Behöver ni något? Fråga värden: {reviewLink} Avsluta sms via länken',
   },
 };
 
@@ -166,12 +169,21 @@ export const composeText = (text: {
  * the link to reach the host (a button in the email), and in a text how to stop
  * texts, so a host's wording can't drop either.
  */
-export const CHECKIN_WORDING = 'Hi {firstName}! {question} If you need anything at {locationName}, your host is a tap away.';
+export const CHECKIN_WORDING = 'Hi {firstName}! {question} Need anything? Ask your host.';
+
+/**
+ * Earlier defaults. Saving Settings stores the wording shown, so a stored copy
+ * of one is not the host's own words: those guests get the standard check-in,
+ * in their own language.
+ */
+const OLD_CHECKIN_WORDING = [
+  'Hi {firstName}! {question} If you need anything at {locationName}, your host is a tap away.',
+];
 
 /** The host's own check-in wording, or null for blank or unchanged wording. */
 export const ownCheckinWording = (stored: string | null | undefined): string | null => {
   const wording = (stored || '').trim();
-  return wording && wording !== CHECKIN_WORDING ? wording : null;
+  return wording && wording !== CHECKIN_WORDING && !OLD_CHECKIN_WORDING.includes(wording) ? wording : null;
 };
 
 /** Wording written by the host is sent as written, so its question stays in English. */
