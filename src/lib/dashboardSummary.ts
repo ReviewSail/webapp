@@ -61,12 +61,20 @@ export function dashboardSummary({ locationId, timezone, orders, requests, event
     const customer = request && customerMap.get(orderMap.get(request.orderId)!.customerId);
     return customer ? guestDisplayName(customer, request.origin) : 'A guest';
   };
+  // Replies to the owner's own test emails. Analytics never counts them, so
+  // neither do these numbers; the latest notes mark them instead.
+  const testOrderIds = new Set(locationOrders.filter(order => order.source === 'reviewsail_test').map(order => order.id));
+  const isTest = (feedback: GuestFeedback) => testOrderIds.has(requestMap.get(feedback.requestId ?? '')?.orderId ?? '');
+  // Written on the help page: the property's poster, or a stay's help link.
+  const fromHelpPage = (feedback: GuestFeedback) => !feedback.requestId || requestMap.get(feedback.requestId)?.origin === 'qr';
+  const outside = locationFeedback.filter(feedback => inPeriod(feedback.createdAt) && !fromAsked(feedback) && !isTest(feedback));
   return {
     sent: asked.length,
     replied: new Set(locationFeedback.filter(fromAsked).map(feedback => feedback.requestId)).size,
     clicked: asked.filter(request => firstClicks.has(request.id)).length,
-    // Notes in the period from the help page, or from guests asked earlier.
-    otherNotes: locationFeedback.filter(feedback => inPeriod(feedback.createdAt) && !fromAsked(feedback)).length,
+    // Notes in the period that aren't replies to these asks, by where they came from.
+    helpPageNotes: outside.filter(fromHelpPage).length,
+    earlierNotes: outside.filter(feedback => !fromHelpPage(feedback)).length,
     unread: locationFeedback.filter(feedback => feedback.kind !== 'rating' && !feedback.isRead).length,
     queued: pending.length,
     missingContact: missingContact.length,
@@ -75,6 +83,6 @@ export function dashboardSummary({ locationId, timezone, orders, requests, event
       .filter(feedback => feedback.feedbackText?.trim() || feedback.starRating)
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
       .slice(0, 3)
-      .map(feedback => ({ ...feedback, writer: writerName(feedback) })),
+      .map(feedback => ({ ...feedback, writer: writerName(feedback), isTest: isTest(feedback) })),
   };
 }

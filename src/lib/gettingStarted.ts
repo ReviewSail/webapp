@@ -8,8 +8,8 @@ export type GettingStartedItem = { key: GettingStartedKey; label: string; done: 
  * The Overview's "Getting started" list. Each step ticks itself off from what
  * has actually happened at this property, so nothing needs marking by hand.
  */
-export function gettingStarted({ location, orders, paid }: {
-  location: Location; orders: Order[]; paid: boolean;
+export function gettingStarted({ location, orders, paid, canceled = false }: {
+  location: Location; orders: Order[]; paid: boolean; canceled?: boolean;
 }): GettingStartedItem[] {
   const stays = orders.filter(order => order.locationId === location.id);
   return [
@@ -20,6 +20,6 @@ export function gettingStarted({ location, orders, paid }: {
     // Booking.com holds back messages with links it hasn't approved. Nothing in
     // ReviewSail can see the extranet, so the host ticks this off themself.
     { key: 'booking', label: 'Let Booking.com deliver your messages', done: !!location.bookingComReady },
-    { key: 'plan', label: 'Subscribe', done: paid },
+    { key: 'plan', label: canceled ? 'Restart Premium Pro' : 'Subscribe', done: paid },
   ];
 }

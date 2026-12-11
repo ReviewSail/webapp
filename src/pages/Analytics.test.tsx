@@ -53,7 +53,7 @@ describe('Analytics truthful reporting', () => {
   it('shows QR-only feedback instead of hiding it behind the empty state', () => {
     fixture.state.orders = []; fixture.state.reviewRequests = []; show();
     expect(screen.getByText('QR Guest')).toBeVisible();
-    expect(screen.queryByText('No analytics data yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('No guest results yet')).not.toBeInTheDocument();
   });
   it('keeps a follow-up-only property visible without inventing a zero-star rating', () => {
     fixture.state.reviewRequests = []; fixture.state.feedbacks = [fixture.state.feedbacks[2]]; show();
@@ -64,7 +64,7 @@ describe('Analytics truthful reporting', () => {
   it('recalculates when the active property changes', () => {
     const view = show(); fixture.state.activeLocationId = 'other';
     view.rerender(<MemoryRouter><Analytics /></MemoryRouter>);
-    expect(screen.getByText('No analytics data yet')).toBeVisible();
+    expect(screen.getByText('No guest results yet')).toBeVisible();
     expect(screen.queryByText('QR Guest')).not.toBeInTheDocument();
   });
   it('rolls the window forward while the page stays open, without fetching', () => {
@@ -87,5 +87,18 @@ describe('Analytics truthful reporting', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(fixture.state.refreshData).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Invites sent')).not.toBeInTheDocument();
+  });
+});
+
+describe('Analytics before the first real guest', () => {
+  it('says the owner’s own tests are not counted, and points to Add guests', () => {
+    fixture.state.orders = [{ id: 'test', locationId: 'home', customerId: 'guest', status: 'completed', source: 'reviewsail_test' }];
+    fixture.state.reviewRequests = [{ id: 'request', orderId: 'test', status: 'sent', sentAt: '2026-09-18T09:00:00Z' }];
+    fixture.state.feedbacks = [{ id: 'mine', locationId: 'home', requestId: 'request', kind: 'rating', starRating: 5, createdAt: '2026-09-18T10:00:00Z' }];
+    show();
+    expect(screen.getByText('No guest results yet')).toBeVisible();
+    expect(screen.getByText(/Tests you send yourself aren’t counted/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Add guests' })).toHaveAttribute('href', '/import');
+    expect(screen.queryByText('Import Guests')).not.toBeInTheDocument();
   });
 });

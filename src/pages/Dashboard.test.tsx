@@ -53,10 +53,11 @@ describe('overview account states', () => {
     expect(screen.getByText('1 of 6 done')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Email me a test' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Add guests' })).toHaveAttribute('href', '/import');
-    // The list item and the button at the bottom use the same word.
-    expect(screen.getAllByText('Subscribe')).toHaveLength(2);
+    // One place to subscribe: the list's last step, not a second prompt below it.
+    expect(screen.getAllByText('Subscribe')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'See price' })).toHaveAttribute('href', '/settings?tab=billing');
-    expect(screen.getByRole('button', { name: 'Subscribe' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Ready for automated invites?')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Add link' })).not.toBeInTheDocument();
     // The list replaces the separate photo prompt and first-guests card.
     expect(screen.queryByRole('heading', { name: 'Needs your attention' })).not.toBeInTheDocument();
@@ -121,14 +122,35 @@ describe('overview once guests are going through', () => {
     expect(screen.getByText('Wrote to you').nextElementSibling).toHaveTextContent('1');
     expect(screen.getAllByText('100% of guests asked')).toHaveLength(2);
     expect(screen.queryByText('Invites clicked')).not.toBeInTheDocument();
-    expect(screen.queryByText(/from your help page and other stays/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Also /)).not.toBeInTheDocument();
   });
 
   it('counts notes that are not replies to an ask on their own line', () => {
     live(); fixture.state.feedbacks.push({ id: 'qr', locationId: 'a', requestId: null, kind: 'complaint', feedbackText: 'Wifi password?', isRead: true, createdAt: '2026-12-09T08:00:00Z' });
     show();
     expect(screen.getByText('Wrote to you').nextElementSibling).toHaveTextContent('1');
-    expect(screen.getByText('Also 1 note from your help page and other stays.')).toBeVisible();
+    expect(screen.getByText('Also 1 message from your help page.')).toBeVisible();
+  });
+
+  it('says where each note outside the numbers came from', () => {
+    live(); fixture.state.reviewRequests.push({ id: 'old', orderId: 'later', status: 'sent', sentAt: '2026-10-01T09:00:00Z' });
+    fixture.state.feedbacks.push(
+      { id: 'qr', locationId: 'a', requestId: null, kind: 'complaint', feedbackText: 'Wifi?', isRead: true, createdAt: '2026-12-09T08:00:00Z' },
+      { id: 'late', locationId: 'a', requestId: 'old', kind: 'rating', starRating: 4, isRead: true, createdAt: '2026-12-09T09:00:00Z' },
+      { id: 'late2', locationId: 'a', requestId: 'old', kind: 'recovery', feedbackText: 'Thanks', isRead: true, createdAt: '2026-12-09T10:00:00Z' });
+    show();
+    expect(screen.getByText('Also 1 message from your help page, and 2 from guests asked before these 30 days.')).toBeVisible();
+  });
+
+  it('marks the owner’s own test reply, and leaves it out of the numbers', () => {
+    live(); fixture.state.feedbacks = [];
+    fixture.state.orders.push({ id: 'test', locationId: 'a', customerId: 'guest', status: 'completed', source: 'reviewsail_test' });
+    fixture.state.reviewRequests.push({ id: 'test-ask', orderId: 'test', status: 'sent', sentAt: '2026-12-09T07:00:00Z' });
+    fixture.state.feedbacks.push({ id: 'mine', locationId: 'a', requestId: 'test-ask', kind: 'rating', starRating: 5, isRead: true, createdAt: '2026-12-09T08:00:00Z' });
+    show();
+    expect(screen.getByText('Your test')).toBeVisible();
+    expect(screen.queryByText(/^Also /)).not.toBeInTheDocument();
+    expect(screen.getByText('Wrote to you').nextElementSibling).toHaveTextContent('0');
   });
 
   it('shows what is coming up while sending is on and paid for', () => {

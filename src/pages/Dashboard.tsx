@@ -7,7 +7,6 @@ import { isAdmin } from '../lib/roles';
 import { dashboardSummary } from '../lib/dashboardSummary';
 import { friendlySendHour, safeTimezone, timezoneCity } from '../lib/timezones';
 import { isUsableReviewUrl } from '../lib/googleReviewUrl';
-import { useToast } from '../components/ui/Toast';
 import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -18,10 +17,9 @@ import { gettingStarted } from '../lib/gettingStarted';
 
 export default function Dashboard() {
   const { role } = useAuth();
-  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, subscribe, messageEvents, loading, dashboardLoading, dashboardError, refreshData } = useReviewSail();
+  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, messageEvents, loading, dashboardLoading, dashboardError, refreshData } = useReviewSail();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { toast } = useToast();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const update = () => setNow(new Date());
@@ -29,7 +27,6 @@ export default function Dashboard() {
     window.addEventListener('focus', update);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', update); };
   }, []);
-  const [upgrading, setUpgrading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const activeLoc = locations.find(location => location.id === activeLocationId);
   const admin = isAdmin(role);
@@ -41,15 +38,6 @@ export default function Dashboard() {
     locationId: activeLoc.id, timezone: activeLoc.timezone || 'UTC', orders, requests: reviewRequests,
     events: messageEvents, feedbacks, customers, enableEmail: activeLoc.enableEmail, enableSms: activeLoc.enableSms, now,
   }) : null, [activeLoc, orders, reviewRequests, messageEvents, feedbacks, customers, now]);
-  const handleUpgrade = async () => {
-    setUpgrading(true);
-    try {
-      const result = await subscribe();
-      if (result.success && result.url) { window.location.href = result.url; return; }
-      toast.error(result.error || 'Couldn’t start checkout. Please try again.');
-    } catch { toast.error('Couldn’t start checkout. Please try again.'); }
-    finally { setUpgrading(false); }
-  };
   const retry = async () => {
     setRefreshing(true);
     try { await refreshData(); } finally { setRefreshing(false); }
@@ -61,7 +49,13 @@ export default function Dashboard() {
 
   // Until every step is done, one list guides an administrator; it stands in
   // for the separate photo prompt and the first-guests card.
-  const steps = ready && admin ? gettingStarted({ location: activeLoc, orders, paid }) : [];
+  // Its last step is the one place to subscribe, so nothing below repeats it.
+  const steps = ready && admin ? gettingStarted({ location: activeLoc, orders, paid, canceled: subscriptionStatus === 'canceled' }) : [];
+  const plural = (count: number) => count === 1 ? 'message' : 'messages';
+  const { helpPageNotes: help, earlierNotes: earlier } = summary;
+  const outsideNumbers = help && earlier ? `Also ${help} ${plural(help)} from your help page, and ${earlier} from guests asked before these 30 days.`
+    : help ? `Also ${help} ${plural(help)} from your help page.`
+    : earlier ? `Also ${earlier} ${plural(earlier)} from guests asked before these 30 days.` : null;
   const showSteps = steps.some(step => !step.done);
   const attention = [
     ...(summary.unread > 0 ? [{ title: `${summary.unread} unread guest ${summary.unread === 1 ? 'message' : 'messages'}`, description: 'Guests wrote to you privately.', href: '/inbox', action: 'Read messages' }] : []),
@@ -110,13 +104,14 @@ export default function Dashboard() {
               {of ? <dd className="tnum mt-1 text-xs text-ink-muted">{Math.round((count / of) * 100)}% of guests asked</dd> : null}
             </div>)}
           </dl>
-          {summary.otherNotes > 0 && <p className="mt-4 text-sm text-ink-muted">Also {summary.otherNotes} {summary.otherNotes === 1 ? 'note' : 'notes'} from your help page and other stays.</p>}
+          {outsideNumbers && <p className="mt-4 text-sm text-ink-muted">{outsideNumbers}</p>}
         </section>
         {summary.latestNotes.length > 0 && <section className="rounded-xl border border-line bg-card" aria-labelledby="latest-heading">
           <div className="flex items-baseline justify-between gap-3 border-b border-line px-5 py-4 sm:px-6"><h2 id="latest-heading" className="text-lg font-semibold tracking-tight">Latest from guests</h2><Link to="/inbox" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">See all feedback<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link></div>
           <ul className="divide-y divide-line">{summary.latestNotes.map(note => <li key={note.id} className="px-5 py-4 sm:px-6">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {note.starRating ? <span className="text-sm tracking-wide text-amber-400" role="img" aria-label={`${note.starRating} out of 5 stars`}>{'★'.repeat(note.starRating)}<span className="text-line">{'★'.repeat(Math.max(0, 5 - note.starRating))}</span></span> : null}
+              {note.isTest ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-ink-muted">Your test</span> : null}
               {!note.isRead && note.kind !== 'rating' ? <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">New</span> : null}
             </div>
             <p className="mt-1 line-clamp-2 text-sm text-ink">{note.feedbackText?.trim() ? `“${note.feedbackText.trim()}”` : `Rated your stay ${note.starRating} out of 5`}</p>
@@ -124,7 +119,6 @@ export default function Dashboard() {
           </li>)}</ul>
         </section>}
       </>}
-      {ready && admin && !paid && subscriptionStatus !== 'past_due' && <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5"><div><h2 className="text-sm font-medium">{subscriptionStatus === 'canceled' ? 'Resume automated invites' : 'Ready for automated invites?'}</h2><p className="mt-1 text-sm text-ink-muted">Premium Pro includes automatic sending and follow-ups.</p></div><Button variant="secondary" onClick={handleUpgrade} loading={upgrading}>{subscriptionStatus === 'canceled' ? 'Restart Premium Pro' : 'Subscribe'}</Button></div>}
     </div>
   );
 }

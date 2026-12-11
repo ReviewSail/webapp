@@ -3,6 +3,7 @@ import { useReviewSail } from '../context/ReviewSailContext';
 import {
   BarChart3,
   Send,
+  FileUp,
   CheckCircle,
   MessageSquare,
   Star,
@@ -115,15 +116,15 @@ export default function Analytics() {
 
         <EmptyState
           icon={BarChart3}
-          title="No analytics data yet"
-          description="Collect guest feedback or send an invitation to see analytics here."
+          title="No guest results yet"
+          description="Results start with your first real guest. Tests you send yourself aren’t counted."
           action={
             <Link
               to="/import"
               className="inline-flex items-center space-x-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm py-2.5 px-5 rounded-xl shadow-sm transition-all"
             >
-              <Send className="h-4 w-4" />
-              <span>Import Guests</span>
+              <FileUp className="h-4 w-4" />
+              <span>Add guests</span>
             </Link>
           }
         />
