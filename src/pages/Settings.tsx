@@ -82,6 +82,13 @@ function savedForm(loc: Location) {
 
 const LEAVE_UNSAVED = 'You have unsaved changes. Leave without saving them?';
 
+/**
+ * The reminder's hour runs 09–16: its window is four hours, and every other
+ * message goes between 09:00 and 20:00. The database still takes 0–23, so an
+ * hour saved before this limit is shown as it is until the host moves it.
+ */
+const REMINDER_HOURS = { first: 9, last: 16 };
+
 /** When the second message can go: a four-hour window from the chosen hour, cut at midnight. */
 function secondMessageWindow(hour: number) {
   return `between ${formatHourInZone(hour)} and ${hour + 4 >= 24 ? 'midnight' : formatHourInZone(hour + 4)}`;
@@ -266,7 +273,7 @@ export default function SettingsPage() {
       await updateLocationSettings(activeLocationId, { templateText, smsTemplateText, smsReminderText, checkinText: checkinWording });
       toast.success('Messages saved.');
     } catch (err: any) {
-      toast.error(err.message || "Couldn't save the templates. Try again.");
+      toast.error(err.message || "Couldn't save the messages. Try again.");
     }
   };
 
@@ -362,7 +369,7 @@ export default function SettingsPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-ink">Settings</h1>
-        <p className="text-sm text-ink-muted mt-1">Manage locations, templates, and account settings.</p>
+        <p className="text-sm text-ink-muted mt-1">Your properties, the messages guests get, and your account.</p>
       </div>
 
       <TabNav tabs={tabs} active={activeTab} onChange={setActiveTab} />
@@ -464,17 +471,19 @@ export default function SettingsPage() {
                     type="range"
                     aria-label="Reminder time"
                     aria-valuetext={formatHourInZone(sendHour)}
-                    min={0}
-                    max={23}
+                    min={REMINDER_HOURS.first}
+                    max={REMINDER_HOURS.last}
                     value={sendHour}
                     onChange={(e) => setSendHour(Number(e.target.value))}
                     className="w-full accent-indigo-600 pointer-coarse:h-11"
                   />
                   <div className="flex justify-between text-[10px] text-ink-faint mt-1">
-                    <span>00:00</span>
-                    <span>12:00</span>
-                    <span>23:00</span>
+                    <span>{formatHourInZone(REMINDER_HOURS.first)}</span>
+                    <span>{formatHourInZone(REMINDER_HOURS.last)}</span>
                   </div>
+                  {(sendHour < REMINDER_HOURS.first || sendHour > REMINDER_HOURS.last) && (
+                    <p className="text-[11px] font-medium text-caution mt-1">That’s at night. Move the slider to a daytime hour.</p>
+                  )}
                   <p className="text-[11px] text-ink-faint mt-1">
                     The reminder goes out {secondMessageWindow(sendHour)}. So does a “How was your stay?” message that can’t go on checkout day.
                     {mode === 'legacy' && midstayEnabled && ' The older check-in uses this time too.'}
@@ -727,7 +736,7 @@ export default function SettingsPage() {
               icon={MessageSquare}
               size="sm"
               title="Select a location first"
-              description="Choose a location from the Locations tab to manage its templates."
+              description="Choose a property in the Locations tab to change its messages."
             />
           ) : (
             <div className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-6">

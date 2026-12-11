@@ -128,14 +128,17 @@ export function CheckinSettings(p: Props) {
       aria-label="Guest check-ins"
       className="space-y-4 rounded-xl border border-line bg-canvas p-4"
     >
-      <label className="flex items-center gap-3 font-semibold">
-        <input
-          type="checkbox"
-          checked={p.enabled}
-          onChange={(e) => p.setEnabled(e.target.checked)}
-        />
-        Guest check-ins
-      </label>
+      {/* A switch, like Email and Text messages in the same settings. */}
+      <div className="flex items-center justify-between gap-3">
+        <span id={`${id}-on`} className="font-semibold">Guest check-ins</span>
+        <button
+          type="button" role="switch" aria-checked={p.enabled} aria-labelledby={`${id}-on`}
+          onClick={() => p.setEnabled(!p.enabled)}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors after:absolute after:-inset-3 ${p.enabled ? 'bg-brand-600' : 'bg-line'}`}
+        >
+          <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-card shadow-sm transition-transform ${p.enabled ? 'translate-x-4' : ''}`} />
+        </button>
+      </div>
       {!p.enabled && <p className="text-sm text-ink-muted">Guests get no message during their stay.</p>}
       {p.enabled && (
         <>

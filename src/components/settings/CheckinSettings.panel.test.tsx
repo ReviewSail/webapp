@@ -105,3 +105,13 @@ it('lists the older check-in after the newer choices, not among them', () => {
   radios.slice(1).forEach((radio, i) =>
     expect(radios[i].compareDocumentPosition(radio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
 });
+
+it('turns check-ins on and off with a switch, like Email and Text messages', () => {
+  render(<Panel />);
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  const toggle = screen.getByRole('switch', { name: 'Guest check-ins' });
+  expect(toggle).toHaveAttribute('aria-checked', 'true');
+  fireEvent.click(toggle);
+  expect(screen.getByRole('switch', { name: 'Guest check-ins' })).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getByText('Guests get no message during their stay.')).toBeVisible();
+});
