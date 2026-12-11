@@ -1,9 +1,13 @@
 name: CI
 
-# Every push and pull request gets the same checks a deploy depends on:
-# tests, both type-checks and a production build.
+# Every pull request gets the checks a deploy depends on: tests, both
+# type-checks and a production build. main is protected by a ruleset that
+# requires this job ("check") to pass, and approved PRs merge themselves when
+# it does. main runs it again after each merge. Pushes to other branches
+# don't, so a PR's commits are checked once rather than twice.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
