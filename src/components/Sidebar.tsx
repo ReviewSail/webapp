@@ -6,18 +6,14 @@ import { useReviewSail } from '../context/ReviewSailContext';
 import { isAdmin } from '../lib/roles';
 import { SailMark } from './brand/SailMark';
 
-/** Exact build provenance, so a deploy can be identified down to the second. */
+/**
+ * Which build is running, always in view: the version, then the day and time
+ * it was built. The commit and branch stay in the hover text for debugging.
+ */
 function BuildStamp() {
-  const stamp = (iso: string) =>
-    new Date(iso).toLocaleString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      timeZoneName: 'short',
-    });
+  const built = new Date(__BUILD_TIME__);
+  const date = built.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const time = built.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
   return (
     <div
@@ -30,10 +26,8 @@ function BuildStamp() {
         `built     ${__BUILD_TIME__}`,
       ].join('\n')}
     >
-      <div className="text-white/65">
-        v{__APP_VERSION__} · {__BUILD_SHA__.slice(0, 7)}
-      </div>
-      <div>{stamp(__BUILD_TIME__)}</div>
+      <div className="text-white/65">v{__APP_VERSION__}</div>
+      <div>{date} · {time}</div>
     </div>
   );
 }
@@ -151,7 +145,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         </div>
       )}
 
-      <details className="px-5 py-3 text-xs text-white/70"><summary className="cursor-pointer py-1 pointer-coarse:py-3.5">About ReviewSail</summary><BuildStamp /></details>
+      <BuildStamp />
     </div>
   );
 }
