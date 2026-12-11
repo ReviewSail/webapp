@@ -165,7 +165,7 @@ describe('Airbnb bookings in any other file', () => {
     const { container } = render(<CsvImportWizard />);
     await upload(container, csv);
     fireEvent.click(screen.getByRole('button', { name: /Check \d+ rows?/ }));
-    expect(await screen.findByText(/2 Airbnb stays will be kept for your records, but not messaged\./)).toBeInTheDocument();
+    expect(await screen.findByText('2 Airbnb stays will be kept for your records, not messaged.')).toBeInTheDocument();
     expect(screen.getByText('2 were marked Airbnb because of an Airbnb email address or confirmation code.')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /Import \d+ guests?/ }));
     await waitFor(() => expect(bulkImport).toHaveBeenCalled());
@@ -231,9 +231,9 @@ describe('a recognised Airbnb export', () => {
   it('says Airbnb guests won’t be messaged, as soon as the export is recognised and again before import', async () => {
     const { container } = render(<CsvImportWizard />);
     await upload(container, AIRBNB_CSV, 'reservations.csv');
-    expect(screen.getByText('Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests. You don’t need to upload Airbnb stays.')).toBeInTheDocument();
+    expect(screen.getByText('Airbnb stays are kept for your records, not messaged.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Check \d+ rows?/ }));
-    expect(await screen.findByText(/2 Airbnb stays will be kept for your records, but not messaged\./)).toBeInTheDocument();
+    expect(await screen.findByText('2 Airbnb stays will be kept for your records, not messaged.')).toBeInTheDocument();
   });
 
   it('stamps the detected platform onto every imported row', async () => {

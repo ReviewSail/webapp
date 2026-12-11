@@ -13,6 +13,7 @@ import { propertyToday } from '../lib/timezones';
 import { deletePropertyPhoto, preparePropertyPhoto, propertyPhotoUrl, savePropertyPhoto } from '../lib/propertyPhoto';
 import type { DigestSetting } from '../types/reviewSail';
 import type { GuestFormValues } from '../lib/guestForm';
+import { readBookingSites, type BookingSite } from '../lib/bookingSites';
 import { standardText } from '../../supabase/functions/process-reviews/textRules';
 
 export type { DigestSetting } from '../types/reviewSail';
@@ -51,6 +52,8 @@ export type Location = {
   channelManager?: string | null;
   /** The host has approved ReviewSail in Booking.com, or doesn't use it. */
   bookingComReady?: boolean;
+  /** Where the host says guests book (lib/bookingSites); null when they haven't said. */
+  bookingSites?: BookingSite[] | null;
 };
 
 export type Customer = {
@@ -251,7 +254,7 @@ const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undef
 const COLUMNS = {
   accounts: 'subscription_status, stripe_customer_id, plan_name, current_period_end, cancel_at_period_end',
   locations:
-    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready, guest_link_code',
+    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready, guest_link_code, booking_sites',
   messageTemplates: 'location_id, type, template_text',
   customers: 'id, first_name, last_name, email, phone',
   orders: 'id, customer_id, location_id, checkout_date, checkin_date, expected_arrival, midstay_sent, midstay_sent_at, source, status',
@@ -389,6 +392,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
           photoUrl: propertyPhotoUrl(l.photo_path),
           channelManager: l.channel_manager ?? null,
           bookingComReady: l.booking_com_ready === true,
+          bookingSites: readBookingSites(l.booking_sites),
           templateText: templateFor('email') || DEFAULT_TEMPLATES.email,
           smsTemplateText: templateFor('sms') || DEFAULT_TEMPLATES.sms,
           smsReminderText: templateFor('sms_reminder') || DEFAULT_TEMPLATES.sms_reminder,
@@ -924,6 +928,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     if (settings.whatsappPhone !== undefined) updateData.whatsapp_phone = settings.whatsappPhone || null;
     if (settings.channelManager !== undefined) updateData.channel_manager = settings.channelManager?.trim() || null;
     if (settings.bookingComReady !== undefined) updateData.booking_com_ready = settings.bookingComReady;
+    if (settings.bookingSites !== undefined) updateData.booking_sites = readBookingSites(settings.bookingSites);
 
     if (Object.keys(updateData).length > 0) {
       const { error } = await supabase.from('locations').update(updateData).eq('id', id);

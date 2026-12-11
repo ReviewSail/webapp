@@ -26,6 +26,13 @@ describe('the getting-started list', () => {
     expect(list.find(item => item.key === 'test')!.done).toBe(true);
     expect(list.find(item => item.key === 'guests')!.done).toBe(false);
   });
+  it('asks only a host who takes Booking.com guests, or hasn’t said, to approve Booking.com', () => {
+    const keys = (bookingSites: Location['bookingSites']) => gettingStarted({ location: { ...location, bookingSites }, orders: [], paid: false }).map(item => item.key);
+    expect(keys(null)).toContain('booking');
+    expect(keys(['booking_com', 'airbnb'])).toContain('booking');
+    expect(keys(['direct', 'airbnb'])).not.toContain('booking');
+    expect(keys(['direct'])).toEqual(['google', 'photo', 'test', 'guests', 'plan']);
+  });
   it('does not tick a Google link that would not open the review page', () => {
     const list = gettingStarted({ location: { ...location, googlePlaceUrl: 'not a link' }, orders: [], paid: false });
     expect(list.find(item => item.key === 'google')!.done).toBe(false);

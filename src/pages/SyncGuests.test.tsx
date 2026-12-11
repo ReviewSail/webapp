@@ -14,7 +14,7 @@ const render = (ui: React.ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryR
 const addCustomer = vi.fn();
 const addOrder = vi.fn();
 const addReviewRequest = vi.fn();
-const property = vi.hoisted(() => ({ midstayEnabled: true as boolean }));
+const property = vi.hoisted(() => ({ midstayEnabled: true as boolean, bookingSites: null as string[] | null }));
 const auth = vi.hoisted(() => ({ role: 'admin' as 'admin' | 'staff' }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: auth.role }) }));
 
@@ -24,7 +24,7 @@ vi.mock('../context/ReviewSailContext', () => ({
     addOrder,
     addReviewRequest,
     activeLocationId: 'loc-1',
-    locations: [{ id: 'loc-1', name: 'Sea View Hotel', timezone: 'UTC', midstayEnabled: property.midstayEnabled, checkinSchedule: 'arrival', guestLinkCode: 'a1b2c3d4e5f60718' }],
+    locations: [{ id: 'loc-1', name: 'Sea View Hotel', timezone: 'UTC', midstayEnabled: property.midstayEnabled, checkinSchedule: 'arrival', guestLinkCode: 'a1b2c3d4e5f60718', bookingSites: property.bookingSites }],
     resetGuestLink: vi.fn(),
     // Consumed by the embedded CSV wizard.
     bulkImport: vi.fn(),
@@ -39,6 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   property.midstayEnabled = true;
+  property.bookingSites = null;
   auth.role = 'admin';
   addCustomer.mockResolvedValue({ id: 'cust-1', firstName: 'Ada', lastName: 'Lovelace' });
   addOrder.mockResolvedValue({ id: 'order-1' });
@@ -56,7 +57,8 @@ describe('where the guest booked', () => {
   it('is asked first, and a direct booking shows the guest details link and the form', () => {
     render(<SyncGuests />);
     expect(screen.getByRole('heading', { name: 'Where did the guest book?' })).toBeVisible();
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Direct', 'Booking.com & others', 'Airbnb']);
+    // Airbnb stays are never messaged, so Airbnb isn't a way to add one.
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Direct', 'Booking.com & others']);
     expect(screen.getByRole('tab', { name: 'Direct' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: 'Guest details link' })).toBeVisible();
     expect(screen.getByText(`${window.location.origin}/stay/a1b2c3d4e5f60718`)).toBeVisible();
@@ -85,7 +87,7 @@ describe('where the guest booked', () => {
 
   it('leaves the printed guest help code to Settings, where how guests reach you lives', () => {
     render(<SyncGuests />);
-    for (const name of ['Direct', 'Booking.com & others', 'Airbnb']) {
+    for (const name of ['Direct', 'Booking.com & others']) {
       chooseBooking(name);
       expect(screen.queryByRole('heading', { name: 'Guest help link' })).not.toBeInTheDocument();
       // Hosts who look for it here are told where it went.
@@ -135,7 +137,7 @@ describe('the manual add-guest form', () => {
     fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'direct' } });
     setField('guest@example.com', 'k3x9a@guest.airbnb.com');
     expect((screen.getByLabelText(/Reservation Source/i) as HTMLSelectElement).value).toBe('airbnb');
-    expect(screen.getByText('This is an Airbnb email address, so this stay is marked Airbnb.')).toBeVisible();
+    expect(screen.getByText('That’s an Airbnb email address, so this is an Airbnb stay. Airbnb stays are kept for your records, not messaged.')).toBeVisible();
   });
 
   it('still queues a review request', async () => {
@@ -271,19 +273,12 @@ describe('what the form tells the host', () => {
     expect(screen.getByText('Needs a name, check-out date, and an email or phone.')).toBeVisible();
   });
 
-  it('says Airbnb guests aren’t messaged, so there’s no need to add them', () => {
+  it('says in one line what happens to an Airbnb stay, and only for one', () => {
     render(<SyncGuests />);
-    expect(screen.queryByText('Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests. You don’t need to add Airbnb stays.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Airbnb stays are kept for your records, not messaged.')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'airbnb' } });
-    expect(screen.getByText('Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests. You don’t need to add Airbnb stays.')).toBeVisible();
-  });
-
-  it('gives ready-made Airbnb messages and answers, where hosts look for Airbnb', () => {
-    render(<SyncGuests />);
-    expect(screen.queryByText(/Hi! Welcome to Sea View Hotel\./)).not.toBeInTheDocument();
-    chooseBooking('Airbnb');
-    expect(screen.getByText(/Hi! Welcome to Sea View Hotel\./)).toBeVisible();
-    expect(screen.getByText('Why doesn’t ReviewSail message Airbnb guests?')).toBeVisible();
+    expect(screen.getByText('Airbnb stays are kept for your records, not messaged.')).toBeVisible();
+    expect(screen.queryByText(/Airbnb asks hosts/)).not.toBeInTheDocument();
   });
 
   it('says a guest who has already arrived misses the check-in', () => {
@@ -340,10 +335,76 @@ it('draws the form’s fields like the rest of the app, not greyed out', () => {
   }
 });
 
-it('points the download guide’s Airbnb answer at the Airbnb choice on this page', () => {
+it('leaves Airbnb out of the download guide, since its stays are never messaged', () => {
   render(<SyncGuests />);
   chooseBooking('Booking.com & others');
   fireEvent.click(screen.getByRole('button', { name: /How to download your list/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'From Airbnb' }));
-  expect(screen.getByText(/Ready-made messages to send in Airbnb are under/)).toHaveTextContent('Ready-made messages to send in Airbnb are under Airbnb, at the top of this page.');
+  expect(screen.getByRole('button', { name: 'From Booking.com' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Expedia / VRBO Export' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Airbnb/ })).not.toBeInTheDocument();
+});
+
+describe('a host who has said where guests book', () => {
+  it('asks a host who hasn’t said, so the page can fit', () => {
+    render(<SyncGuests />);
+    expect(screen.getByRole('link', { name: 'where your guests book' })).toHaveAttribute('href', '/settings?tab=locations');
+  });
+
+  it('doesn’t ask again once answered, or ask staff, who can’t open Settings', () => {
+    property.bookingSites = ['direct', 'booking_com'];
+    const { unmount } = render(<SyncGuests />);
+    expect(screen.queryByRole('link', { name: 'where your guests book' })).not.toBeInTheDocument();
+    unmount();
+    property.bookingSites = null; auth.role = 'staff';
+    render(<SyncGuests />);
+    expect(screen.queryByRole('link', { name: 'where your guests book' })).not.toBeInTheDocument();
+  });
+
+  it('shows a direct-only host the link and the form, with no question first', () => {
+    property.bookingSites = ['direct'];
+    render(<SyncGuests />);
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Where did the guest book?' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Guest details link' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Add a guest by hand' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Upload your reservations list' })).not.toBeInTheDocument();
+  });
+
+  it('shows a Booking.com-only host the upload, named for Booking.com, and only its guide', () => {
+    property.bookingSites = ['booking_com'];
+    render(<SyncGuests />);
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getByText('Upload the reservations list from Booking.com. Add anyone the list leaves out, such as a guest with no email, by hand.')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Guest details link' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /How to download your list/ }));
+    expect(screen.getByRole('button', { name: 'From Booking.com' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Expedia / VRBO Export' })).not.toBeInTheDocument();
+  });
+
+  it('opens the right guide for a host on other sites only', () => {
+    property.bookingSites = ['other'];
+    render(<SyncGuests />);
+    expect(screen.getByText(/^Upload the reservations list from Expedia, VRBO or another booking site\./)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /How to download your list/ }));
+    expect(screen.queryByRole('button', { name: 'From Booking.com' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Expedia / VRBO Export' })).toBeVisible();
+    // Its section opens first, not the Booking.com one this host doesn't have.
+    expect(screen.getByText('Export your reservations from Expedia or VRBO as CSV and upload directly.')).toBeVisible();
+  });
+
+  it('offers tabs only for the ways this host’s guests book, whatever was chosen last time', () => {
+    localStorage.setItem('reviewsail:add-guests-path', 'booking');
+    property.bookingSites = ['direct', 'airbnb'];
+    render(<SyncGuests />);
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Guest details link' })).toBeVisible();
+  });
+
+  it('tells an Airbnb-only host there’s nothing to add, and where to change that', () => {
+    property.bookingSites = ['airbnb'];
+    render(<SyncGuests />);
+    expect(screen.getByText('ReviewSail doesn’t message Airbnb guests, so there’s nothing to add here. Your guest help poster works for every guest.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Change where your guests book' })).toHaveAttribute('href', '/settings?tab=locations');
+    expect(screen.queryByRole('heading', { name: 'Add a guest by hand' })).not.toBeInTheDocument();
+  });
 });

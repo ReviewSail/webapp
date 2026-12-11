@@ -26,7 +26,7 @@ describe('property setup', () => {
     fireEvent.change(screen.getByLabelText('Host contact email'), {target:{value:'host@example.com'}});
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await screen.findByRole('heading', { name: 'Your Google review link' });
-    expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail:'host@example.com' });
+    expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail:'host@example.com', bookingSites: null });
     view.unmount(); mock.state.locations[0].name = 'Harbour Inn'; render(content());
     expect(screen.getByLabelText('Google review link (optional)')).toBeVisible();
   });
@@ -117,8 +117,8 @@ describe('property setup', () => {
     expect(gets).toHaveTextContent('When they writeYou get an email');
     // Check-ins are off for this property, so they aren't promised.
     expect(gets).not.toHaveTextContent('During the stay');
-    expect(gets).toHaveTextContent('Booking.com and direct guests get all of this. Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests. Ask them for an Airbnb review in Airbnb’s own messages instead.');
-    for (const gone of [/Your part/, /extranet/, /Added after arrival/, /every Monday/, /forwarding email/]) {
+    expect(gets).toHaveTextContent('Airbnb stays are kept for your records, not messaged.');
+    for (const gone of [/Your part/, /extranet/, /Added after arrival/, /every Monday/, /forwarding email/, /Ready-made messages/]) {
       expect(screen.queryByText(gone)).not.toBeInTheDocument();
     }
   });
@@ -196,7 +196,7 @@ describe('property setup', () => {
     expect(screen.getByLabelText('Host contact email')).toHaveValue('owner@example.com');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail: 'owner@example.com' }));
+    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail: 'owner@example.com', bookingSites: null }));
   });
   it('keeps a contact email the host saved before', () => {
     mock.state.locations[0].recoveryEmail = 'host@example.com'; render(content());
@@ -254,12 +254,28 @@ describe('property setup', () => {
   });
 });
 
-describe('Airbnb guests in setup', () => {
-  it('offers ready-made Airbnb messages with the property’s name, folded away', () => {
-    atBookings(); render(content());
-    const fold = screen.getByText('Ready-made messages for Airbnb guests');
-    fireEvent.click(fold);
-    expect(screen.getByText(/Hi! Welcome to Harbour Inn\./)).toBeVisible();
+describe('where guests book', () => {
+  it('is asked on the first step, and saved with it', async () => {
+    render(content());
+    const question = screen.getByRole('group', { name: 'Where do your guests book?' });
+    for (const site of ['Booking.com', 'Airbnb', 'Direct', 'Other sites']) {
+      expect(within(question).getByRole('checkbox', { name: new RegExp(site) })).not.toBeChecked();
+    }
+    fireEvent.click(within(question).getByRole('checkbox', { name: /Direct/ }));
+    fireEvent.click(within(question).getByRole('checkbox', { name: /Booking\.com/ }));
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    // Saved in the order the question lists them, not the order ticked.
+    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', expect.objectContaining({ bookingSites: ['booking_com', 'direct'] })));
+  });
+  it('says nothing about Airbnb to a host whose guests don’t book there', () => {
+    atBookings(); mock.state.locations[0].bookingSites = ['booking_com', 'direct']; render(content());
+    expect(screen.getByRole('region', { name: 'What each guest gets' })).toBeVisible();
+    expect(screen.queryByText(/Airbnb/)).not.toBeInTheDocument();
+  });
+  it('keeps the help poster’s Airbnb line for a host who takes Airbnb guests', () => {
+    atStep('2'); mock.state.locations[0].bookingSites = ['airbnb']; mock.state.locations[0].publicHelpSlug = 'harbour-inn'; render(content());
+    expect(screen.getByText(/Don’t share this link in Airbnb messages\./)).toBeInTheDocument();
   });
 });
 

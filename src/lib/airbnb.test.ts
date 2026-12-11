@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { AIRBNB_NOTE, isAirbnbStay, looksLikeAirbnb } from './airbnb';
+import { AIRBNB_KEPT, isAirbnbStay, looksLikeAirbnb } from './airbnb';
 
 it('knows an Airbnb stay by its source, whatever the case', () => {
   expect(isAirbnbStay('airbnb')).toBe(true);
@@ -7,8 +7,8 @@ it('knows an Airbnb stay by its source, whatever the case', () => {
   for (const other of ['booking_com', 'direct', 'vrbo', '', null, undefined]) expect(isAirbnbStay(other)).toBe(false);
 });
 
-it('says why in one plain sentence', () => {
-  expect(AIRBNB_NOTE).toBe('Airbnb asks hosts to keep reviews and feedback for Airbnb stays on Airbnb, so ReviewSail doesn’t message those guests.');
+it('says what happens to an Airbnb stay in one line, without Airbnb’s rules', () => {
+  expect(AIRBNB_KEPT).toBe('Airbnb stays are kept for your records, not messaged.');
 });
 
 it('spots an Airbnb booking by its forwarding email, whatever source was picked', () => {

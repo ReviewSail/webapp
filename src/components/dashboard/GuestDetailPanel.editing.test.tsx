@@ -78,7 +78,7 @@ describe('fixing a guest', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'test.guest@guest.airbnb.com' } });
     expect(screen.getByLabelText('Where they booked')).toHaveValue('airbnb');
-    expect(screen.getByText(/doesn’t message those guests/)).toBeInTheDocument();
+    expect(screen.getByText('Airbnb stays are kept for your records, not messaged.')).toBeInTheDocument();
   });
 
   it('says a new address doesn’t bring back messages already sent', () => {

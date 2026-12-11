@@ -6,15 +6,19 @@ import { propertyHelpPath } from '../../lib/propertyHelpLink';
 /**
  * The property's printed help code: any guest can report a problem during the
  * stay. Every guest sees it, Airbnb's too, so the page it opens asks for no
- * contact details and sends Airbnb guests to the Airbnb app (lib/airbnb).
+ * contact details and sends Airbnb guests to the Airbnb app (lib/airbnb). Only
+ * a host who takes Airbnb guests is told not to share the link there.
  */
 export default function PropertyQrCard({
   locationId,
   locationName,
   publicHelpSlug,
   headingLevel = 'h3',
+  takesAirbnb = true,
 }: {
   locationId: string | null; locationName: string; publicHelpSlug?: string | null;
+  /** Whether the host takes Airbnb guests (lib/bookingSites); unanswered counts as yes. */
+  takesAirbnb?: boolean;
   /** h4 inside a titled settings group, whose own title is the h3. */
   headingLevel?: 'h3' | 'h4';
 }) {
@@ -68,7 +72,7 @@ export default function PropertyQrCard({
         Guest help link
       </Heading>
       <p className="text-sm text-ink-muted mb-4">
-        Print this code for your property, so guests can report a problem as soon as they arrive. Don’t send the link in Airbnb messages: Airbnb doesn’t allow links that take guests off Airbnb.
+        Print this code for your property, so guests can report a problem as soon as they arrive.{takesAirbnb && ' Don’t share this link in Airbnb messages.'}
       </p>
 
       <div className="flex flex-col sm:flex-row gap-5 items-start">

@@ -44,7 +44,7 @@ import {
   type ValidatedRow,
 } from '../../lib/csvImport';
 import { detectPlatform, hasReachableContact, type PlatformDetection } from '../../lib/csvFingerprints';
-import { AIRBNB_NOTE, isAirbnbStay, looksLikeAirbnb } from '../../lib/airbnb';
+import { AIRBNB_KEPT, isAirbnbStay, looksLikeAirbnb } from '../../lib/airbnb';
 
 type Step = 'upload' | 'map' | 'review' | 'result';
 
@@ -511,7 +511,7 @@ export default function CsvImportWizard({ actions }: { actions?: ReactNode } = {
                   <p className="text-xs text-brand-600 mt-0.5">
                     Check the preview below. Nothing is saved until you import.
                   </p>
-                  {platform.key === 'airbnb' && <p className="text-xs text-ink mt-1.5">{AIRBNB_NOTE} You don’t need to upload Airbnb stays.</p>}
+                  {platform.key === 'airbnb' && <p className="text-xs text-ink mt-1.5">{AIRBNB_KEPT}</p>}
                   {platform.key !== 'airbnb' && !hasReachableContact(platform.mapping) && (
                     <p className="text-xs text-caution mt-1.5">
                       This export has no email or phone column, so these guests can't be contacted yet.
@@ -713,7 +713,7 @@ export default function CsvImportWizard({ actions }: { actions?: ReactNode } = {
               nothing sent?" a week later. */}
           {counts.airbnb > 0 && (
             <p className="text-sm text-ink-muted">
-              {counts.airbnb} Airbnb {counts.airbnb === 1 ? 'stay' : 'stays'} will be kept for your records, but not messaged. {AIRBNB_NOTE}
+              {counts.airbnb} Airbnb {counts.airbnb === 1 ? 'stay' : 'stays'} will be kept for your records, not messaged.
             </p>
           )}
           {counts.spottedAirbnb > 0 && (

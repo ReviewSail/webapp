@@ -203,12 +203,20 @@ export default function StayHelp({ mode }: { mode: Mode }) {
       const photoRequest = slug
         ? supabase.rpc('get_property_help_photo', { p_slug: slug })
         : supabase.rpc('get_guest_property_photo', { p_mode: mode, p_target_id: legacyId });
-      const [{ data: contactData }, { data: photoData }] = await Promise.all([
+      // The printed page tells Airbnb guests to use the Airbnb app, but only at
+      // a property that takes them (lib/bookingSites). Unknown counts as yes,
+      // as it did before the host could say.
+      const airbnbRequest = mode !== 'property' ? null : slug
+        ? supabase.rpc('get_property_help_takes_airbnb', { p_slug: slug })
+        : supabase.rpc('get_guest_property_takes_airbnb', { p_mode: mode, p_target_id: legacyId });
+      const [{ data: contactData }, { data: photoData }, airbnb] = await Promise.all([
         contactRequest.maybeSingle(), photoRequest.maybeSingle(),
+        airbnbRequest ? airbnbRequest.maybeSingle() : Promise.resolve(null),
       ]);
       const contact = contactData as { whatsapp_phone?: string | null } | null;
       const photo = photoData as { photo_path?: string | null } | null;
-      return { ...location, whatsapp_phone: contact?.whatsapp_phone ?? null, photo_url: propertyPhotoUrl(photo?.photo_path) };
+      const takesAirbnb = (airbnb?.data as { takes_airbnb?: boolean } | null | undefined)?.takes_airbnb !== false;
+      return { ...location, whatsapp_phone: contact?.whatsapp_phone ?? null, photo_url: propertyPhotoUrl(photo?.photo_path), takes_airbnb: takesAirbnb };
     },
   });
   const id = slug ? context.data?.location_id : legacyId;
@@ -225,6 +233,7 @@ export default function StayHelp({ mode }: { mode: Mode }) {
             name={context.data.location_name}
             contact={context.data.recovery_email}
             whatsappPhone={context.data.whatsapp_phone}
+            takesAirbnb={context.data.takes_airbnb}
             preview={params.get('preview') === '1'}
           />
           {mode === 'request' && <StopMessagesLink requestId={legacyId} />}
@@ -252,6 +261,7 @@ function ReportForm({
   name,
   contact,
   whatsappPhone,
+  takesAirbnb = true,
   preview,
 }: {
   mode: Mode;
@@ -259,6 +269,7 @@ function ReportForm({
   name: string;
   contact: string | null;
   whatsappPhone: string | null | undefined;
+  takesAirbnb?: boolean;
   preview: boolean;
 }) {
   const [message, setMessage] = useState('');
@@ -321,11 +332,15 @@ function ReportForm({
     }
   }
   // The printed code is seen by every guest, Airbnb's too. Airbnb wants its
-  // guests to reach the host in the Airbnb app (help article 4169).
-  const directHelp = mode === 'property' ? 'Not booked on Airbnb? Contact your host directly:' : 'Need direct help?';
+  // guests to reach the host in the Airbnb app (help article 4169). A property
+  // whose host doesn't take Airbnb guests doesn't mention Airbnb at all.
+  const airbnbNote = mode === 'property' && takesAirbnb;
+  const directHelp = mode === 'property'
+    ? (airbnbNote ? 'Not booked on Airbnb? Contact your host directly:' : 'Contact your host directly:')
+    : 'Need direct help?';
   return (
     <section className="space-y-5 rounded-2xl border border-line bg-card p-4 shadow-sm sm:p-8">
-      {mode === 'property' && (
+      {airbnbNote && (
         <p role="note" className="rounded-lg bg-brand-50 p-3 text-sm font-medium text-brand-700">
           Booked on Airbnb? Message your host in the Airbnb app.
         </p>

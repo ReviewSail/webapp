@@ -17,6 +17,8 @@ import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { cn } from '../../lib/utils';
 import { BookingsStep, chosenChannelManager, initialBookingsChoice } from './BookingsStep';
+import { BookingSitesField } from '../settings/BookingSitesField';
+import { takesSite, type BookingSite } from '../../lib/bookingSites';
 
 const STEPS = ['Property', 'Google link', 'Check-ins', 'Try it', 'Bookings'];
 const progressKey = (id: string) => `reviewsail:setup:v1:${id}`;
@@ -71,6 +73,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
   // Most hosts want replies at the address they signed up with.
   const [contact,setContact]=useState(location.recoveryEmail || ownEmail);
   const [bookings, setBookings] = useState(() => initialBookingsChoice(location.channelManager));
+  // Asked first, so the steps after it show only what fits the host's guests.
+  const [sites, setSites] = useState<BookingSite[] | null>(location.bookingSites ?? null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
@@ -100,7 +104,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
     try {
       if (step === 1) {
         // Arrival time is asked with the check-ins, on step 3.
-        await updateLocationSettings(location.id, { name: name.trim(), timezone, recoveryEmail:contact.trim() });
+        await updateLocationSettings(location.id, { name: name.trim(), timezone, recoveryEmail:contact.trim(), bookingSites: sites });
         if (offerAlerts) await saveAlerts();
         moveTo(2);
       } else if (step === 2) {
@@ -205,6 +209,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             </div>
             <PropertyLocationPicker timezone={timezone} onChange={setTimezone} onPendingChange={setZonePending}
               labelClassName="block text-sm font-medium text-ink mb-1.5" selectClassName={inputClass} />
+            <BookingSitesField sites={sites} onChange={setSites} />
             <PropertyPhotoField property={{ id: location.id, name: name.trim() || 'Your property', photoUrl: location.photoUrl }} />
             <label className="block text-sm font-medium">Host contact email<input required type="email" className={inputClass} value={contact} onChange={e=>setContact(e.target.value)} /></label>
             {offerAlerts && <div className="flex items-start gap-3">
@@ -221,7 +226,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             {googleUrl.trim() && assessment.message && <p className={cn('text-sm', assessment.opensReviewComposer ? 'text-positive' : assessment.kind === 'invalid' ? 'text-critical' : 'text-ink-muted')}>{assessment.message}</p>}
             {assessment.normalized && !['empty', 'invalid'].includes(assessment.kind) && <a href={assessment.normalized} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">Preview what guests see <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>}
             <details className="text-sm text-ink-muted"><summary className="cursor-pointer font-medium text-ink pointer-coarse:py-3">How to get this link</summary><div className="mt-3 rounded-xl border border-line bg-canvas p-4 leading-relaxed"><ReviewLinkSteps /></div></details>
-            <PropertyQrCard locationId={location.id} locationName={name} publicHelpSlug={location.publicHelpSlug} />
+            <PropertyQrCard locationId={location.id} locationName={name} publicHelpSlug={location.publicHelpSlug}
+              takesAirbnb={takesSite(sites, 'airbnb')} />
           </>}
           {step === 3 && <CheckinSettings enabled={enabled} setEnabled={setEnabled} mode={mode} setMode={setMode}
             arrival={arrival} setArrival={setArrival} timezone={timezone} legacyDay={location.midstayDay ?? 2}
@@ -230,7 +236,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
           {step === 4 && (testSent
             ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>
             : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
-          {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} locationName={name} checkins={enabled} googleReminder={hasGoogleLink} inputClass={inputClass} />}
+          {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} takesAirbnb={takesSite(sites, 'airbnb')} checkins={enabled} googleReminder={hasGoogleLink} inputClass={inputClass} />}
           {step === 5 && !paid && <p className="text-sm text-ink">Nothing goes to guests until you subscribe. You can add bookings first.</p>}
           {error && <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
           <div role="group" aria-label={step === 5 ? 'Finish setup' : 'Next step'} className="flex flex-wrap items-center gap-3 pt-1">

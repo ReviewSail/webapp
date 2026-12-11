@@ -6,6 +6,8 @@ import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
 import { formatHourInZone } from '../lib/timezones';
 import { PropertyLocationPicker } from '../components/settings/PropertyLocationPicker';
+import { BookingSitesField } from '../components/settings/BookingSitesField';
+import { bookingSitesKey, takesSite, type BookingSite } from '../lib/bookingSites';
 import { analyzeSms, previewSms } from '../lib/smsSegments';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useReviewSail, type Location } from '../context/ReviewSailContext';
@@ -77,6 +79,7 @@ function savedForm(loc: Location) {
     midstayDay: loc.midstayDay ?? 2,
     recoveryEmail: loc.recoveryEmail ?? '',
     whatsappPhone: loc.whatsappPhone ?? '',
+    sites: bookingSitesKey(loc.bookingSites),
   };
 }
 
@@ -165,6 +168,7 @@ export default function SettingsPage() {
   const [midstayDay, setMidstayDay] = useState(activeLoc?.midstayDay ?? 2);
   const [recoveryEmail, setRecoveryEmail] = useState(activeLoc?.recoveryEmail ?? '');
   const [whatsappPhone, setWhatsappPhone] = useState(activeLoc?.whatsappPhone ?? '');
+  const [sites, setSites] = useState<BookingSite[] | null>(activeLoc?.bookingSites ?? null);
 
   // Assessed live so the manager sees where guests will land before saving.
   const googleAssessment = useMemo(() => assessGoogleReviewUrl(googleUrl), [googleUrl]);
@@ -194,12 +198,13 @@ export default function SettingsPage() {
       setMidstayDay(saved.midstayDay);
       setRecoveryEmail(saved.recoveryEmail);
       setWhatsappPhone(saved.whatsappPhone);
+      setSites(activeLoc.bookingSites ?? null);
     }
   }, [activeLoc]);
 
   const form: ReturnType<typeof savedForm> = {
     googleUrl, sendHour, timezone, enableEmail, enableSms, senderName, midstayEnabled,
-    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone,
+    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone, sites: bookingSitesKey(sites),
   };
   const saved = activeLoc ? savedForm(activeLoc) : null;
   const unsaved = !!saved && (Object.keys(saved) as (keyof typeof saved)[]).some(k => saved[k] !== form[k]);
@@ -308,6 +313,7 @@ export default function SettingsPage() {
         midstayDay,
         recoveryEmail,
         whatsappPhone: normalizedWhatsApp || '',
+        bookingSites: sites,
       });
       toast.success('Location settings saved.');
     } catch (err: any) {
@@ -390,7 +396,7 @@ export default function SettingsPage() {
                   <p className="text-xs text-ink-muted">Changes apply when you choose Save Settings.</p>
                 </div>
               </div>
-              <SettingsGroup title="Your property" note="What guests see, and the time zone every message follows.">
+              <SettingsGroup title="Your property" note="What guests see, where they book, and the time zone every message follows.">
                 {activeLoc && <PropertyPhotoField key={activeLoc.id} property={activeLoc} />}
                 <div>
                   <ReviewLinkField htmlFor="google-review-link">
@@ -437,6 +443,7 @@ export default function SettingsPage() {
                     Every message goes out on the property’s local time.
                   </p>
                 </div>
+                <BookingSitesField sites={sites} onChange={setSites} />
               </SettingsGroup>
               <SettingsGroup title="During the stay" note="A short check-in while guests are there, so a problem reaches you before it reaches a review.">
                 <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}
@@ -573,7 +580,7 @@ export default function SettingsPage() {
                 {/* The printed help code: how guests at the property reach you. It
                     used to sit on Add guests, though it isn't a way to add a guest. */}
                 {activeLoc && <PropertyQrCard locationId={activeLoc.id} locationName={activeLoc.name}
-                  publicHelpSlug={activeLoc.publicHelpSlug} headingLevel="h4" />}
+                  publicHelpSlug={activeLoc.publicHelpSlug} headingLevel="h4" takesAirbnb={takesSite(sites, 'airbnb')} />}
               </SettingsGroup>
               {/* A direct child of the card, so while there is something to save it
                   can stick to the bottom of the screen anywhere in the settings. The

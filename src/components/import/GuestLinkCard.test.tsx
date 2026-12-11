@@ -16,7 +16,7 @@ it('shows the link, says where to paste it, and copies it', async () => {
   expect(screen.getByRole('heading', { name: 'Guest details link' })).toBeVisible();
   expect(screen.getByText(url)).toBeVisible();
   expect(screen.getByText('Paste it into your booking confirmations. Guests add their own details, and ReviewSail does the rest.')).toBeVisible();
-  expect(screen.getByText('Only for guests who book with you directly, not through Airbnb or Booking.com.')).toBeVisible();
+  expect(screen.getByText('Only for guests who book with you directly.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
   await waitFor(() => expect(copy).toHaveBeenCalledWith(url));
   expect(await screen.findByRole('button', { name: 'Copied' })).toBeVisible();

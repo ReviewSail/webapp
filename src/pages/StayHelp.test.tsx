@@ -191,6 +191,35 @@ it('asks a guest at the property for no contact details, and sends Airbnb guests
   fireEvent.click(screen.getByRole('button', { name: 'Send to host' }));
   await waitFor(() => expect(fixture.rpc).toHaveBeenCalledWith('report_stay_issue', expect.objectContaining({ p_mode: 'property', p_email: null })));
 });
+it.each([
+  ['/help/gransang-loft-house', 'get_property_help_takes_airbnb', { p_slug: 'gransang-loft-house' }],
+  ['/help/property/' + encodeShortId(id), 'get_guest_property_takes_airbnb', { p_mode: 'property', p_target_id: id }],
+])('doesn’t mention Airbnb at a property whose host doesn’t take Airbnb guests (%s)', async (path, lookup, args) => {
+  const answer = fixture.rpc.getMockImplementation()!;
+  fixture.rpc.mockImplementation((name, rpcArgs) => name === lookup
+    ? { maybeSingle: () => Promise.resolve({ data: { takes_airbnb: false }, error: null }) }
+    : answer(name, rpcArgs));
+  open(path);
+  await screen.findByLabelText('Your message');
+  expect(fixture.rpc).toHaveBeenCalledWith(lookup, args);
+  expect(screen.getByText('Contact your host directly:')).toBeVisible();
+  expect(screen.queryByText(/Airbnb/)).not.toBeInTheDocument();
+});
+it('keeps the Airbnb note if the property’s answer can’t be read', async () => {
+  const answer = fixture.rpc.getMockImplementation()!;
+  fixture.rpc.mockImplementation((name, rpcArgs) => name === 'get_property_help_takes_airbnb'
+    ? { maybeSingle: () => Promise.resolve({ data: null, error: { message: 'unavailable' } }) }
+    : answer(name, rpcArgs));
+  open('/help/gransang-loft-house');
+  await screen.findByLabelText('Your message');
+  expect(screen.getByRole('note')).toHaveTextContent('Booked on Airbnb? Message your host in the Airbnb app.');
+  expect(screen.getByText('Not booked on Airbnb? Contact your host directly:')).toBeVisible();
+});
+it('doesn’t ask about Airbnb for a stay link, sent only to non-Airbnb guests', async () => {
+  open('/help/stay/' + encodeShortId(id));
+  await screen.findByLabelText('Your message');
+  expect(fixture.rpc).not.toHaveBeenCalledWith('get_guest_property_takes_airbnb', expect.anything());
+});
 it('keeps a stay link, sent only to non-Airbnb guests, as it was', async () => {
   open('/help/stay/' + encodeShortId(id));
   await screen.findByLabelText('Your message');
