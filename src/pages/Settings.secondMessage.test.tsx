@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsPage from './Settings';
@@ -23,21 +23,31 @@ const property = (extra: object = {}) => {
 const show = (googlePlaceUrl: string, smsReminderText = standard) => {
   property({ googlePlaceUrl, smsReminderText });
   render(<MemoryRouter initialEntries={['/settings?tab=templates']}><SettingsPage /></MemoryRouter>);
-  return screen.getByLabelText('Reminder text');
+  const name = googlePlaceUrl ? 'Google review text' : 'Reminder text';
+  fireEvent.click(screen.getByRole('button', { name: `Edit ${name}` }));
+  return screen.getByLabelText(name);
 };
+const step = (name: string) => within(screen.getByRole('region', { name }));
 
 beforeEach(() => { fixture.state = {}; fixture.save.mockReset().mockResolvedValue(undefined); });
 
-it('shows the Google wording and says every guest gets it, where there is a link', () => {
+it('shows the Google request, and says who gets it and when, where there is a link', () => {
   const field = show('https://maps.app.goo.gl/abc');
 
   expect(field).toHaveValue('Hi {firstName}, help the next guest: review {locationName} on Google Maps: {reviewLink} Stop texts: {stopLink}');
-  expect(screen.getByText('Sent the next morning to guests who haven’t opened Google yet. {reviewLink} opens Google Maps.')).toBeInTheDocument();
+  const google = step('Google review request');
+  expect(google.getByText('The next morning, if they haven’t opened Google')).toBeInTheDocument();
+  expect(google.getByText(/Hi Anna, help the next guest: review Test property on Google Maps:/)).toBeInTheDocument();
+  expect(google.getByText('Email: “Help the next guest”, with a button to review you on Google Maps.')).toBeInTheDocument();
+  expect(within(screen.getByRole('group', { name: 'Add to Google review text' })).getByRole('button', { name: 'Google Maps link' })).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Reminder' })).not.toBeInTheDocument();
 });
 
 it('keeps the reminder wording where there is no link', () => {
   expect(show('')).toHaveValue(reminderNow);
-  expect(screen.getByText(/3 days later if the guest hasn't responded/)).toBeInTheDocument();
+  const reminder = step('Reminder');
+  expect(reminder.getByText('3 days later, if they haven’t answered')).toBeInTheDocument();
+  expect(reminder.getByText('Email: the “How was your stay?” email again, as a reminder.')).toBeInTheDocument();
 });
 
 it("never replaces the owner's own wording", () => {
@@ -46,7 +56,7 @@ it("never replaces the owner's own wording", () => {
 
 it('says the first message goes on checkout day', () => {
   show('https://maps.app.goo.gl/abc');
-  expect(screen.getByText('Sent on checkout day, 3 hours after checkout.')).toBeInTheDocument();
+  expect(step('“How was your stay?”').getByText('Checkout day, 3 hours after checkout')).toBeInTheDocument();
 });
 
 describe('the usual checkout time', () => {
@@ -71,27 +81,30 @@ describe('the check-in message', () => {
   const open = (extra: object = {}) => {
     property(extra);
     render(<MemoryRouter initialEntries={['/settings?tab=templates']}><SettingsPage /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Check-in message' }));
     return screen.getByLabelText('Check-in message');
   };
   it('starts with the standard wording and says ReviewSail adds the link', () => {
     expect(open()).toHaveValue('Hi {firstName}! {question} Need anything? Ask your host.');
     expect(screen.getByText(/ReviewSail adds the link to reach you/)).toBeInTheDocument();
   });
-  it('shows and saves the host’s own wording', async () => {
+  it('shows and saves the host’s own wording, and only that', async () => {
     const field = open({ checkinText: 'Hej {firstName}!' });
     expect(field).toHaveValue('Hej {firstName}!');
     fireEvent.change(field, { target: { value: 'Hej {firstName}! {question}' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save messages' }));
-    await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ checkinText: 'Hej {firstName}! {question}' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', { checkinText: 'Hej {firstName}! {question}' }));
   });
 });
 
-it('names each message as the rest of the app does, without code words', () => {
-  show('');
+it('names each message as the rest of the app does, and shows no code words until one is opened', () => {
+  property({ googlePlaceUrl: '' });
+  render(<MemoryRouter initialEntries={['/settings?tab=templates']}><SettingsPage /></MemoryRouter>);
+  expect(screen.queryByText(/{firstName}|{reviewLink}|Variables:|Day-N|[Tt]emplate/)).not.toBeInTheDocument();
   for (const name of ['Check-in message', '“How was your stay?” email', '“How was your stay?” text', 'Reminder text']) {
+    fireEvent.click(screen.getByRole('button', { name: `Edit ${name}` }));
     expect(screen.getByLabelText(name)).toBeInTheDocument();
   }
-  expect(screen.queryByText(/Variables:|Day-N|[Tt]emplate/)).not.toBeInTheDocument();
 });
 
 it('puts a guest’s first name where the cursor is, from a plain button', () => {
@@ -101,9 +114,10 @@ it('puts a guest’s first name where the cursor is, from a plain button', () =>
   expect(field).toHaveValue('Hello {firstName} thanks');
 });
 
-it('says how many texts a message counts as', () => {
+it('says how many texts a message counts as while it is open', () => {
   show('', 'Hi {firstName}, thanks for staying.');
   expect(screen.getAllByText(/Fits in one text/).length).toBeGreaterThan(0);
+  cleanup();
   show('', 'Hi {firstName}, ' + 'thanks for staying with us, we hope you enjoyed it. '.repeat(4));
   expect(screen.getAllByText('Counts as 2 texts, so each one costs twice as much to send.').length).toBeGreaterThan(0);
   expect(screen.queryByText(/segment/i)).not.toBeInTheDocument();

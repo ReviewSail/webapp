@@ -15,6 +15,7 @@ import type { DigestSetting } from '../types/reviewSail';
 import type { GuestFormValues } from '../lib/guestForm';
 import { readBookingSites, type BookingSite } from '../lib/bookingSites';
 import { standardText } from '../../supabase/functions/process-reviews/textRules';
+import { EMAIL_WORDING } from '../../supabase/functions/process-reviews/inviteEmail';
 
 export type { DigestSetting } from '../types/reviewSail';
 
@@ -232,7 +233,7 @@ type ReviewSailContextType = ReviewSailState & {
  * UCS-2 and cuts each segment from 160 characters to 70.
  */
 export const DEFAULT_TEMPLATES = {
-  email: "Hi {firstName}, thanks for staying at {locationName}! If you have a moment, we'd love to hear how it went: {reviewLink}",
+  email: EMAIL_WORDING,
   // The English standard texts. Guests with Swedish numbers get the Swedish
   // ones unless the owner wrote their own (see process-reviews/textRules.ts).
   sms: standardText('initial', 'en'),

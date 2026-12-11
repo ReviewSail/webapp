@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  composeCheckinEmail, composeInviteEmail, composeShareEmail, followUpKind, guestEmail, inviteSender,
-  publicReviewUrl, replyToAddress, secondTextTemplate, storedPhotoUrl,
+  composeCheckinEmail, composeInviteEmail, composeShareEmail, EMAIL_WORDING, followUpKind, guestEmail, inviteEmailWords,
+  inviteSender, publicReviewUrl, replyToAddress, secondTextTemplate, storedPhotoUrl,
 } from '../../supabase/functions/process-reviews/inviteEmail';
 import { DEFAULT_TEMPLATES } from '../context/ReviewSailContext';
 
@@ -320,5 +320,25 @@ describe('a check-in in the host’s own words', () => {
     expect(body).toContain('Ring om något saknas.');
     expect(body).not.toContain('your host is a tap away');
     expect(html).toContain('Message your host');
+  });
+});
+
+// Settings → Messages previews the email from these words, so they must be the email's own.
+describe('the words around the invite button', () => {
+  it.each([
+    DEFAULT_TEMPLATE,
+    'Hi {firstName}, tell us at {reviewLink} how it went.',
+    'Hej {firstName}! {reviewLink}\n\nVarma hälsningar,\nAnna',
+    'No link at all, {firstName}.',
+  ])('match the email for %j', (template) => {
+    const { intro, signOff } = inviteEmailWords(template, base);
+    const { text } = composeInviteEmail({ ...base, template });
+    expect(text.startsWith(intro.replace('{reviewLink}', base.reviewUrl))).toBe(true);
+    expect(text).toContain(`\n\n${signOff}\n\n`);
+  });
+
+  it('is the standard wording the app starts a property with', () => {
+    expect(EMAIL_WORDING).toBe(DEFAULT_TEMPLATE);
+    expect(DEFAULT_TEMPLATES.email).toBe(EMAIL_WORDING);
   });
 });

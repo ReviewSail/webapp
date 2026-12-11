@@ -1,4 +1,3 @@
-import { unknownCheckinPlaceholders } from '../lib/checkinWording';
 import { CheckinSettings, type ScheduleMode } from '../components/settings/CheckinSettings';
 import { OwnerFeedbackAlerts } from '../components/dashboard/OwnerFeedbackAlerts';
 import { ReviewLinkField } from '../components/settings/ReviewLinkHelp';
@@ -8,7 +7,6 @@ import { formatHourInZone } from '../lib/timezones';
 import { PropertyLocationPicker } from '../components/settings/PropertyLocationPicker';
 import { BookingSitesField } from '../components/settings/BookingSitesField';
 import { bookingSitesKey, takesSite, type BookingSite } from '../lib/bookingSites';
-import { analyzeSms, previewSms } from '../lib/smsSegments';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useReviewSail, type Location } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
@@ -47,11 +45,7 @@ import {
 import { format, subDays } from 'date-fns';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { isStaff, isAdmin } from '../lib/roles';
-import { publicReviewUrl, secondTextTemplate } from '../../supabase/functions/process-reviews/inviteEmail';
-import { CHECKIN_WORDING, isStandardText, isValidSenderName, senderNameFor, standardText } from '../../supabase/functions/process-reviews/textRules';
-
-/** The first text as it is sent: an older standard wording shows as today's. */
-const firstText = (stored?: string) => !stored || isStandardText(stored) ? standardText('initial', 'en') : stored;
+import { isValidSenderName, senderNameFor } from '../../supabase/functions/process-reviews/textRules';
 import { TabNav } from '../components/ui/TabNav';
 import { useToast } from '../components/ui/Toast';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
@@ -61,6 +55,7 @@ import { BillingSettings } from '../components/settings/BillingSettings';
 import { TeamSettings } from '../components/settings/TeamSettings';
 import { AppearanceSettings } from '../components/settings/AppearanceSettings';
 import { EmptyState } from '../components/ui/EmptyState';
+import { GuestMessages, savedWording, type MessageDraft } from '../components/settings/GuestMessages';
 
 /** The Locations form as the saved property fills it: anything else is unsaved. */
 function savedForm(loc: Location) {
@@ -138,19 +133,9 @@ export default function SettingsPage() {
   const [newLocationUrl, setNewLocationUrl] = useState('');
   const [addingLocation, setAddingLocation] = useState(false);
 
-  const [templateText, setTemplateText] = useState(activeLoc?.templateText || '');
-  const [smsTemplateText, setSmsTemplateText] = useState(firstText(activeLoc?.smsTemplateText));
-  const [checkinWording, setCheckinWording] = useState(activeLoc?.checkinText || CHECKIN_WORDING);
-  // Shown as it will be sent: with a Google link the second message is the review invitation.
-  const asksForReview = !!publicReviewUrl(activeLoc?.googlePlaceUrl);
-  // The message fields, so the add-a-detail buttons can insert at the cursor.
-  const checkinField = useRef<HTMLTextAreaElement>(null);
-  const emailField = useRef<HTMLTextAreaElement>(null);
-  const textField = useRef<HTMLTextAreaElement>(null);
-  const reminderField = useRef<HTMLTextAreaElement>(null);
-  const [smsReminderText, setSmsReminderText] = useState(
-    secondTextTemplate(activeLoc?.smsReminderText || '', asksForReview),
-  );
+  // The message open in Settings → Messages. Held here, so it survives a look at another tab.
+  const [messageDraft, setMessageDraft] = useState<MessageDraft | null>(null);
+  const messageUnsaved = !!activeLoc && !!messageDraft && messageDraft.text !== savedWording(activeLoc, messageDraft.key);
   const [googleUrl, setGoogleUrl] = useState(activeLoc?.googlePlaceUrl || '');
   const [sendHour, setSendHour] = useState(activeLoc?.preferredSendHour ?? 10);
   const [timezone, setTimezone] = useState(activeLoc?.timezone || 'UTC');
@@ -180,10 +165,6 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (activeLoc) {
-      setTemplateText(activeLoc.templateText || '');
-      setSmsTemplateText(firstText(activeLoc.smsTemplateText));
-      setCheckinWording(activeLoc.checkinText || CHECKIN_WORDING);
-      setSmsReminderText(secondTextTemplate(activeLoc.smsReminderText || '', !!publicReviewUrl(activeLoc.googlePlaceUrl)));
       const saved = savedForm(activeLoc);
       setGoogleUrl(saved.googleUrl);
       setSendHour(saved.sendHour);
@@ -201,6 +182,8 @@ export default function SettingsPage() {
       setSites(activeLoc.bookingSites ?? null);
     }
   }, [activeLoc]);
+  // Another property's messages start closed.
+  useEffect(() => { setMessageDraft(null); }, [activeLoc?.id]);
 
   const form: ReturnType<typeof savedForm> = {
     googleUrl, sendHour, timezone, enableEmail, enableSms, senderName, midstayEnabled,
@@ -209,10 +192,12 @@ export default function SettingsPage() {
   const saved = activeLoc ? savedForm(activeLoc) : null;
   const unsaved = !!saved && (Object.keys(saved) as (keyof typeof saved)[]).some(k => saved[k] !== form[k]);
 
-  // Changes live only in this form until Save Settings. Leaving used to drop
-  // them without a word, so ask first: on reload or close, and on in-app links.
+  // Changes live only in this form until Save Settings, and a message's wording
+  // until its Save. Leaving used to drop them without a word, so ask first: on
+  // reload or close, and on in-app links.
+  const leaveUnsaved = unsaved || messageUnsaved;
   useEffect(() => {
-    if (!unsaved) return;
+    if (!leaveUnsaved) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
@@ -235,7 +220,7 @@ export default function SettingsPage() {
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('click', onClick, true);
     };
-  }, [unsaved]);
+  }, [leaveUnsaved]);
 
   // The property menu in the top bar links here with ?add=property: open the
   // form, then drop the flag so a reload or Back does not reopen it.
@@ -284,21 +269,6 @@ export default function SettingsPage() {
       // Was console.error only, so a refused delete looked like nothing had
       // happened — the row simply stayed on screen with no explanation.
       toast.error(err.message || "Couldn't delete that location. Try again.");
-    }
-  };
-
-  const handleSaveTemplate = async () => {
-    if (!activeLocationId) return;
-    const unknown = unknownCheckinPlaceholders(checkinWording);
-    if (unknown.length) {
-      toast.error(`The check-in can only use {firstName}, {locationName} and {question}. Remove ${unknown.join(', ')}.`);
-      return;
-    }
-    try {
-      await updateLocationSettings(activeLocationId, { templateText, smsTemplateText, smsReminderText, checkinText: checkinWording });
-      toast.success('Messages saved.');
-    } catch (err: any) {
-      toast.error(err.message || "Couldn't save the messages. Try again.");
     }
   };
 
@@ -470,8 +440,12 @@ export default function SettingsPage() {
                   mode={mode} setMode={setMode} arrival={arrival} setArrival={setArrival}
                   timezone={timezone} legacyDay={midstayDay} legacyHour={sendHour}
                   offerLegacy={!activeLoc?.checkinSchedule}
-                  locationName={activeLoc?.name} checkinWording={checkinWording}
-                  onEditWording={() => setActiveTab('templates')} />
+                  locationName={activeLoc?.name}
+                  checkinWording={messageDraft?.key === 'checkin' ? messageDraft.text : activeLoc ? savedWording(activeLoc, 'checkin') : undefined}
+                  onEditWording={() => {
+                    setActiveTab('templates');
+                    if (activeLoc && !messageDraft) setMessageDraft({ key: 'checkin', text: savedWording(activeLoc, 'checkin') });
+                  }} />
               </SettingsGroup>
               <SettingsGroup title="After checkout" note="Guests get the “How was your stay?” message, then a reminder.">
                 <div>
@@ -767,92 +741,15 @@ export default function SettingsPage() {
               description="Choose a property in the Locations tab to change its messages."
             />
           ) : (
-            <div className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-6">
-              <div className="flex items-center space-x-3">
-                <div className="p-2 bg-brand-50 rounded-xl">
-                  <MessageSquare className="h-5 w-5 text-brand-600" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-ink">Message wording</h2>
-                  <p className="text-xs text-ink-muted">What each message says. ReviewSail fills in the guest’s and the property’s details.</p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label htmlFor="checkin-message" className="block text-xs font-bold text-ink mb-1">Check-in message</label>
-                  <p className="text-[11px] text-ink-faint mb-1">Sent during the stay, when check-ins are on, by text or email.</p>
-                  <textarea
-                    id="checkin-message"
-                    ref={checkinField}
-                    rows={3}
-                    value={checkinWording}
-                    onChange={(e) => setCheckinWording(e.target.value)}
-                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
-                  />
-                  <InsertFields field={checkinField} name="Check-in message" tokens={['firstName', 'locationName', 'question']} value={checkinWording} setValue={setCheckinWording} />
-                  <SmsMeter template={`${checkinWording.replace(/{question}/g, 'How was your first night?')} {reviewLink} Stop texts via the link`} locationName={activeLoc?.name} />
-                  <p className="text-[11px] text-ink-faint mt-1">
-                    The check-in question is “How are you settling in?”, “How was your first night?”, or with the older check-in “How is your stay going?”. ReviewSail adds the link to reach you, and in a text how to stop texts.
-                  </p>
-                </div>
-                <div>
-                  <label htmlFor="first-email" className="block text-xs font-bold text-ink mb-1">“How was your stay?” email</label>
-                  <p className="text-[11px] text-ink-faint mb-1">Sent on checkout day, 3 hours after checkout.</p>
-                  <textarea
-                    id="first-email"
-                    ref={emailField}
-                    rows={4}
-                    value={templateText}
-                    onChange={(e) => setTemplateText(e.target.value)}
-                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
-                  />
-                  <InsertFields field={emailField} name="“How was your stay?” email" tokens={['firstName', 'lastName', 'locationName', 'reviewLink']} value={templateText} setValue={setTemplateText} />
-                </div>
-                <div>
-                  <label htmlFor="first-text" className="block text-xs font-bold text-ink mb-1">“How was your stay?” text</label>
-                  <textarea
-                    id="first-text"
-                    ref={textField}
-                    rows={3}
-                    value={smsTemplateText}
-                    onChange={(e) => setSmsTemplateText(e.target.value)}
-                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
-                  />
-                  <InsertFields field={textField} name="“How was your stay?” text" tokens={['firstName', 'lastName', 'locationName', 'reviewLink']} value={smsTemplateText} setValue={setSmsTemplateText} />
-                  <SmsMeter template={smsTemplateText} locationName={activeLoc?.name} />
-                  <p className="text-[11px] text-ink-faint mt-1">
-                    Guests with a Swedish number get the standard texts in Swedish. Wording you write yourself is sent as you wrote it.
-                  </p>
-                </div>
-                <div>
-                  <label htmlFor="second-text" className="block text-xs font-bold text-ink mb-1">Reminder text</label>
-                  <textarea
-                    id="second-text"
-                    ref={reminderField}
-                    rows={3}
-                    value={smsReminderText}
-                    onChange={(e) => setSmsReminderText(e.target.value)}
-                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card resize-y"
-                  />
-                  <InsertFields field={reminderField} name="Reminder text" tokens={['firstName', 'locationName', 'reviewLink']} value={smsReminderText} setValue={setSmsReminderText} />
-                  <SmsMeter template={smsReminderText} locationName={activeLoc?.name} />
-                  <p className="text-[11px] text-ink-faint mt-1">
-                    {asksForReview
-                      ? 'Sent the next morning to guests who haven’t opened Google yet. {reviewLink} opens Google Maps.'
-                      : "Sent 3 days later if the guest hasn't responded."}
-                  </p>
-                </div>
-                <button
-                  onClick={handleSaveTemplate}
-                  className="bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors flex items-center space-x-2"
-                >
-                  <CheckCircle className="h-4 w-4" />
-                  <span>Save messages</span>
-                </button>
-              </div>
-
-            </div>
+            activeLoc && (
+              <GuestMessages
+                property={activeLoc}
+                draft={messageDraft}
+                onDraftChange={setMessageDraft}
+                onSave={(changes) => updateLocationSettings(activeLoc.id, changes)}
+                onOpenLocations={() => setActiveTab('locations')}
+              />
+            )
           )}
         </div>
       )}
@@ -979,71 +876,6 @@ export default function SettingsPage() {
         </div>
       )}
 
-    </div>
-  );
-}
-/**
- * SMS is billed per segment, and a single non-GSM-7 character (emoji, curly
- * apostrophe, em-dash) more than halves the segment size. Neither is visible
- * while typing, so show both live — measured against rendered values, since
- * {reviewLink} is 12 characters here but ~60 in the real message.
- */
-function SmsMeter({ template, locationName }: { template: string; locationName?: string }) {
-  const rendered = previewSms(template, { locationName: locationName || 'Seaside Inn' });
-  const { units, segments, remaining, offendingCharacter } = analyzeSms(rendered);
-
-  if (!template.trim()) return null;
-
-  const overOneSegment = segments > 1;
-  const tone = offendingCharacter || overOneSegment ? 'text-caution' : 'text-ink-faint';
-  const times = segments === 2 ? 'twice' : `${segments} times`;
-
-  return (
-    <div className={`text-[11px] mt-1 ${tone}`}>
-      <span className="font-semibold">{units} characters</span>
-      <span aria-hidden="true"> &middot; </span>
-      {overOneSegment
-        ? <span>Counts as {segments} texts, so each one costs {times} as much to send.</span>
-        : <span>Fits in one text &middot; {remaining} characters left</span>}
-      {offendingCharacter && (
-        <span> &ldquo;{offendingCharacter}&rdquo; makes each text hold 70 characters instead of 160.</span>
-      )}
-    </div>
-  );
-}
-
-const FIELD_NAMES: Record<string, string> = {
-  firstName: 'Guest’s first name',
-  lastName: 'Guest’s last name',
-  locationName: 'Property name',
-  reviewLink: 'Review link',
-  question: 'Check-in question',
-};
-
-/**
- * Plain buttons for the details ReviewSail fills in, rather than a list of
- * {codeWords} to type. Each puts its code word where the cursor is.
- */
-function InsertFields({ field, name, tokens, value, setValue }: {
-  field: React.RefObject<HTMLTextAreaElement | null>; name: string; tokens: string[]; value: string; setValue: (next: string) => void;
-}) {
-  const insert = (token: string) => {
-    const el = field.current;
-    const text = `{${token}}`;
-    const start = el?.selectionStart ?? value.length;
-    const end = el?.selectionEnd ?? value.length;
-    setValue(value.slice(0, start) + text + value.slice(end));
-    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(start + text.length, start + text.length); });
-  };
-  return (
-    <div role="group" aria-label={`Add to ${name}`} className="mt-1 flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] text-ink-faint">Add:</span>
-      {tokens.map(token => (
-        <button key={token} type="button" onClick={() => insert(token)}
-          className="rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-ink-muted hover:border-brand-500 hover:text-brand-700 pointer-coarse:min-h-11">
-          {FIELD_NAMES[token]}
-        </button>
-      ))}
     </div>
   );
 }
