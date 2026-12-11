@@ -84,7 +84,7 @@ function SummaryEmail() {
           </div>
         )}
       </div>
-      <Switch checked={enabled} onChange={(next) => void change(next)} labelledBy={`${id}-title`} describedBy={`${id}-what`} />
+      <Switch checked={enabled} onChange={(next) => void change(next)} labelledBy={`${id}-title`} describedBy={`${id}-what`} className="mt-0.5" />
     </section>
   );
 }

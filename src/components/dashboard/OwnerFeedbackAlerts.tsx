@@ -71,7 +71,7 @@ function OwnerAlertsForUser({ userId }: { userId: string }) {
         <p id={`${id}-what`} className="mt-0.5 text-sm text-ink-muted">An email right away when a guest reports a problem or rates their stay <span className="whitespace-nowrap">1–3 stars</span>, so you can act fast.</p>
       </div>
       {state ? <Switch checked={state.enabled} onChange={() => { void toggle(); }} labelledBy={`${id}-title`} describedBy={`${id}-what`}
-        busy={saving} disabled={query.isError || (!state.enabled && !state.email)} /> : null}
+        busy={saving} disabled={query.isError || (!state.enabled && !state.email)} className="mt-0.5" /> : null}
     </div>
     {query.fetchStatus === 'paused' ? <p role="alert" className="text-sm text-critical">You’re offline, so we can’t check problem alerts.</p> : null}
     {query.isPending ? <p role="status" className="text-sm text-ink-muted">Checking problem alerts…</p> : null}

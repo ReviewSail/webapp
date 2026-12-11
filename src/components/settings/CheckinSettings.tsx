@@ -3,6 +3,7 @@ import { CHECKIN_WORDING, fillCheckin } from '../../../supabase/functions/proces
 import { browserTimezone } from '../../lib/timezones';
 import { differenceFromYou, placeName } from '../../lib/propertyTime';
 import { Notice } from '../ui/Notice';
+import { Switch } from '../ui/Switch';
 
 export type ScheduleMode = 'legacy' | 'both' | 'arrival' | 'day2';
 // Named by when each message goes, the way a host thinks of the stay.
@@ -131,13 +132,7 @@ export function CheckinSettings(p: Props) {
       {/* A switch, like Email and Text messages in the same settings. */}
       <div className="flex items-center justify-between gap-3">
         <span id={`${id}-on`} className="font-semibold">Guest check-ins</span>
-        <button
-          type="button" role="switch" aria-checked={p.enabled} aria-labelledby={`${id}-on`}
-          onClick={() => p.setEnabled(!p.enabled)}
-          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors after:absolute after:-inset-3 ${p.enabled ? 'bg-brand-600' : 'bg-line'}`}
-        >
-          <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-card shadow-sm transition-transform ${p.enabled ? 'translate-x-4' : ''}`} />
-        </button>
+        <Switch checked={p.enabled} onChange={p.setEnabled} labelledBy={`${id}-on`} />
       </div>
       {!p.enabled && <p className="text-sm text-ink-muted">Guests get no message during their stay.</p>}
       {p.enabled && (
