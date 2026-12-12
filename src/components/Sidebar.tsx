@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useReviewSail } from '../context/ReviewSailContext';
 import { isAdmin } from '../lib/roles';
 import { SailMark } from './brand/SailMark';
+import { AppFeedbackButton } from './AppFeedbackButton';
 
 /**
  * Which build is running, always in view: the version, then the day and time
@@ -136,14 +137,19 @@ export function Sidebar({ onNavigate }: SidebarProps) {
           the two forms disagree on a null role, and this one errs toward hiding
           a door rather than showing one that might not open. The account menu
           in Layout uses the same test. */}
-      {isAdmin(role) && (
-        <div className="shrink-0 border-t border-white/10 px-2 py-2">
+      <div className="shrink-0 space-y-2 border-t border-white/10 px-2 py-3">
+        {/* Everyone gets this, staff included: whoever is testing the app
+            should be able to say what went wrong from wherever they are. */}
+        <div className="px-1">
+          <AppFeedbackButton />
+        </div>
+        {isAdmin(role) && (
           <NavItem
             item={{ name: 'Settings', href: '/settings', icon: Settings }}
             onNavigate={onNavigate}
           />
-        </div>
-      )}
+        )}
+      </div>
 
       <BuildStamp />
     </div>
