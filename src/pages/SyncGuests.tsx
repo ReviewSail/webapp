@@ -32,7 +32,7 @@ import {
   type ReservationSource,
 } from '../lib/csvImport';
 import { guestFormError } from '../lib/guestForm';
-import { localToday } from '../lib/stayDates';
+import { phoneExample } from '../lib/phoneExample';
 import { propertyToday } from '../lib/timezones';
 import { AIRBNB_KEPT, isAirbnbStay, looksLikeAirbnb } from '../lib/airbnb';
 import { takesSite, type BookingSite } from '../lib/bookingSites';
@@ -91,7 +91,9 @@ export default function SyncGuests() {
     lastName: '',
     email: '',
     phone: '',
-    checkoutDate: localToday(),
+    // Chosen by the host, like the source: a guessed today sends "How was your
+    // stay?" today to a guest who may not have arrived yet.
+    checkoutDate: '',
     checkinDate: '', expectedArrival: '',
     // Chosen by the host every time: a guessed Direct is how Airbnb stays slip in.
     source: '' as ReservationSource | '',
@@ -169,7 +171,7 @@ export default function SyncGuests() {
             lastName: '',
             email: '',
             phone: '',
-            checkoutDate: localToday(),
+            checkoutDate: '',
             checkinDate: '', expectedArrival: '',
             // Keep the source: an owner adding walk-ins is adding several.
             source: formData.source,
@@ -250,7 +252,7 @@ export default function SyncGuests() {
             type="tel"
             value={formData.phone}
             onChange={e => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-            placeholder="+1 555-0100"
+            placeholder={phoneExample(activeLocation?.timezone)}
             className={fieldClass}
             disabled={!activeLocationId}
           />

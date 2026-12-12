@@ -32,8 +32,15 @@ describe('zoneChoices', () => {
   });
   it('names each choice by its time and the places on it', () => {
     const [eastern] = zoneChoices('US', december);
-    expect(eastern.label).toMatch(/^Eastern Time \(New York, Detroit, Louisville and other places\)$/);
+    expect(eastern.label).toBe('Eastern Time (New York, Miami, Atlanta)');
     expect(zoneChoices('AU', december).some(choice => /Sydney/.test(choice.label))).toBe(true);
+  });
+  it('names the big cities a host knows, not the time zone database’s small towns', () => {
+    const us = zoneChoices('US', december).map(choice => choice.label);
+    expect(us).toContain('Central Time (Chicago, Dallas, Houston)');
+    expect(us.join(' ')).not.toMatch(/Tell City|Knox|Louisville|Menominee/);
+    expect(zoneChoices('ES', december)[1].label).toBe('Western European Time (Canary Islands)');
+    expect(zoneChoices('BR', december).map(choice => choice.label)).toContain('Brasilia Standard Time (São Paulo, Rio de Janeiro, Brasília)');
   });
 });
 

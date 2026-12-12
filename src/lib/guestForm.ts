@@ -34,7 +34,10 @@ export function guestFormError(values: GuestFormValues, today: Date = new Date()
     raw: {},
   }, today);
   const blocker = issues.find(issue => issue.level === 'error');
-  if (blocker) return blocker.message;
+  // In the form's own order, so the first problem shown is the highest one. A
+  // date picker can't hold an unreadable date, only an empty one: say that.
+  if (blocker) return !values.checkoutDate && blocker.message === 'Missing or unreadable check-out date'
+    ? 'Choose the check-out date.' : blocker.message;
   if (!values.source) return 'Choose where this guest booked.';
   return null;
 }

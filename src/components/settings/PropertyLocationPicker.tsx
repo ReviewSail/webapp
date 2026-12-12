@@ -14,6 +14,12 @@ type Props = {
   now?: Date;
   labelClassName?: string;
   selectClassName?: string;
+  /** Marks whichever question is still unanswered, for a save that was refused. */
+  invalid?: boolean;
+  /** The refusal's message, read out with the question it is about. */
+  errorId?: string;
+  /** Asks in plain grey rather than as a warning: in setup nothing is wrong yet. */
+  quietPrompt?: boolean;
 };
 
 const defaultLabel = 'block text-xs font-bold text-ink mb-1';
@@ -25,7 +31,7 @@ const defaultSelect = 'w-full rounded-xl border-line shadow-sm focus:border-bran
  * question. Nothing is taken from the host's own device, which may be
  * anywhere.
  */
-export function PropertyLocationPicker({ timezone, onChange, onPendingChange, deviceZone = browserTimezone(), now = new Date(), labelClassName = defaultLabel, selectClassName = defaultSelect }: Props) {
+export function PropertyLocationPicker({ timezone, onChange, onPendingChange, deviceZone = browserTimezone(), now = new Date(), labelClassName = defaultLabel, selectClassName = defaultSelect, invalid = false, errorId, quietPrompt = false }: Props) {
   const id = useId();
   const [country, setCountry] = useState(() => countryOfZone(timezone) ?? '');
   // A different property, or a zone saved elsewhere, shows its own country.
@@ -48,12 +54,14 @@ export function PropertyLocationPicker({ timezone, onChange, onPendingChange, de
     : country ? 'Choose the time zone the property is in.'
     : 'Choose the country, so messages go out on the property’s local time.';
 
+  const describedBy = [`${id}-status`, invalid ? errorId : null].filter(Boolean).join(' ');
   return (
     <div className="space-y-3">
       <div>
         <label htmlFor={`${id}-country`} className={labelClassName}>Country</label>
         <select id={`${id}-country`} value={country} onChange={event => pickCountry(event.target.value)}
-          aria-describedby={`${id}-status`} className={selectClassName}>
+          aria-invalid={invalid && !country ? true : undefined}
+          aria-describedby={invalid && !country ? describedBy : `${id}-status`} className={selectClassName}>
           <option value="" disabled>Choose a country</option>
           {COUNTRIES.map(each => <option key={each.code} value={each.code}>{each.name}</option>)}
         </select>
@@ -62,7 +70,8 @@ export function PropertyLocationPicker({ timezone, onChange, onPendingChange, de
         <div>
           <label htmlFor={`${id}-zone`} className={labelClassName}>Time zone</label>
           <select id={`${id}-zone`} value={chosen ?? ''} onChange={event => event.target.value && onChange(event.target.value)}
-            aria-describedby={`${id}-status`} className={selectClassName}>
+            aria-invalid={invalid && pending ? true : undefined}
+            aria-describedby={invalid && pending ? describedBy : `${id}-status`} className={selectClassName}>
             <option value="" disabled>Choose the time zone</option>
             {choices.map(choice => (
               <option key={choice.zone} value={choice.zone}>{choice.label} · {localTime(choice.zone, now)} now</option>
@@ -70,7 +79,7 @@ export function PropertyLocationPicker({ timezone, onChange, onPendingChange, de
           </select>
         </div>
       )}
-      <p id={`${id}-status`} aria-live="polite" className={chosen ? 'text-xs text-ink-muted' : 'text-xs font-medium text-caution'}>{status}</p>
+      <p id={`${id}-status`} aria-live="polite" className={chosen || quietPrompt ? 'text-xs text-ink-muted' : 'text-xs font-medium text-caution'}>{status}</p>
     </div>
   );
 }

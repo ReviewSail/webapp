@@ -105,15 +105,16 @@ export default function Guests() {
   });
 
   const timezone = activeLocation?.timezone || undefined;
+  const testLabel = <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-xs font-medium text-ink-muted">Your test</span>;
   const rows = filteredCustomers.map(customer => {
     const request = customerRequestMap.get(customer.id);
+    const stay = request ? orders.find(order => order.id === request.orderId) : undefined;
     return {
       customer, request,
       name: guestDisplayName(customer, request?.origin),
-      status: request ? (() => {
-        const stay = orders.find(order => order.id === request.orderId);
-        return guestStatus(request, messageEvents, feedbacks, stay?.source, stay?.status);
-      })() : null,
+      // "Email me a test" lands here as a guest named Test Send; say it's the host's own.
+      test: stay?.source === 'reviewsail_test',
+      status: request ? guestStatus(request, messageEvents, feedbacks, stay?.source, stay?.status) : null,
     };
   // Most recent activity first; guests with none yet go last.
   }).sort((a, b) => (Date.parse(b.status?.lastActivity ?? '') || 0) - (Date.parse(a.status?.lastActivity ?? '') || 0));
@@ -160,12 +161,12 @@ export default function Guests() {
         <div className="overflow-hidden rounded-xl border border-line bg-card">
           {/* Phones and tablets: one tappable row per guest. */}
           <ul className="divide-y divide-line lg:hidden" aria-label="Guests">
-            {rows.map(({ customer, request, name, status }) => (
+            {rows.map(({ customer, request, name, test, status }) => (
               <li key={customer.id}>
                 <button type="button" disabled={!request} onClick={() => request && handleOpenDrawer(request.id)}
                   className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left hover:bg-canvas disabled:cursor-default">
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium text-ink">{name}</span>
+                    <span className="block text-sm font-medium text-ink">{name}{test && testLabel}</span>
                     <span className="mt-1 block truncate text-xs text-ink-muted">{customer.email || customer.phone || 'No email or phone'}</span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
@@ -187,9 +188,9 @@ export default function Guests() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map(({ customer, request, name, status }) => (
+              {rows.map(({ customer, request, name, test, status }) => (
                 <tr key={customer.id} className="hover:bg-canvas/50">
-                  <td className="whitespace-nowrap px-5 py-4 text-sm font-medium text-ink">{name}</td>
+                  <td className="whitespace-nowrap px-5 py-4 text-sm font-medium text-ink">{name}{test && testLabel}</td>
                   <td className="px-5 py-4">
                     <div className="space-y-1 text-xs text-ink-muted">
                       {customer.email && <div className="flex items-center gap-1.5"><Mail className="h-3 w-3" aria-hidden="true" /><span>{customer.email}</span></div>}

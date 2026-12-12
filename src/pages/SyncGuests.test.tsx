@@ -14,7 +14,7 @@ const render = (ui: React.ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryR
 const addCustomer = vi.fn();
 const addOrder = vi.fn();
 const addReviewRequest = vi.fn();
-const property = vi.hoisted(() => ({ midstayEnabled: true as boolean, bookingSites: null as string[] | null }));
+const property = vi.hoisted(() => ({ midstayEnabled: true as boolean, bookingSites: null as string[] | null, timezone: 'UTC' }));
 const auth = vi.hoisted(() => ({ role: 'admin' as 'admin' | 'staff' }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: auth.role }) }));
 
@@ -24,7 +24,7 @@ vi.mock('../context/ReviewSailContext', () => ({
     addOrder,
     addReviewRequest,
     activeLocationId: 'loc-1',
-    locations: [{ id: 'loc-1', name: 'Sea View Hotel', timezone: 'UTC', midstayEnabled: property.midstayEnabled, checkinSchedule: 'arrival', guestLinkCode: 'a1b2c3d4e5f60718', bookingSites: property.bookingSites }],
+    locations: [{ id: 'loc-1', name: 'Sea View Hotel', timezone: property.timezone, midstayEnabled: property.midstayEnabled, checkinSchedule: 'arrival', guestLinkCode: 'a1b2c3d4e5f60718', bookingSites: property.bookingSites }],
     resetGuestLink: vi.fn(),
     // Consumed by the embedded CSV wizard.
     bulkImport: vi.fn(),
@@ -40,6 +40,7 @@ beforeEach(() => {
   localStorage.clear();
   property.midstayEnabled = true;
   property.bookingSites = null;
+  property.timezone = 'UTC';
   auth.role = 'admin';
   addCustomer.mockResolvedValue({ id: 'cust-1', firstName: 'Ada', lastName: 'Lovelace' });
   addOrder.mockResolvedValue({ id: 'order-1' });
@@ -112,6 +113,7 @@ describe('the manual add-guest form', () => {
     setField('John', 'Ada');
     setField('Smith', 'Lovelace');
     setField('guest@example.com', 'ada@example.com');
+    fill(/Check-out date/, '2099-01-10');
     fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'airbnb' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add guest' }));
 
@@ -126,6 +128,7 @@ describe('the manual add-guest form', () => {
     setField('John', 'Ada');
     setField('Smith', 'Lovelace');
     setField('guest@example.com', 'ada@example.com');
+    fill(/Check-out date/, '2099-01-10');
     fireEvent.click(screen.getByRole('button', { name: 'Add guest' }));
 
     expect(await screen.findByText('Choose where this guest booked.')).toBeVisible();
@@ -146,6 +149,7 @@ describe('the manual add-guest form', () => {
     setField('John', 'Ada');
     setField('Smith', 'Lovelace');
     setField('guest@example.com', 'ada@example.com');
+    fill(/Check-out date/, '2099-01-10');
     fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'direct' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add guest' }));
 
@@ -171,7 +175,7 @@ describe('the manual add-guest form', () => {
 
     setField('John', 'Ada');
     setField('Smith', 'Lovelace');
-    setField('+1 555-0100', '+1 555');
+    fill(/Phone/, '+1 555');
     fireEvent.click(screen.getByRole('button', { name: 'Add guest' }));
 
     expect(await screen.findByText(/too short/i)).toBeInTheDocument();
@@ -210,6 +214,7 @@ describe('the manual add-guest form', () => {
     setField('John', 'Ada');
     setField('Smith', 'Lovelace');
     setField('guest@example.com', 'ada@example.com');
+    fill(/Check-out date/, '2099-01-10');
     fireEvent.change(screen.getByLabelText(/Reservation Source/i), { target: { value: 'booking_com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add guest' }));
 
@@ -254,16 +259,30 @@ describe('the default checkout date', () => {
     vi.unstubAllEnvs();
   });
 
-  it.each([
-    ['America/New_York', '2026-12-08T02:00:00Z', '2026-12-07'],
-    ['Europe/Stockholm', '2026-12-07T23:30:00Z', '2026-12-08'],
-  ])('is today on the host\'s calendar in %s', (zone, instant, today) => {
-    vi.stubEnv('TZ', zone);
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(instant));
-    const { container } = render(<SyncGuests />);
+  it('is left for the host to choose, so a guest is never asked about their stay by mistake today', () => {
+    render(<SyncGuests />);
+    expect(screen.getByLabelText(/Check-out date/)).toHaveValue('');
+  });
+  it('is required before the guest is added', async () => {
+    render(<SyncGuests />);
+    setField('John', 'Ada');
+    setField('Smith', 'Lovelace');
+    fill(/Email/, 'ada@example.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Add guest' }));
+    expect(await screen.findByText('Choose the check-out date.')).toBeInTheDocument();
+    expect(addCustomer).not.toHaveBeenCalled();
+  });
+});
 
-    expect(container.querySelector(`input[type="date"][value="${today}"]`)).not.toBeNull();
+describe('the phone example', () => {
+  it('is written for the property’s country', () => {
+    property.timezone = 'Europe/Stockholm';
+    render(<SyncGuests />);
+    expect(screen.getByLabelText(/Phone/)).toHaveAttribute('placeholder', '+46 70 123 45 67');
+  });
+  it('asks for the country code when the country is not known', () => {
+    render(<SyncGuests />);
+    expect(screen.getByLabelText(/Phone/)).toHaveAttribute('placeholder', '+ country code and number');
   });
 });
 

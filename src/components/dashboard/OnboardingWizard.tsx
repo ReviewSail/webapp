@@ -21,7 +21,7 @@ import { BookingSitesField } from '../settings/BookingSitesField';
 import { takesSite, type BookingSite } from '../../lib/bookingSites';
 import { startPlanLabel } from '../../lib/plan';
 
-const STEPS = ['Property', 'Google link', 'Check-ins', 'Try it', 'Bookings'];
+const STEPS = ['Property', 'Guest links', 'Check-ins', 'Try it', 'Bookings'];
 const progressKey = (id: string) => `reviewsail:setup:v1:${id}`;
 
 function initialStep(location: Location): number {
@@ -78,7 +78,12 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
   const [sites, setSites] = useState<BookingSite[] | null>(location.bookingSites ?? null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // Which field a refused save is about: its message sits beside it, and the cursor goes there.
+  const [errorField, setErrorField] = useState<'name' | 'country' | 'google' | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const googleInput = useRef<HTMLInputElement>(null);
+  const placePicker = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const previousStep = useRef(step);
@@ -90,18 +95,37 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
   const moveTo = (next: number) => {
     if (!mounted.current) return;
     setError('');
+    setErrorField(null);
     setStep(next);
     try { localStorage.setItem(progressKey(location.id), String(next)); } catch { /* Saved property fields still allow resuming. */ }
+  };
+  const refuse = (field: 'name' | 'country' | 'google', message: string) => {
+    setError(message);
+    setErrorField(field);
+    if (field === 'name') nameInput.current?.focus();
+    else if (field === 'google') googleInput.current?.focus();
+    else {
+      // The time zone question, when the country is chosen but has several clocks.
+      const [country, zone] = Array.from(placePicker.current?.querySelectorAll('select') ?? []);
+      (zonePending && zone ? zone : country)?.focus();
+    }
+  };
+  // Typing into the field a message is about answers it.
+  const answered = (field: 'name' | 'country' | 'google') => {
+    if (errorField !== field) return;
+    setError('');
+    setErrorField(null);
   };
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    if (step === 1 && !name.trim()) { setError('Enter the property name your guests will recognise.'); return; }
-    if (step === 1 && zonePending) { setError('Choose the time zone the property is in.'); return; }
-    if (step === 1 && !countryOfZone(timezone)) { setError('Choose the country the property is in.'); return; }
-    if (step === 2 && assessment.kind === 'invalid') { setError('Enter a valid Google review link or Place ID.'); return; }
+    if (step === 1 && !name.trim()) { refuse('name', 'Enter the property name your guests will recognise.'); return; }
+    if (step === 1 && zonePending) { refuse('country', 'Choose the time zone the property is in.'); return; }
+    if (step === 1 && !countryOfZone(timezone)) { refuse('country', 'Choose the country the property is in.'); return; }
+    if (step === 2 && assessment.kind === 'invalid') { refuse('google', 'Enter a valid Google review link or Place ID.'); return; }
     setSaving(true);
     setError('');
+    setErrorField(null);
     try {
       if (step === 1) {
         // Arrival time is asked with the check-ins, on step 3.
@@ -180,15 +204,16 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
       if (mounted.current) setError(err instanceof Error ? err.message : 'Couldn’t start checkout. Please try again.');
     } finally { if (mounted.current) setSaving(false); }
   };
-  const inputClass = 'w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-faint';
+  const inputClass = 'w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-faint aria-[invalid=true]:border-critical';
   const labels = [
     ['Make it feel like you', 'Use the property name your guests will recognise.'],
-    ['Your Google review link', 'Every guest gets a button to review you on Google. You can add it later.'],
+    ['Your guest links', 'A button for guests to review you on Google, and a code to print for your property. You can add the Google link later.'],
     ['Check in with guests during their stay', 'A short message while they’re there catches problems early.'],
     ['See what your guests get', 'Get the message yourself and tap through it, like a guest would.'],
     ['How will you add bookings?', 'Add each booking before the guest arrives. ReviewSail does the rest.'],
   ];
   const hasGoogleLink = !['empty', 'invalid'].includes(assessment.kind);
+  const errorNote = error ? <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p> : null;
   return (
     <section className="max-w-[660px] overflow-hidden rounded-xl border border-line bg-card" aria-label="Property setup">
       {/* One line and a bar rather than five labels, which read as tabs. */}
@@ -206,10 +231,16 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
           {step === 1 && <>
             <div className="space-y-1.5">
               <label htmlFor="onboarding-name" className="block text-sm font-medium text-ink">Property name</label>
-              <input id="onboarding-name" value={name} onChange={event => setName(event.target.value)} placeholder="The Harbour Inn" autoComplete="organization" aria-invalid={!!error} aria-describedby={error ? 'setup-error' : undefined} className={inputClass} />
+              <input ref={nameInput} id="onboarding-name" value={name} onChange={event => { setName(event.target.value); answered('name'); }} placeholder="The Harbour Inn" autoComplete="organization" aria-invalid={errorField === 'name' || undefined} aria-describedby={errorField === 'name' ? 'setup-error' : undefined} className={inputClass} />
+              {errorField === 'name' && errorNote}
             </div>
-            <PropertyLocationPicker timezone={timezone} onChange={setTimezone} onPendingChange={setZonePending}
-              labelClassName="block text-sm font-medium text-ink mb-1.5" selectClassName={inputClass} />
+            {/* A pick in either select answers the message; changes bubble up to here. */}
+            <div ref={placePicker} className="space-y-1.5" onChange={() => answered('country')}>
+              <PropertyLocationPicker timezone={timezone} onChange={setTimezone} onPendingChange={setZonePending}
+                invalid={errorField === 'country'} errorId="setup-error" quietPrompt
+                labelClassName="block text-sm font-medium text-ink mb-1.5" selectClassName={inputClass} />
+              {errorField === 'country' && errorNote}
+            </div>
             <BookingSitesField sites={sites} onChange={setSites} />
             <PropertyPhotoField property={{ id: location.id, name: name.trim() || 'Your property', photoUrl: location.photoUrl }} />
             {/* Shown to guests on the help page and used as the reply address on their emails. */}
@@ -229,7 +260,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             </div>}
           </>}
           {step === 2 && <>
-            <div className="space-y-1.5"><label htmlFor="onboarding-google" className="block text-sm font-medium text-ink">Google review link (optional)</label><input id="onboarding-google" value={googleUrl} onChange={event => setGoogleUrl(event.target.value)} placeholder="https://g.page/r/…/review" className={inputClass} aria-invalid={assessment.kind === 'invalid' || !!error} aria-describedby={error ? 'setup-error' : undefined} /></div>
+            <div className="space-y-1.5"><label htmlFor="onboarding-google" className="block text-sm font-medium text-ink">Google review link (optional)</label><input ref={googleInput} id="onboarding-google" value={googleUrl} onChange={event => { setGoogleUrl(event.target.value); answered('google'); }} placeholder="https://g.page/r/…/review" className={inputClass} aria-invalid={assessment.kind === 'invalid' || errorField === 'google' || undefined} aria-describedby={errorField === 'google' ? 'setup-error' : undefined} />{errorField === 'google' && errorNote}</div>
             {googleUrl.trim() && assessment.message && <p className={cn('text-sm', assessment.opensReviewComposer ? 'text-positive' : assessment.kind === 'invalid' ? 'text-critical' : 'text-ink-muted')}>{assessment.message}</p>}
             {assessment.normalized && !['empty', 'invalid'].includes(assessment.kind) && <a href={assessment.normalized} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">Preview what guests see <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>}
             <details className="text-sm text-ink-muted"><summary className="cursor-pointer font-medium text-ink pointer-coarse:py-3">How to get this link</summary><div className="mt-3 rounded-xl border border-line bg-canvas p-4 leading-relaxed"><ReviewLinkSteps /></div></details>
@@ -245,7 +276,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
           {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} takesAirbnb={takesSite(sites, 'airbnb')} checkin={enabled ? checkinSummary(mode, arrival, timezone) : null} googleReminder={hasGoogleLink} inputClass={inputClass} />}
           {step === 5 && !paid && <p className="text-sm text-ink">{subscriptionStatus === 'canceled' ? 'Nothing goes to guests until you restart your plan.' : 'Nothing goes to guests until your free trial starts. No card needed.'} You can add bookings first.</p>}
-          {error && <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
+          {step === 4 && saving && !testSent && <p aria-live="polite" className="text-sm text-ink-muted">Sending now. It can take up to 10 seconds.</p>}
+          {!errorField && errorNote}
           <div role="group" aria-label={step === 5 ? 'Finish setup' : 'Next step'} className="flex flex-wrap items-center gap-3 pt-1">
             {step < 4 ? <Button type="submit" size="lg" loading={saving} icon={ArrowRight}>Save and continue</Button>
               : step === 5 ? (paid

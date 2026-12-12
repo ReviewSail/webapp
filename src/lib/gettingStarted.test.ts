@@ -7,16 +7,16 @@ const stay = (id: string, locationId = 'a', source: string | null = 'csv'): Orde
   ({ id, locationId, customerId: 'guest', checkoutDate: '2026-12-07', status: 'completed', source });
 
 describe('the getting-started list', () => {
-  it('lists the six steps in order, none done for a new property', () => {
+  it('lists the seven steps in order, none done for a new property', () => {
     const list = gettingStarted({ location, orders: [], paid: false });
     expect(list.map(item => [item.key, item.done])).toEqual([
-      ['google', false], ['photo', false], ['test', false], ['guests', false], ['booking', false], ['plan', false],
+      ['setup', false], ['google', false], ['photo', false], ['test', false], ['guests', false], ['booking', false], ['plan', false],
     ]);
     expect(list.find(item => item.key === 'booking')!.label).toBe('Let Booking.com deliver your messages');
   });
   it('ticks each step off from what has actually happened at this property', () => {
     const list = gettingStarted({
-      location: { ...location, googlePlaceUrl: 'https://g.page/r/example/review', photoPath: 'a/house.jpg', bookingComReady: true },
+      location: { ...location, onboardingComplete: true, googlePlaceUrl: 'https://g.page/r/example/review', photoPath: 'a/house.jpg', bookingComReady: true },
       orders: [stay('t', 'a', 'reviewsail_test'), stay('g')], paid: true,
     });
     expect(list.every(item => item.done)).toBe(true);
@@ -31,7 +31,11 @@ describe('the getting-started list', () => {
     expect(keys(null)).toContain('booking');
     expect(keys(['booking_com', 'airbnb'])).toContain('booking');
     expect(keys(['direct', 'airbnb'])).not.toContain('booking');
-    expect(keys(['direct'])).toEqual(['google', 'photo', 'test', 'guests', 'plan']);
+    expect(keys(['direct'])).toEqual(['setup', 'google', 'photo', 'test', 'guests', 'plan']);
+  });
+  it('counts the setup the host just finished', () => {
+    const list = gettingStarted({ location: { ...location, onboardingComplete: true }, orders: [], paid: false });
+    expect(list[0]).toEqual({ key: 'setup', label: 'Set up your property', done: true });
   });
   it('does not tick a Google link that would not open the review page', () => {
     const list = gettingStarted({ location: { ...location, googlePlaceUrl: 'not a link' }, orders: [], paid: false });

@@ -50,12 +50,12 @@ describe('overview account states', () => {
     fixture.state.locations[0].onboardingComplete = true;
     fixture.state.locations[0].googlePlaceUrl = 'https://g.page/r/example/review'; show();
     expect(screen.getByRole('heading', { name: 'Getting started' })).toBeVisible();
-    expect(screen.getByText('1 of 6 done')).toBeVisible();
+    expect(screen.getByText('2 of 7 done')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Email me a test' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Add guests' })).toHaveAttribute('href', '/import');
     // One place to subscribe: the list's last step, not a second prompt below it.
     expect(screen.getAllByText('Start your free trial')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'See price' })).toHaveAttribute('href', '/settings?tab=billing');
+    expect(screen.getByRole('link', { name: 'Start trial' })).toHaveAttribute('href', '/settings?tab=billing');
     expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
     expect(screen.queryByText('Ready for automated invites?')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Add link' })).not.toBeInTheDocument();

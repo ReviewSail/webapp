@@ -25,7 +25,7 @@ describe('property setup', () => {
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
     fireEvent.change(screen.getByLabelText('Your contact email'), {target:{value:'host@example.com'}});
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    await screen.findByRole('heading', { name: 'Your Google review link' });
+    await screen.findByRole('heading', { name: 'Your guest links' });
     expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail:'host@example.com', bookingSites: null });
     view.unmount(); mock.state.locations[0].name = 'Harbour Inn'; render(content());
     expect(screen.getByLabelText('Google review link (optional)')).toBeVisible();
@@ -215,6 +215,48 @@ describe('property setup', () => {
     expect(screen.getByLabelText('Your contact email')).toHaveAccessibleDescription(
       'Guests see this address when they need to reach you, and replies to your messages come here.');
   });
+  it('puts the cursor on a missing name, says why beside it, and clears it once typed', async () => {
+    render(content());
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    const name = screen.getByLabelText('Property name');
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('Enter the property name your guests will recognise.');
+    expect(screen.getByLabelText('Country')).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(name, { target: { value: 'Harbour Inn' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(name).not.toHaveAttribute('aria-invalid', 'true');
+  });
+  it('points at the country, not the name, when the country is missing', async () => {
+    mock.state.locations[0].timezone = 'UTC'; render(content());
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    const country = screen.getByLabelText('Country');
+    await waitFor(() => expect(country).toHaveFocus());
+    expect(country).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Property name')).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(country, { target: { value: 'SE' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+  it('asks for the country without a warning colour before the host has done anything', () => {
+    mock.state.locations[0].timezone = 'UTC'; render(content());
+    expect(screen.getByText('Choose the country, so messages go out on the property’s local time.')).not.toHaveClass('text-caution');
+  });
+  it('names the second step for both links on it', () => {
+    atStep('2'); render(content());
+    expect(screen.getByText('Step 2 of 5 · Guest links')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Your guest links' })).toBeVisible();
+  });
+  it('says the test can take a few seconds while it sends', async () => {
+    atTryIt();
+    let finish!: (outcome: { success: boolean }) => void;
+    mock.sendTest.mockImplementation(() => new Promise(done => { finish = done; }));
+    render(content());
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a test' }));
+    expect(await screen.findByText('Sending now. It can take up to 10 seconds.')).toBeVisible();
+    await act(async () => finish({ success: true }));
+    expect(screen.queryByText('Sending now. It can take up to 10 seconds.')).not.toBeInTheDocument();
+  });
   it('keeps a contact email the host saved before', () => {
     mock.state.locations[0].recoveryEmail = 'host@example.com'; render(content());
     expect(screen.getByLabelText('Your contact email')).toHaveValue('host@example.com');
@@ -252,7 +294,7 @@ describe('property setup', () => {
     expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '1');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    expect(await screen.findByText('Step 2 of 5 · Google link')).toBeVisible();
+    expect(await screen.findByText('Step 2 of 5 · Guest links')).toBeVisible();
     expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('aria-valuenow', '2');
   });
   it('keeps step 1 short: the check-in wording is shown once, with the check-ins', () => {
@@ -314,7 +356,7 @@ describe('problem alerts for a new host', () => {
     expect(box()).toBeChecked();
     expect(screen.getByText('Sent to owner@example.com, your sign-in email. You can turn this off in Settings, under Emails to you.')).toBeVisible();
     saveFirstStep();
-    await screen.findByRole('heading', { name: 'Your Google review link' });
+    await screen.findByRole('heading', { name: 'Your guest links' });
     expect(mock.rpc).toHaveBeenCalledWith('set_owner_alert_preference_v1', { p_enabled: true, p_account_id: 'acct-1' });
   });
 
@@ -322,7 +364,7 @@ describe('problem alerts for a new host', () => {
     render(content());
     fireEvent.click(box()!);
     saveFirstStep();
-    await screen.findByRole('heading', { name: 'Your Google review link' });
+    await screen.findByRole('heading', { name: 'Your guest links' });
     expect(mock.rpc).toHaveBeenCalledWith('set_owner_alert_preference_v1', { p_enabled: false, p_account_id: 'acct-1' });
   });
 
@@ -340,7 +382,7 @@ describe('problem alerts for a new host', () => {
     render(content());
     expect(box()).not.toBeInTheDocument();
     saveFirstStep();
-    await screen.findByRole('heading', { name: 'Your Google review link' });
+    await screen.findByRole('heading', { name: 'Your guest links' });
     expect(mock.rpc).not.toHaveBeenCalled();
   });
 });
