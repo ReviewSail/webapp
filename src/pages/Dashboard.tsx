@@ -14,10 +14,11 @@ import { OnboardingWizard } from '../components/dashboard/OnboardingWizard';
 import { ComingUp } from '../components/dashboard/ComingUp';
 import { GettingStarted } from '../components/dashboard/GettingStarted';
 import { gettingStarted } from '../lib/gettingStarted';
+import { billingView, trialEndingSoon, whenDaysLeft } from '../lib/billingView';
 
 export default function Dashboard() {
   const { role } = useAuth();
-  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, messageEvents, loading, dashboardLoading, dashboardError, refreshData } = useReviewSail();
+  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, cardOnFile, messageEvents, loading, dashboardLoading, dashboardError, refreshData } = useReviewSail();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [now, setNow] = useState(() => new Date());
@@ -57,6 +58,9 @@ export default function Dashboard() {
     : help ? `Also ${help} ${plural(help)} from your help page.`
     : earlier ? `Also ${earlier} ${plural(earlier)} from guests asked before these 30 days.` : null;
   const showSteps = steps.some(step => !step.done);
+  // In a free trial's last days, without a card Stripe knows of, sending stops when it ends.
+  const billing = billingView({ status: subscriptionStatus, currentPeriodEnd: currentPeriodEnd ?? null, cancelAtPeriodEnd: !!cancelAtPeriodEnd, now });
+  const trialEnds = admin && billing.kind === 'trial' && billing.daysLeft !== null && trialEndingSoon(billing, cardOnFile ?? null) ? whenDaysLeft(billing.daysLeft) : null;
   const attention = [
     ...(summary.unread > 0 ? [{ title: `${summary.unread} unread guest ${summary.unread === 1 ? 'message' : 'messages'}`, description: 'Guests wrote to you privately.', href: '/inbox', action: 'Read messages' }] : []),
     ...(ready && activeLoc.googlePlaceUrl?.trim() && !isUsableReviewUrl(activeLoc.googlePlaceUrl) ? [{ title: 'Your Google review link needs attention', description: 'Guests need a valid link to reach your review page.', href: admin ? '/settings?tab=locations' : '/inbox', action: admin ? 'Update review link' : 'Ask your administrator', adminOnlyAction: !admin }] : []),
@@ -64,6 +68,7 @@ export default function Dashboard() {
     ...(ready && !channelsEnabled ? [{ title: 'Email and text messages are off', description: 'Turn one on so guests get their messages.', href: '/settings?tab=locations', action: admin ? 'Open settings' : 'Ask your administrator', adminOnlyAction: !admin }] : []),
     ...(ready && channelsEnabled && summary.missingContact > 0 ? [{ title: `${summary.missingContact} ${summary.missingContact === 1 ? 'guest has' : 'guests have'} no email or phone yet`, description: 'Add their contact details so their message can go out.', href: '/guests?filter=contact', action: 'Check guests' }] : []),
     ...(admin && subscriptionStatus === 'past_due' ? [{ title: 'Your payment needs attention', description: 'Review billing to check whether automated sending can continue.', href: '/settings?tab=billing', action: 'Review billing' }] : []),
+    ...(trialEnds ? [{ title: `Your free trial ends ${trialEnds}`, description: 'Add a card so guests keep getting their messages.', href: '/settings?tab=billing', action: 'Add a card' }] : []),
   ];
   // One short line: is sending on, and when do messages go.
   const status = !ready ? 'Finish setup to get your property ready.'

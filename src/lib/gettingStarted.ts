@@ -24,6 +24,7 @@ export function gettingStarted({ location, orders, paid, canceled = false }: {
     ...(takesSite(location.bookingSites, 'booking_com')
       ? [{ key: 'booking' as const, label: 'Let Booking.com deliver your messages', done: !!location.bookingComReady }]
       : []),
-    { key: 'plan', label: canceled ? 'Restart Premium Pro' : 'Subscribe', done: paid },
+    // Only an account that never had a plan gets the free trial.
+    { key: 'plan', label: canceled ? 'Restart your plan' : 'Start your free trial', done: paid },
   ];
 }

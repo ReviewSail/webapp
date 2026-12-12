@@ -19,6 +19,7 @@ import { cn } from '../../lib/utils';
 import { BookingsStep, chosenChannelManager, initialBookingsChoice } from './BookingsStep';
 import { BookingSitesField } from '../settings/BookingSitesField';
 import { takesSite, type BookingSite } from '../../lib/bookingSites';
+import { startPlanLabel } from '../../lib/plan';
 
 const STEPS = ['Property', 'Google link', 'Check-ins', 'Try it', 'Bookings'];
 const progressKey = (id: string) => `reviewsail:setup:v1:${id}`;
@@ -237,13 +238,13 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>
             : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
           {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} takesAirbnb={takesSite(sites, 'airbnb')} checkins={enabled} googleReminder={hasGoogleLink} inputClass={inputClass} />}
-          {step === 5 && !paid && <p className="text-sm text-ink">Nothing goes to guests until you subscribe. You can add bookings first.</p>}
+          {step === 5 && !paid && <p className="text-sm text-ink">{subscriptionStatus === 'canceled' ? 'Nothing goes to guests until you restart your plan.' : 'Nothing goes to guests until your free trial starts. No card needed.'} You can add bookings first.</p>}
           {error && <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
           <div role="group" aria-label={step === 5 ? 'Finish setup' : 'Next step'} className="flex flex-wrap items-center gap-3 pt-1">
             {step < 4 ? <Button type="submit" size="lg" loading={saving} icon={ArrowRight}>Save and continue</Button>
               : step === 5 ? (paid
                 ? <Button type="button" size="lg" onClick={() => finish(true)} loading={saving} icon={ArrowRight}>Add my first booking</Button>
-                : <><Button type="button" size="lg" onClick={startPlan} loading={saving} icon={ArrowRight}>Subscribe</Button>
+                : <><Button type="button" size="lg" onClick={startPlan} loading={saving} icon={ArrowRight}>{startPlanLabel(subscriptionStatus)}</Button>
                   <Button type="button" variant="secondary" onClick={() => finish(true)}>Add my first booking</Button></>)
               : testSent ? <Button type="button" size="lg" onClick={() => moveTo(5)} icon={ArrowRight}>Continue</Button>
               : <Button type="button" size="lg" onClick={sendTest} loading={saving} icon={Mail}>Email me a test</Button>}

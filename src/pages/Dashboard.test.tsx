@@ -54,7 +54,7 @@ describe('overview account states', () => {
     expect(screen.getByRole('button', { name: 'Email me a test' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Add guests' })).toHaveAttribute('href', '/import');
     // One place to subscribe: the list's last step, not a second prompt below it.
-    expect(screen.getAllByText('Subscribe')).toHaveLength(1);
+    expect(screen.getAllByText('Start your free trial')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'See price' })).toHaveAttribute('href', '/settings?tab=billing');
     expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
     expect(screen.queryByText('Ready for automated invites?')).not.toBeInTheDocument();
@@ -197,6 +197,38 @@ describe('overview once guests are going through', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Needs your attention' })).toBeVisible();
     expect(screen.queryByText('Current')).not.toBeInTheDocument();
+  });
+
+  it('reminds an administrator in the last 3 days of a free trial without a card', () => {
+    live();
+    // Local times, so the days left hold in any time zone the suite runs in.
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    const at = (day: number) => new Date(2026, 11, day, 12).toISOString();
+    Object.assign(fixture.state, { subscriptionStatus: 'trialing', currentPeriodEnd: at(11), cancelAtPeriodEnd: false, cardOnFile: false });
+    const view = show();
+    expect(screen.getByText('Your free trial ends in 2 days')).toBeVisible();
+    expect(screen.getByText('Add a card so guests keep getting their messages.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Add a card' })).toHaveAttribute('href', '/settings?tab=billing');
+    view.unmount();
+    // Not once a card is saved, not earlier in the trial, and not for staff.
+    fixture.state.cardOnFile = true;
+    show().unmount();
+    expect(screen.queryByText(/Your free trial ends/)).not.toBeInTheDocument();
+    Object.assign(fixture.state, { cardOnFile: null, currentPeriodEnd: at(20) });
+    show().unmount();
+    expect(screen.queryByText(/Your free trial ends/)).not.toBeInTheDocument();
+    Object.assign(fixture.state, { currentPeriodEnd: at(9) });
+    fixture.role = 'staff';
+    show();
+    expect(screen.queryByText(/Your free trial ends/)).not.toBeInTheDocument();
+  });
+
+  it("says a trial's last day is today", () => {
+    live();
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    Object.assign(fixture.state, { subscriptionStatus: 'trialing', currentPeriodEnd: new Date(2026, 11, 9, 23).toISOString(), cardOnFile: null });
+    show();
+    expect(screen.getByText('Your free trial ends today')).toBeVisible();
   });
 
   it('names a guest with no contact details in plain words', () => {
