@@ -11,12 +11,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 const MIGRATIONS = resolve(__dirname, '../../supabase/migrations');
 const MIGRATION = resolve(MIGRATIONS, '20261212132849_account_deletion_and_leaving.sql');
 const PREVIOUS_GATE = resolve(MIGRATIONS, '20261209220611_airbnb_bookings_spotted_automatically.sql');
+const PREVIOUS_ACCEPT = resolve(MIGRATIONS, '20261211182941_team_invites_need_plan.sql');
 
 const SCHEMA = `
   CREATE ROLE authenticated; CREATE ROLE anon; CREATE ROLE service_role;
   CREATE SCHEMA auth; CREATE SCHEMA private; CREATE SCHEMA cron;
   CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
     AS $$ SELECT nullif(current_setting('test.uid', true), '')::uuid $$;
+  CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE
+    AS $$ SELECT jsonb_build_object('email', nullif(current_setting('test.email', true), '')) $$;
   CREATE TABLE cron.jobs (name text PRIMARY KEY, schedule text, command text);
   CREATE FUNCTION cron.schedule(p_name text, p_schedule text, p_command text) RETURNS bigint
     LANGUAGE sql AS $$ INSERT INTO cron.jobs VALUES (p_name, p_schedule, p_command)
@@ -66,6 +69,14 @@ const SCHEMA = `
     status text DEFAULT 'completed', source text DEFAULT 'direct',
     checkin_date timestamptz, checkout_date timestamptz, expected_arrival time,
     created_at timestamptz DEFAULT now(), external_reference text
+  );
+
+  CREATE TABLE public.invitations (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    account_id uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
+    email text NOT NULL, role text NOT NULL DEFAULT 'staff', token text NOT NULL UNIQUE,
+    status text NOT NULL DEFAULT 'pending', expires_at timestamptz NOT NULL DEFAULT (now() + interval '7 days'),
+    accepted_at timestamptz
   );
 
   -- Production's guards, as they are today.
@@ -146,7 +157,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.exec(`RESET ROLE; TRUNCATE public.account_deletions, public.billing_checkout_attempts, public.digest_settings,
+  await db.exec(`RESET ROLE; TRUNCATE public.invitations, public.account_deletions, public.billing_checkout_attempts, public.digest_settings,
     public.orders, public.customers, public.locations, public.users, public.accounts CASCADE`);
   await db.query(`INSERT INTO public.accounts (id, name, subscription_status) VALUES
     ($1, 'Gransäng', 'inactive'), ($2, 'Elsewhere', 'active')`, [TEAM, OTHER]);
@@ -278,6 +289,19 @@ describe('leave_team', () => {
     expect(await count('SELECT count(*) AS n FROM public.users WHERE id IN ($1, $2)', [OWNER, STRANGER])).toBe(2);
   });
 
+  it('lets someone who left join a team again by invitation', async () => {
+    await as(CLEANER);
+    await db.query('SELECT public.leave_team()');
+    await db.query(`INSERT INTO public.invitations (account_id, email, role, token) VALUES ($1, 'cleaner@example.com', 'staff', 'tok-1')`, [OTHER]);
+    await db.query(`SELECT set_config('test.email', 'cleaner@example.com', false)`);
+    expect(await one(`SELECT public.accept_invitation('tok-1') AS v`)).toEqual({ v: { account_id: OTHER, role: 'staff' } });
+    expect(await one('SELECT account_id, role, email FROM public.users WHERE id = $1', [CLEANER]))
+      .toEqual({ account_id: OTHER, role: 'staff', email: 'cleaner@example.com' });
+    expect(await one(`SELECT status FROM public.invitations WHERE token = 'tok-1'`)).toEqual({ status: 'accepted' });
+    // Accepting the same link again changes nothing.
+    await expect(db.query(`SELECT public.accept_invitation('tok-1')`)).rejects.toThrow('invite_invalid');
+  });
+
   it('needs a signed-in member', async () => {
     await as('');
     expect(await fails('SELECT public.leave_team()')).toContain('not_authenticated');
@@ -373,6 +397,21 @@ describe('permissions', () => {
     expect(job.schedule).toBe('20 * * * *');
     expect(job.command).toContain('/functions/v1/delete-account');
     expect(job.command).toContain('private.cron_auth_header()');
+  });
+});
+
+describe('accept_invitation', () => {
+  it('is the previous version with only the no-membership case changed', () => {
+    const body = (file: string) => {
+      const sql = readFileSync(file, 'utf8');
+      const start = sql.indexOf('CREATE OR REPLACE FUNCTION public.accept_invitation');
+      return sql.slice(start, sql.indexOf('\n$$;', start));
+    };
+    const before = body(PREVIOUS_ACCEPT).replace(
+      "  IF v_old_account IS NULL THEN\n    RAISE EXCEPTION 'invite_invalid';\n  END IF;\n", '<NO MEMBERSHIP>\n');
+    const after = body(MIGRATION).replace(/ {2}-- Someone who left[\s\S]*?RETURN jsonb_build_object\([^\n]*\n {2}END IF;\n/, '<NO MEMBERSHIP>\n');
+    expect(before).toContain('<NO MEMBERSHIP>');
+    expect(after).toBe(before);
   });
 });
 
