@@ -9,7 +9,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const MIGRATIONS = resolve(__dirname, '../../supabase/migrations');
-const MIGRATION = resolve(MIGRATIONS, '20261212132849_account_deletion_and_leaving.sql');
+const MIGRATION = resolve(MIGRATIONS, '20261212134957_account_deletion_and_leaving.sql');
 const PREVIOUS_GATE = resolve(MIGRATIONS, '20261209220611_airbnb_bookings_spotted_automatically.sql');
 const PREVIOUS_ACCEPT = resolve(MIGRATIONS, '20261211182941_team_invites_need_plan.sql');
 
