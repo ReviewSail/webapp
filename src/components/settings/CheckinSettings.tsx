@@ -33,16 +33,20 @@ function displayTime(minutes: number) {
   return `${hours % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
 }
 
-export function previewStay(
-  mode: ScheduleMode,
-  arrival: string,
-  nights: number,
-  legacyDay: number,
-  legacyHour: number,
-  timezone = 'UTC',
-): PreviewEvent[] {
-  const [hour, minute] = arrival.split(':').map(Number);
-  const due = hour * 60 + minute + 120;
+/** "16:00" as minutes after midnight. */
+const minutesOf = (time: string) => {
+  const [hour, minute] = time.split(':').map(Number);
+  return hour * 60 + minute;
+};
+/** The arrival check-in is due two hours after the usual check-in time. */
+const arrivalDue = (arrival: string) => minutesOf(arrival) + 120;
+
+/**
+ * Whether the arrival-day check-in lands in quiet hours and waits for 9 AM the
+ * next day. Same rule as the database (public.message_send_is_due).
+ */
+export function arrivalWaitsForMorning(arrival: string, timezone = 'UTC'): boolean {
+  const due = arrivalDue(arrival);
   // In half-hour and quarter-hour zones the hourly worker runs off the local hour.
   const example = new Date();
   example.setUTCMinutes(0, 0, 0);
@@ -55,7 +59,28 @@ export function previewStay(
     /* A legacy property may still need a valid timezone. */
   }
   const nextRun = due + ((workerMinute - (due % 60) + 60) % 60);
-  const nextDay = nextRun >= 20 * 60;
+  return nextRun >= 20 * 60;
+}
+
+/** What a guest gets during a stay, in one line, for setup's "What each guest gets". */
+export function checkinSummary(mode: ScheduleMode, arrival: string, timezone = 'UTC'): string {
+  if (mode === 'legacy') return 'A check-in';
+  if (mode === 'day2') return 'A check-in the day after arrival';
+  const late = arrivalWaitsForMorning(arrival, timezone);
+  if (mode === 'arrival') return late ? 'A check-in, the morning after arrival' : 'A check-in on arrival day';
+  return late ? 'One check-in, the morning after arrival' : 'Two check-ins: arrival day and the next day';
+}
+
+export function previewStay(
+  mode: ScheduleMode,
+  arrival: string,
+  nights: number,
+  legacyDay: number,
+  legacyHour: number,
+  timezone = 'UTC',
+): PreviewEvent[] {
+  const due = arrivalDue(arrival);
+  const nextDay = arrivalWaitsForMorning(arrival, timezone);
   const arrivalDay = nextDay ? 1 : 0;
   const events: PreviewEvent[] = [];
   if (mode === 'legacy') {
@@ -117,7 +142,15 @@ export function CheckinSettings(p: Props) {
   const wording = p.checkinWording?.trim() || CHECKIN_WORDING;
   const message = (question: PreviewEvent['question']) =>
     `“${fillCheckin(wording, { firstName: 'Anna', locationName: p.locationName?.trim() || 'your property', question })}”`;
-  const oneNight = p.mode === 'both' ? ' One-night stays get only the arrival check-in.'
+  // A late check-in pushes the arrival message into quiet hours. Say so, or
+  // the example's single morning message looks like a mistake.
+  const late = (p.mode === 'both' || p.mode === 'arrival') && arrivalWaitsForMorning(p.arrival, p.timezone);
+  const lateNote = late
+    ? ` With a ${displayTime(minutesOf(p.arrival))} check-in, the arrival check-in would land in those hours, so ${
+      p.mode === 'both' ? 'guests get one check-in instead,' : 'it goes'} at 9 AM the next day. One-night stays get none.`
+    : '';
+  const oneNight = late ? lateNote
+    : p.mode === 'both' ? ' One-night stays get only the arrival check-in.'
     : p.mode === 'day2' ? ' One-night stays get no check-in.' : '';
   // The older schedule comes last and on its own row: it is the exception,
   // kept so a property that has it can see it ticked and come back to it.

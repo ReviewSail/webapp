@@ -23,7 +23,7 @@ describe('property setup', () => {
     expect(screen.getByLabelText('Country')).toHaveValue('US');
     expect(screen.getByLabelText('Time zone')).toHaveValue('America/Los_Angeles');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
-    fireEvent.change(screen.getByLabelText('Host contact email'), {target:{value:'host@example.com'}});
+    fireEvent.change(screen.getByLabelText('Your contact email'), {target:{value:'host@example.com'}});
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await screen.findByRole('heading', { name: 'Your Google review link' });
     expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail:'host@example.com', bookingSites: null });
@@ -130,6 +130,18 @@ describe('property setup', () => {
     expect(gets).toHaveTextContent('During the stayA check-in');
     expect(gets).toHaveTextContent('Next morningOne Google review reminder');
   });
+  it('promises the check-ins the chosen schedule sends', () => {
+    atBookings();
+    mock.state.locations[0] = { ...mock.state.locations[0], midstayEnabled: true, checkinSchedule: 'both', usualArrival: '16:00', timezone: 'Europe/Stockholm' };
+    render(content());
+    expect(screen.getByRole('region', { name: 'What each guest gets' })).toHaveTextContent('During the stayTwo check-ins: arrival day and the next day');
+  });
+  it('promises one morning check-in when a late arrival moves it', () => {
+    atBookings();
+    mock.state.locations[0] = { ...mock.state.locations[0], midstayEnabled: true, checkinSchedule: 'both', usualArrival: '19:00', timezone: 'Europe/Stockholm' };
+    render(content());
+    expect(screen.getByRole('region', { name: 'What each guest gets' })).toHaveTextContent('During the stayOne check-in, the morning after arrival');
+  });
   it('says in one line that nothing goes out before a plan, and keeps Back apart', () => {
     atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());
     expect(screen.getByText('Nothing goes to guests until your free trial starts. No card needed. You can add bookings first.')).toBeVisible();
@@ -193,14 +205,19 @@ describe('property setup', () => {
   it('asks only what step 1 needs: no arrival time, and the contact email filled in', async () => {
     render(content());
     expect(screen.queryByLabelText(/Usual arrival time/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Host contact email')).toHaveValue('owner@example.com');
+    expect(screen.getByLabelText('Your contact email')).toHaveValue('owner@example.com');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail: 'owner@example.com', bookingSites: null }));
   });
+  it('says who sees the contact email and where replies go', () => {
+    render(content());
+    expect(screen.getByLabelText('Your contact email')).toHaveAccessibleDescription(
+      'Guests see this address when they need to reach you, and replies to your messages come here.');
+  });
   it('keeps a contact email the host saved before', () => {
     mock.state.locations[0].recoveryEmail = 'host@example.com'; render(content());
-    expect(screen.getByLabelText('Host contact email')).toHaveValue('host@example.com');
+    expect(screen.getByLabelText('Your contact email')).toHaveValue('host@example.com');
   });
   it('tells a host without a plan that nothing goes out yet, and starts the plan from the last step', async () => {
     atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());

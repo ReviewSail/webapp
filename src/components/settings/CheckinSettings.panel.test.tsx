@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
 import { CheckinSettings, type ScheduleMode } from './CheckinSettings';
 
-function Panel(props: { on?: boolean; mode?: ScheduleMode; wording?: string; onEditWording?: () => void; legacyDay?: number; timezone?: string; deviceZone?: string }) {
+function Panel(props: { on?: boolean; mode?: ScheduleMode; arrival?: string; wording?: string; onEditWording?: () => void; legacyDay?: number; timezone?: string; deviceZone?: string }) {
   const [enabled, setEnabled] = useState(props.on ?? true);
   const [mode, setMode] = useState<ScheduleMode>(props.mode ?? 'both');
-  const [arrival, setArrival] = useState('16:00');
+  const [arrival, setArrival] = useState(props.arrival ?? '16:00');
   return <CheckinSettings enabled={enabled} setEnabled={setEnabled} mode={mode} setMode={setMode}
     arrival={arrival} setArrival={setArrival} timezone={props.timezone ?? 'America/New_York'} deviceZone={props.deviceZone ?? 'America/New_York'}
     legacyDay={props.legacyDay ?? 2} legacyHour={10}
@@ -114,4 +114,24 @@ it('turns check-ins on and off with a switch, like Email and Text messages', () 
   fireEvent.click(toggle);
   expect(screen.getByRole('switch', { name: 'Guest check-ins' })).toHaveAttribute('aria-checked', 'false');
   expect(screen.getByText('Guests get no message during their stay.')).toBeVisible();
+});
+
+it('says why a late check-in leaves one message, the next morning', () => {
+  render(<Panel mode="both" arrival="19:00" />);
+  expect(screen.getByText('Saturday, 9:00 AM')).toBeVisible();
+  expect(screen.getByText(/With a 7:00 PM check-in, the arrival check-in would land in those hours, so guests get one check-in instead, at 9 AM the next day\. One-night stays get none\./)).toBeVisible();
+  expect(screen.queryByText(/One-night stays get only the arrival check-in/)).not.toBeInTheDocument();
+});
+
+it('says a late arrival-day check-in waits for the morning', () => {
+  render(<Panel mode="arrival" arrival="19:00" />);
+  expect(screen.getByText(/With a 7:00 PM check-in, the arrival check-in would land in those hours, so it goes at 9 AM the next day\. One-night stays get none\./)).toBeVisible();
+});
+
+it('adds no late note when the check-in lands before 8 PM, or only the next day is chosen', () => {
+  const view = render(<Panel mode="both" arrival="16:00" />);
+  expect(screen.queryByText(/would land in those hours/)).not.toBeInTheDocument();
+  view.unmount();
+  render(<Panel mode="day2" arrival="19:00" />);
+  expect(screen.queryByText(/would land in those hours/)).not.toBeInTheDocument();
 });

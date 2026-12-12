@@ -1,4 +1,4 @@
-import { CheckinSettings, type ScheduleMode } from '../settings/CheckinSettings';
+import { CheckinSettings, checkinSummary, type ScheduleMode } from '../settings/CheckinSettings';
 import PropertyQrCard from '../import/PropertyQrCard';
 import { PropertyPhotoField } from '../settings/PropertyPhotoField';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -212,7 +212,13 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
               labelClassName="block text-sm font-medium text-ink mb-1.5" selectClassName={inputClass} />
             <BookingSitesField sites={sites} onChange={setSites} />
             <PropertyPhotoField property={{ id: location.id, name: name.trim() || 'Your property', photoUrl: location.photoUrl }} />
-            <label className="block text-sm font-medium">Host contact email<input required type="email" className={inputClass} value={contact} onChange={e=>setContact(e.target.value)} /></label>
+            {/* Shown to guests on the help page and used as the reply address on their emails. */}
+            <div className="space-y-1.5">
+              <label htmlFor="onboarding-contact" className="block text-sm font-medium text-ink">Your contact email</label>
+              <input id="onboarding-contact" required type="email" autoComplete="email" className={inputClass} value={contact}
+                onChange={e => setContact(e.target.value)} aria-describedby="onboarding-contact-note" />
+              <p id="onboarding-contact-note" className="text-xs text-ink-muted">Guests see this address when they need to reach you, and replies to your messages come here.</p>
+            </div>
             {offerAlerts && <div className="flex items-start gap-3">
               <input id="onboarding-alerts" type="checkbox" checked={alerts} onChange={e => setAlerts(e.target.checked)}
                 aria-describedby="onboarding-alerts-note" className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" />
@@ -237,7 +243,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
           {step === 4 && (testSent
             ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>
             : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
-          {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} takesAirbnb={takesSite(sites, 'airbnb')} checkins={enabled} googleReminder={hasGoogleLink} inputClass={inputClass} />}
+          {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} takesAirbnb={takesSite(sites, 'airbnb')} checkin={enabled ? checkinSummary(mode, arrival, timezone) : null} googleReminder={hasGoogleLink} inputClass={inputClass} />}
           {step === 5 && !paid && <p className="text-sm text-ink">{subscriptionStatus === 'canceled' ? 'Nothing goes to guests until you restart your plan.' : 'Nothing goes to guests until your free trial starts. No card needed.'} You can add bookings first.</p>}
           {error && <p id="setup-error" role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
           <div role="group" aria-label={step === 5 ? 'Finish setup' : 'Next step'} className="flex flex-wrap items-center gap-3 pt-1">
