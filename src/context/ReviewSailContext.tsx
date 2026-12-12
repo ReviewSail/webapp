@@ -186,6 +186,11 @@ type ReviewSailState = {
   currentPeriodEnd: string | null;
   /** Cancelled, but still paid up until currentPeriodEnd. */
   cancelAtPeriodEnd: boolean;
+  /**
+   * During a free trial, whether Stripe has a card to charge when it ends.
+   * null when that's unknown: not on a trial, not an admin, or Stripe didn't say.
+   */
+  cardOnFile: boolean | null;
   loading: boolean;
   dashboardLoading: boolean;
   dashboardError: boolean;
@@ -220,8 +225,11 @@ type ReviewSailContextType = ReviewSailState & {
   bulkImport: (rows: BulkImportRow[]) => Promise<BulkImportResult>;
   sendTestReviewRequest: () => Promise<SendOutcome>;
   subscribe: () => Promise<{ success: boolean; url?: string; error?: string }>;
-  /** Opens Stripe's hosted portal, which owns cancel, resume, payment method and invoices. */
-  openBillingPortal: () => Promise<{ success: boolean; url?: string; error?: string }>;
+  /**
+   * Opens Stripe's hosted portal, which owns cancel, resume, payment method and
+   * invoices. `addCard` opens it straight at the card form.
+   */
+  openBillingPortal: (options?: { addCard?: boolean }) => Promise<{ success: boolean; url?: string; error?: string }>;
   completeOnboarding: (locationId: string) => Promise<void>;
   triggerSingleResend: (requestId: string) => Promise<SendOutcome>;
   updateDigestSetting: (frequency: 'weekly' | 'monthly', enabled: boolean) => Promise<void>;
@@ -285,6 +293,7 @@ const keys = {
   messageEvents: (userId?: string) => ['reviewsail', 'message_events', userId] as const,
   feedbacks: (userId?: string) => ['reviewsail', 'guest_feedback', userId] as const,
   digestSetting: (userId?: string) => ['reviewsail', 'digest_settings', userId] as const,
+  cardOnFile: (userId?: string) => ['reviewsail', 'card_on_file', userId] as const,
 };
 
 type AccountSummary = {
@@ -297,7 +306,7 @@ type AccountSummary = {
 };
 
 export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
-  const { session, loading: authLoading, error: authError, accountId: authAccountId, scopeVersion } = useAuth();
+  const { session, role, loading: authLoading, error: authError, accountId: authAccountId, scopeVersion } = useAuth();
   const queryClient = useQueryClient();
   const userId = !authLoading && !authError ? session?.user?.id : undefined;
   const enabled = !!userId;
@@ -538,6 +547,20 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
   });
 
   const locations = locationsQuery.data ?? [];
+  // Only a trialing admin needs this: it decides whether Billing asks for a card.
+  // Coming back from Stripe's card form reloads the page, so it is read afresh.
+  // EGRESS-COST: low — one small function call per session, during a free trial only.
+  const cardOnFileQuery = useQuery({
+    queryKey: keys.cardOnFile(userId),
+    enabled: enabled && role === 'admin' && accountQuery.data?.subscriptionStatus === 'trialing',
+    retry: false,
+    queryFn: async (): Promise<boolean | null> => {
+      const { data, error } = await supabase.functions.invoke('create-portal-session', { body: { check: 'card' } });
+      if (error) return null;
+      return typeof data?.hasCard === 'boolean' ? data.hasCard : null;
+    },
+  });
+
   const customers = customersQuery.data ?? [];
   const orders = ordersQuery.data ?? [];
   const reviewRequests = reviewRequestsQuery.data ?? [];
@@ -999,9 +1022,12 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const openBillingPortal = async () => {
+  const openBillingPortal = async ({ addCard = false }: { addCard?: boolean } = {}) => {
     try {
-      const { data, error } = await supabase.functions.invoke('create-portal-session');
+      const { data, error } = await supabase.functions.invoke(
+        'create-portal-session',
+        addCard ? { body: { flow: 'add_card' } } : undefined,
+      );
       if (error) throw error;
       if (data?.error === 'no_customer') {
         return { success: false, error: 'no_customer' };
@@ -1072,6 +1098,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         planName: accountQuery.data?.planName ?? null,
         currentPeriodEnd: accountQuery.data?.currentPeriodEnd ?? null,
         cancelAtPeriodEnd: accountQuery.data?.cancelAtPeriodEnd ?? false,
+        cardOnFile: cardOnFileQuery.data ?? null,
         loading,
         dashboardLoading: enabled && (messageEventsQuery.isPending || feedbacksQuery.isPending),
         dashboardError: [accountQuery, locationsQuery, customersQuery, ordersQuery, reviewRequestsQuery, messageEventsQuery, feedbacksQuery].some(query => query.isError),

@@ -80,5 +80,6 @@ describe('stays', () => {
     expect(upcomingStaysWords(upcomingStays(two, locations, now))).toBe('5 upcoming stays across 2 properties');
     expect(staysWords({ count: 1, properties: ['Gransäng'] })).toBe('1 stay at Gransäng');
     expect(staysWords({ count: 4, properties: ['Gransäng', 'Harbour Inn'] })).toBe('4 stays across 2 properties');
+    expect(staysWords({ count: 3, properties: ['Gransäng'] }, { upcoming: true })).toBe('3 upcoming stays at Gransäng');
   });
 });
