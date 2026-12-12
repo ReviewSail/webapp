@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -6,6 +7,8 @@ export interface TabItem {
   label: string;
   icon: LucideIcon;
   badge?: number;
+  /** Starts a new group of tabs: a thin line sets it apart from the ones before. */
+  startsGroup?: boolean;
 }
 
 interface TabNavProps {
@@ -19,9 +22,10 @@ export function TabNav({ tabs, active, onChange }: TabNavProps) {
     <div className="border-b border-line">
       {/* Settings has six tabs; on a phone they scroll rather than wrap. */}
       <nav className="flex gap-5 overflow-x-auto" role="tablist">
-        {tabs.map(({ key, label, icon: Icon, badge }) => (
+        {tabs.map(({ key, label, icon: Icon, badge, startsGroup }) => (
+          <Fragment key={key}>
+          {startsGroup && <span aria-hidden="true" className="my-1 mb-3.5 w-px shrink-0 self-stretch bg-line" />}
           <button
-            key={key}
             role="tab"
             aria-selected={active === key}
             onClick={() => onChange(key)}
@@ -40,6 +44,7 @@ export function TabNav({ tabs, active, onChange }: TabNavProps) {
               </span>
             )}
           </button>
+          </Fragment>
         ))}
       </nav>
     </div>

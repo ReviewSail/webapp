@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { CHECKIN_WORDING, fillCheckin } from '../../../supabase/functions/process-reviews/textRules';
 import { browserTimezone } from '../../lib/timezones';
 import { differenceFromYou, placeName } from '../../lib/propertyTime';
@@ -100,10 +100,13 @@ type Props = {
   checkinWording?: string;
   /** Opens the wording editor; without it the panel says where to find it. */
   onEditWording?: () => void;
+  /** Starts with the example stay hidden behind "Show example" (Settings); setup shows it open. */
+  exampleCollapsed?: boolean;
 };
 
 export function CheckinSettings(p: Props) {
   const id = useId();
+  const [showExample, setShowExample] = useState(!p.exampleCollapsed);
   // One example stay, long enough for every message the choice sends. It used
   // to be a 1-or-2-night menu, which hosts read as a setting; the one-night
   // rule is said in words below instead.
@@ -179,32 +182,42 @@ export function CheckinSettings(p: Props) {
               </label>
             )}
           </fieldset>
-          <div className="rounded-lg border border-line bg-card p-3 text-sm">
-            <p className="text-ink-muted">Example: a guest arriving Friday, staying {nights} nights</p>
-            <ul aria-live="polite" className="my-3 space-y-3">
-              {events.length ? (
-                events.map((event) => (
-                  <li key={`${event.day}-${event.question}`}>
-                    <span className="block font-medium text-ink">{event.day}, {event.time}</span>
-                    <span className="block text-ink-muted">{message(event.question)}</span>
-                  </li>
-                ))
-              ) : (
-                <li className="font-medium">No check-in for this stay</li>
-              )}
-            </ul>
-            <p className="text-xs leading-relaxed text-ink-muted">
-              Times are {timeOf(p.timezone, p.deviceZone ?? browserTimezone())}.
-              {p.mode !== 'legacy' && <> Nothing is sent between 8 PM and 9 AM.{oneNight}{' '}
-              If a booking has its own arrival time, that’s used instead.</>}
-            </p>
+          {showExample && (
+            <div className="rounded-lg border border-line bg-card p-3 text-sm">
+              <p className="text-ink-muted">Example: a guest arriving Friday, staying {nights} nights</p>
+              <ul aria-live="polite" className="my-3 space-y-3">
+                {events.length ? (
+                  events.map((event) => (
+                    <li key={`${event.day}-${event.question}`}>
+                      <span className="block font-medium text-ink">{event.day}, {event.time}</span>
+                      <span className="block text-ink-muted">{message(event.question)}</span>
+                    </li>
+                  ))
+                ) : (
+                  <li className="font-medium">No check-in for this stay</li>
+                )}
+              </ul>
+              <p className="text-xs leading-relaxed text-ink-muted">
+                Times are {timeOf(p.timezone, p.deviceZone ?? browserTimezone())}.
+                {p.mode !== 'legacy' && <> Nothing is sent between 8 PM and 9 AM.{oneNight}{' '}
+                If a booking has its own arrival time, that’s used instead.</>}
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {p.exampleCollapsed && (
+              <button type="button" onClick={() => setShowExample(v => !v)} aria-expanded={showExample}
+                className="text-xs font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">
+                {showExample ? 'Hide example' : 'Show example'}
+              </button>
+            )}
             {p.onEditWording ? (
               <button type="button" onClick={p.onEditWording}
-                className="mt-2 text-xs font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">
+                className="text-xs font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">
                 Change the wording
               </button>
             ) : (
-              <p className="mt-2 text-xs text-ink-muted">You can change the wording later in Settings → Messages.</p>
+              <p className="text-xs text-ink-muted">You can change the wording later in Settings → Messages.</p>
             )}
           </div>
         </>

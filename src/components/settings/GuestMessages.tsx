@@ -72,7 +72,7 @@ type Props = {
   draft: MessageDraft | null;
   onDraftChange: (draft: MessageDraft | null) => void;
   onSave: (changes: Saved) => Promise<void>;
-  /** Opens Settings → Locations, where check-ins and channels are turned on. */
+  /** Opens Settings → Property, where check-ins and channels are turned on. */
   onOpenLocations: () => void;
 };
 
@@ -181,7 +181,7 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
           n={1}
           title="Check-in"
           when={checkinsOn ? checkinWhen : (
-            <>Off · <button type="button" onClick={onOpenLocations} className="relative font-medium text-brand-700 hover:underline after:absolute after:-inset-3">Turn on in Locations</button></>
+            <>Off · <button type="button" onClick={onOpenLocations} className="relative font-medium text-brand-700 hover:underline after:absolute after:-inset-3">Turn on in Property</button></>
           )}
           muted={!checkinsOn}
         >

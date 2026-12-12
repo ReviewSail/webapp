@@ -236,7 +236,7 @@ describe('editing one message', () => {
   it('keeps an open message while the host looks at another tab', () => {
     open();
     fireEvent.change(edit('Reminder text'), { target: { value: 'Changed' } });
-    fireEvent.click(screen.getByRole('tab', { name: /Locations/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Property/ }));
     fireEvent.click(screen.getByRole('tab', { name: /Messages/ }));
     expect(screen.getByLabelText('Reminder text')).toHaveValue('Changed');
   });
@@ -246,7 +246,7 @@ describe('what is on or off', () => {
   it('says when check-ins are off, and links to where they are turned on', () => {
     open({ midstayEnabled: false });
     expect(step('Check-in').getByText(/^Off/)).toBeInTheDocument();
-    fireEvent.click(step('Check-in').getByRole('button', { name: 'Turn on in Locations' }));
+    fireEvent.click(step('Check-in').getByRole('button', { name: 'Turn on in Property' }));
     expect(screen.getByRole('switch', { name: 'Guest check-ins' })).toBeInTheDocument();
   });
 

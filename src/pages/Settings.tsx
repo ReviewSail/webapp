@@ -16,7 +16,6 @@ import {
   MapPin,
   Plus,
   Trash2,
-  Globe,
   MessageSquare,
   Clock,
   Bell,
@@ -39,7 +38,6 @@ import {
   User as UserIcon,
   Settings2,
   Info,
-  Hotel,
   Mail,
   Send,
 } from 'lucide-react';
@@ -98,12 +96,12 @@ function secondMessageWindow(hour: number) {
 /** One titled group of property settings; its title names the region. */
 function SettingsGroup({ title, note, children }: { title: string; note: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="space-y-5 border-t border-line p-6">
-      <div>
+    <section aria-label={title} className="border-t border-line p-6 first:border-t-0 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8">
+      <div className="mb-5 md:mb-0">
         <h3 className="text-base font-semibold text-ink">{title}</h3>
         <p className="mt-0.5 text-xs text-ink-muted">{note}</p>
       </div>
-      {children}
+      <div className="min-w-0 space-y-5">{children}</div>
     </section>
   );
 }
@@ -325,7 +323,7 @@ export default function SettingsPage() {
         whatsappPhone: normalizedWhatsApp || '',
         bookingSites: sites,
       });
-      toast.success('Location settings saved.');
+      toast.success('Settings saved.');
     } catch (err: any) {
       toast.error(err.message || "Couldn't save the settings. Try again.");
     }
@@ -346,9 +344,9 @@ export default function SettingsPage() {
   };
 
   const tabs = [
-    { key: 'locations', label: 'Locations', icon: MapPin },
+    { key: 'locations', label: 'Property', icon: MapPin },
     { key: 'templates', label: 'Messages', icon: MessageSquare },
-    { key: 'digest', label: 'Emails to you', icon: Mail },
+    { key: 'digest', label: 'Emails to you', icon: Mail, startsGroup: true },
     { key: 'team', label: 'Team', icon: UserPlus },
     { key: 'billing', label: 'Billing', icon: Zap },
     { key: 'account', label: 'Account', icon: Shield },
@@ -365,7 +363,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-4xl space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-ink">Settings</h1>
         <p className="text-sm text-ink-muted mt-1">Your properties, the messages guests get, and your account.</p>
@@ -373,22 +371,86 @@ export default function SettingsPage() {
 
       <TabNav tabs={tabs} active={activeTab} onChange={setActiveTab} />
 
-      {/* Locations Tab: the active property's settings first, in three groups
-          an owner can scan; adding another property is the rare job, so it
-          waits at the bottom behind a button. */}
+      {/* Property tab: which property is open, then its settings in groups an
+          owner can scan, then the printed help code and, last, deleting it. */}
       {activeTab === 'locations' && (
         <div className="space-y-6">
-          {activeLocationId && (
-            <div className="bg-card rounded-2xl border border-line shadow-sm">
-              <div className="flex items-center space-x-3 p-6">
+          {activeLoc && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {locations.length > 1 ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="text-sm text-ink-muted">Editing</span>
+                  {/* Switches through setActiveLocationId, which asks first while there are unsaved changes. */}
+                  <select aria-label="Property" value={activeLoc.id} onChange={(e) => setActiveLocationId(e.target.value)}
+                    className="min-w-0 max-w-full truncate rounded-xl border border-line bg-card py-2 pl-3 pr-9 text-base font-semibold text-ink shadow-sm focus:border-brand-500 focus:ring-brand-500">
+                    {locations.map(loc => <option key={loc.id} value={loc.id}>{loc.name}</option>)}
+                  </select>
+                </div>
+              ) : (
+                <h2 className="min-w-0 truncate text-sm text-ink-muted">
+                  Editing <span className="text-lg font-semibold text-ink">{activeLoc.name}</span>
+                </h2>
+              )}
+              {!showAddLocation && (
+                <button type="button" onClick={() => setShowAddLocation(true)}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">
+                  <Plus className="h-4 w-4" aria-hidden="true" />Add a property
+                </button>
+              )}
+            </div>
+          )}
+          {(showAddLocation || locations.length === 0) && (
+            <form onSubmit={handleAddLocation} className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-4">
+              <div className="flex items-center space-x-3">
                 <div className="p-2 bg-brand-50 rounded-xl">
-                  <Globe className="h-5 w-5 text-brand-600" />
+                  <MapPin className="h-5 w-5 text-brand-600" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-ink">{activeLoc?.name || 'Location'} settings</h2>
-                  <p className="text-xs text-ink-muted">Changes apply when you choose Save Settings.</p>
+                  <h2 className="text-lg font-bold text-ink">Add a property</h2>
+                  <p className="text-xs text-ink-muted">Create a new property under your account.</p>
                 </div>
               </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="new-location-name" className="block text-xs font-bold text-ink mb-1">Property name</label>
+                  <input
+                    ref={newLocationField}
+                    id="new-location-name"
+                    type="text"
+                    required
+                    value={newLocationName}
+                    onChange={(e) => setNewLocationName(e.target.value)}
+                    placeholder="Oceanview Villa"
+                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-ink mb-1">Google Place URL (optional)</label>
+                  <input
+                    type="text"
+                    value={newLocationUrl}
+                    onChange={(e) => setNewLocationUrl(e.target.value)}
+                    placeholder="https://g.page/..."
+                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={addingLocation || !newLocationName.trim()}
+                className="flex items-center space-x-2 bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50"
+              >
+                {addingLocation ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                <span>{addingLocation ? 'Adding…' : 'Add property'}</span>
+              </button>
+            </form>
+          )}
+          {activeLocationId && (
+            <div className="bg-card rounded-2xl border border-line shadow-sm">
               <SettingsGroup title="Your property" note="What guests see, where they book, and the time zone every message follows.">
                 {activeLoc && <PropertyPhotoField key={activeLoc.id} property={activeLoc} />}
                 <div>
@@ -430,12 +492,7 @@ export default function SettingsPage() {
                   )}
                   </ReviewLinkField>
                 </div>
-                <div>
-                  <PropertyLocationPicker timezone={timezone} onChange={setTimezone} onPendingChange={setZonePending} />
-                  <p className="text-[10px] text-ink-faint mt-1">
-                    Every message goes out on the property’s local time.
-                  </p>
-                </div>
+                <PropertyLocationPicker timezone={timezone} onChange={setTimezone} onPendingChange={setZonePending} />
                 <BookingSitesField sites={sites} onChange={setSites} />
               </SettingsGroup>
               <SettingsGroup title="During the stay" note="A short check-in while guests are there, so a problem reaches you before it reaches a review.">
@@ -443,6 +500,7 @@ export default function SettingsPage() {
                   mode={mode} setMode={setMode} arrival={arrival} setArrival={setArrival}
                   timezone={timezone} legacyDay={midstayDay} legacyHour={sendHour}
                   offerLegacy={!activeLoc?.checkinSchedule}
+                  exampleCollapsed
                   locationName={activeLoc?.name}
                   checkinWording={messageDraft?.key === 'checkin' ? messageDraft.text : activeLoc ? savedWording(activeLoc, 'checkin') : undefined}
                   onEditWording={() => {
@@ -552,12 +610,8 @@ export default function SettingsPage() {
                     value={whatsappPhone} onChange={(e) => setWhatsappPhone(e.target.value)}
                     placeholder="+46 70 123 4567"
                     className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card" />
-                  <p className="text-[11px] text-ink-faint mt-1">Guests can open a WhatsApp chat with this number. Include + and the country code. Saving it does not send messages.</p>
+                  <p className="text-[11px] text-ink-faint mt-1">Guests can open a WhatsApp chat with you. Include + and the country code.</p>
                 </div>
-                {/* The printed help code: how guests at the property reach you. It
-                    used to sit on Add guests, though it isn't a way to add a guest. */}
-                {activeLoc && <PropertyQrCard locationId={activeLoc.id} locationName={activeLoc.name}
-                  publicHelpSlug={activeLoc.publicHelpSlug} headingLevel="h4" takesAirbnb={takesSite(sites, 'airbnb')} />}
               </SettingsGroup>
               {/* A direct child of the card, so while there is something to save it
                   can stick to the bottom of the screen anywhere in the settings. The
@@ -594,138 +648,30 @@ export default function SettingsPage() {
                 </button>
               </div>
               <p className="px-6 pb-6 text-[10px] text-ink-faint">
-                Sends one real request to {session?.user?.email}. The Test Send guest remains in your list
-                so its links keep working. Test stays receive no automatic retries or reminders.
+                Sends one real request to {session?.user?.email}. The test guest stays in your guest list.
               </p>
             </div>
           )}
-
-          {/* Your properties, then adding one */}
-          <div className="bg-card rounded-2xl border border-line shadow-sm overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-line bg-canvas/50">
-              <h2 className="text-lg font-bold text-ink">Your properties</h2>
-              {locations.length > 0 && !showAddLocation && (
-                <button type="button" onClick={() => setShowAddLocation(true)}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">
-                  <Plus className="h-4 w-4" aria-hidden="true" />Add another property
-                </button>
-              )}
+          {/* The printed help code: how guests at the property reach you. Save
+              Settings doesn't change it, so it sits outside the form. */}
+          {activeLoc && <PropertyQrCard locationId={activeLoc.id} locationName={activeLoc.name}
+            publicHelpSlug={activeLoc.publicHelpSlug} takesAirbnb={takesSite(sites, 'airbnb')} />}
+          {activeLoc && (confirmingDelete === activeLoc.id ? (
+            <div className="space-y-3 rounded-xl border border-critical/30 bg-critical-soft/40 p-4">
+              <p className="text-sm font-semibold text-ink">Delete {activeLoc.name}?</p>
+              <p className="text-sm text-ink">{deleteWarning(activeLoc)}</p>
+              <div className="flex flex-wrap gap-3">
+                <Button variant="danger" icon={Trash2} loading={deleting} onClick={() => void handleDeleteLocation(activeLoc)}>Delete</Button>
+                <Button variant="ghost" disabled={deleting} onClick={() => setConfirmingDelete(null)}>Keep</Button>
+              </div>
             </div>
-            {locations.length === 0 ? (
-              <EmptyState
-                icon={MapPin}
-                size="sm"
-                bare
-                className="px-6 py-8"
-                title="No locations created yet"
-                description="Add your first property below."
-              />
-            ) : (
-              <div className="divide-y divide-line">
-                {locations.map((loc) => (
-                  <div key={loc.id} className="px-6 py-4 hover:bg-canvas/50 transition-colors">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <div className="p-2 bg-brand-50 rounded-lg">
-                        <Hotel className="h-4 w-4 text-brand-600" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-ink">{loc.name}</p>
-                        <p className="text-xs text-ink-faint">{loc.googlePlaceUrl || 'No Google URL set'}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      {loc.id === activeLocationId && (
-                        <span className="text-xs bg-brand-50 text-brand-700 px-2 py-0.5 rounded-full font-semibold border border-brand-200">
-                          Active
-                        </span>
-                      )}
-                      {loc.id !== activeLocationId && (
-                        <button
-                          onClick={() => setActiveLocationId(loc.id)}
-                          className="text-xs text-brand-600 hover:text-brand-800 font-semibold pointer-coarse:min-h-11 pointer-coarse:px-2"
-                        >
-                          Switch
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setConfirmingDelete(loc.id)}
-                        disabled={deleting}
-                        aria-expanded={confirmingDelete === loc.id}
-                        className="p-1.5 hover:bg-critical-soft rounded-lg text-ink-faint hover:text-critical transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                        aria-label={`Delete ${loc.name}`}
-                        title={`Delete ${loc.name}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                  {confirmingDelete === loc.id && (
-                    <div className="mt-3 space-y-3 rounded-xl border border-critical/30 bg-critical-soft/40 p-4">
-                      <p className="text-sm font-semibold text-ink">Delete {loc.name}?</p>
-                      <p className="text-sm text-ink">{deleteWarning(loc)}</p>
-                      <div className="flex flex-wrap gap-3">
-                        <Button variant="danger" icon={Trash2} loading={deleting} onClick={() => void handleDeleteLocation(loc)}>Delete</Button>
-                        <Button variant="ghost" disabled={deleting} onClick={() => setConfirmingDelete(null)}>Keep</Button>
-                      </div>
-                    </div>
-                  )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          {(showAddLocation || locations.length === 0) && (
-            <form onSubmit={handleAddLocation} className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-4">
-              <div className="flex items-center space-x-3">
-                <div className="p-2 bg-brand-50 rounded-xl">
-                  <MapPin className="h-5 w-5 text-brand-600" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-ink">Add a property</h2>
-                  <p className="text-xs text-ink-muted">Create a new property under your account.</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="new-location-name" className="block text-xs font-bold text-ink mb-1">Property name</label>
-                  <input
-                    ref={newLocationField}
-                    id="new-location-name"
-                    type="text"
-                    required
-                    value={newLocationName}
-                    onChange={(e) => setNewLocationName(e.target.value)}
-                    placeholder="Oceanview Villa"
-                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-ink mb-1">Google Place URL (optional)</label>
-                  <input
-                    type="text"
-                    value={newLocationUrl}
-                    onChange={(e) => setNewLocationUrl(e.target.value)}
-                    placeholder="https://g.page/..."
-                    className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={addingLocation || !newLocationName.trim()}
-                className="flex items-center space-x-2 bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50"
-              >
-                {addingLocation ? (
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Plus className="h-4 w-4" />
-                )}
-                <span>{addingLocation ? 'Adding…' : 'Add property'}</span>
-              </button>
-            </form>
-          )}
+          ) : (
+            <button type="button" onClick={() => setConfirmingDelete(activeLoc.id)}
+              className="inline-flex items-center gap-1.5 px-1 text-sm font-medium text-critical hover:underline pointer-coarse:min-h-11">
+              <Trash2 className="h-4 w-4" aria-hidden="true" />Delete this property
+            </button>
+          ))}
+
         </div>
       )}
 
@@ -736,8 +682,8 @@ export default function SettingsPage() {
             <EmptyState
               icon={MessageSquare}
               size="sm"
-              title="Select a location first"
-              description="Choose a property in the Locations tab to change its messages."
+              title="Add a property first"
+              description="Messages belong to a property. Add one in the Property tab."
             />
           ) : (
             activeLoc && (
