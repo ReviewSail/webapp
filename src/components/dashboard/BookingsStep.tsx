@@ -25,12 +25,13 @@ export const chosenChannelManager = ({ route, manager, otherName }: BookingsChoi
  * then gets. The finer points live where they matter: what a booking needs on
  * the add-booking screens, the Booking.com step in Getting started.
  */
-export function BookingsStep({ choice, onChange, checkins, googleReminder, inputClass, takesAirbnb = true }: {
+export function BookingsStep({ choice, onChange, checkin, googleReminder, inputClass, takesAirbnb = true }: {
   choice: BookingsChoice;
   /** Whether the host takes Airbnb guests (lib/bookingSites); unanswered counts as yes. */
   takesAirbnb?: boolean;
   onChange: (choice: BookingsChoice) => void;
-  checkins: boolean;
+  /** What the guest gets during the stay, as checkinSummary words it; null when check-ins are off. */
+  checkin: string | null;
   googleReminder: boolean;
   inputClass: string;
 }) {
@@ -42,7 +43,7 @@ export function BookingsStep({ choice, onChange, checkins, googleReminder, input
     </label>
   );
   const timeline = [
-    ...(checkins ? [['During the stay', 'A check-in']] : []),
+    ...(checkin ? [['During the stay', checkin]] : []),
     ['After checkout', '“How was your stay?”'],
     googleReminder ? ['Next morning', 'One Google review reminder'] : ['3 days later', 'One reminder, if they haven’t replied'],
     ['When they write', 'You get an email'],

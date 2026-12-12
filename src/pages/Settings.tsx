@@ -597,7 +597,7 @@ export default function SettingsPage() {
                     placeholder="manager@myhotel.com"
                     className="w-full rounded-xl border-line shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card"
                   />
-                  <p className="text-[11px] text-ink-faint mt-1">Guests see this address when they need to reach you directly.</p>
+                  <p className="text-[11px] text-ink-faint mt-1">Guests see this address when they need to reach you, and replies to your messages come here.</p>
                 </div>
                 <div>
                   <label htmlFor="host-whatsapp-phone" className="block text-xs font-bold text-ink mb-1">Host WhatsApp number (optional)</label>
