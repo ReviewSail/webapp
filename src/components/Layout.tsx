@@ -27,7 +27,8 @@ export function Layout() {
     setSignOutError('');
     try {
       // EGRESS-COST: low — explicit sign-out; cache removal follows SIGNED_OUT.
-      const { error } = await supabase.auth.signOut();
+      // This device only: Settings → Account has "Sign out on all devices".
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) throw error;
     } catch {
       setSignOutError('Could not sign out. Please try again; this browser may still be signed in.');

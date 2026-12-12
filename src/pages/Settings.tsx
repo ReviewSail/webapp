@@ -8,7 +8,7 @@ import { formatHourInZone } from '../lib/timezones';
 import { PropertyLocationPicker } from '../components/settings/PropertyLocationPicker';
 import { BookingSitesField } from '../components/settings/BookingSitesField';
 import { bookingSitesKey, takesSite, type BookingSite } from '../lib/bookingSites';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useReviewSail, type Location } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../integrations/supabase/client';
@@ -22,7 +22,6 @@ import {
   BellOff,
   UserPlus,
   Shield,
-  AlertTriangle,
   RefreshCw,
   CheckCircle,
   CheckCircle2,
@@ -34,8 +33,6 @@ import {
   Key,
   EyeOff,
   Eye,
-  LogOut,
-  User as UserIcon,
   Settings2,
   Info,
   Mail,
@@ -43,7 +40,6 @@ import {
 } from 'lucide-react';
 import { format, subDays } from 'date-fns';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-import { isStaff, isAdmin } from '../lib/roles';
 import { isValidSenderName, senderNameFor } from '../../supabase/functions/process-reviews/textRules';
 import { TabNav } from '../components/ui/TabNav';
 import { useToast } from '../components/ui/Toast';
@@ -52,7 +48,7 @@ import { PropertyPhotoField } from '../components/settings/PropertyPhotoField';
 import PropertyQrCard from '../components/import/PropertyQrCard';
 import { BillingSettings } from '../components/settings/BillingSettings';
 import { TeamSettings } from '../components/settings/TeamSettings';
-import { AppearanceSettings } from '../components/settings/AppearanceSettings';
+import { AccountSettings } from '../components/settings/AccountSettings';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
 import { holdPropertySwitch } from '../lib/propertySwitchGuard';
@@ -107,7 +103,6 @@ function SettingsGroup({ title, note, children }: { title: string; note: string;
 }
 
 export default function SettingsPage() {
-  const navigate = useNavigate();
   const { session, role } = useAuth();
   const {
     locations,
@@ -712,57 +707,8 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Account Tab */}
-      {activeTab === 'account' && (
-        <div className="space-y-6">
-          <AppearanceSettings />
-
-          {/*
-            This card used to be headed "Sign Out" with a button also labelled
-            "Sign Out" — the same two words either side of a sentence that added
-            nothing. The section is about who is signed in on this device; the
-            button is the only thing that needs to say "Sign out".
-          */}
-          <div className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-4">
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-brand-50 rounded-xl">
-                <UserIcon className="h-5 w-5 text-brand-600" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-lg font-bold text-ink">Signed in</h2>
-                <p className="text-xs text-ink-muted truncate">
-                  {session?.user?.email ?? 'This device'}
-                  {role ? ` · ${isAdmin(role) ? 'Administrator' : 'Staff'}` : ''}
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={async () => {
-                await supabase.auth.signOut();
-                navigate('/login', { replace: true });
-              }}
-              className="bg-muted text-ink font-semibold py-2.5 px-4 rounded-xl hover:bg-line transition-colors flex items-center space-x-2"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Sign out</span>
-            </button>
-          </div>
-
-          {!isStaff(role) && (
-            <div className="bg-card rounded-2xl border border-critical/20 shadow-sm p-6 space-y-4">
-              <div className="flex items-center space-x-3">
-                <div className="p-2 bg-critical-soft rounded-xl">
-                  <AlertTriangle className="h-5 w-5 text-critical" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-critical">Account deletion temporarily paused</h2>
-                  <p className="text-sm text-ink-muted">Contact support to review billing and team access before account removal. Self-service deletion is unavailable while we improve its recovery safeguards. Your data and subscription have not been changed.</p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Account: names, sign-in, appearance, and how to reach us. */}
+      {activeTab === 'account' && <AccountSettings />}
 
     </div>
   );

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Layout } from './Layout';
@@ -33,4 +33,9 @@ it('disables repeated clicks while sign-out is pending', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   expect(screen.getByRole('button', { name: 'Signing out…' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Signing out…' })); expect(mock.signOut).toHaveBeenCalledOnce();
+});
+it('signs out this device only; Settings → Account signs out the rest', async () => {
+  render(<MemoryRouter><Layout /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(mock.signOut).toHaveBeenCalledWith({ scope: 'local' }));
 });
