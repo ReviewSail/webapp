@@ -11,6 +11,7 @@ const Analytics = lazy(() => import("./pages/Analytics"));
 const SyncGuests = lazy(() => import("./pages/SyncGuests"));
 const Guests = lazy(() => import("./pages/Guests"));
 const Settings = lazy(() => import("./pages/Settings"));
+const StaffSettings = lazy(() => import("./pages/StaffSettings"));
 const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
 const Login = lazy(() => import("./pages/Login"));
 const Feedback = lazy(() => import("./pages/Feedback"));
@@ -61,6 +62,19 @@ export const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   // Reset private component drafts/cursors even if a fast account switch batches
   // away the intermediate loading render. Public recovery/invite routes stay mounted.
   return <Fragment key={`${session.user.id}:${accountId}:${scopeVersion}`}>{children}</Fragment>;
+};
+
+/** Admins get every Settings tab; staff get their own account (name, sign-in, help) only. */
+export const SettingsRoute = ({ admin, staff }: { admin: React.ReactNode; staff: React.ReactNode }) => {
+  const { role, loading } = useAuth();
+
+  if (loading) {
+    return <RouteLoader />;
+  }
+
+  if (isAdmin(role)) return <>{admin}</>;
+  if (role === 'staff') return <>{staff}</>;
+  return <Navigate to="/dashboard?access_denied=true" replace />;
 };
 
 export const AdminRoute = ({ children }: { children: React.ReactNode }) => {
@@ -121,11 +135,7 @@ function AppRoutes() {
         <Route path="reply" element={<ReviewReply />} />
         {/* Notes from the sidebar's "Feedback on the app" button. */}
         <Route path="app-feedback" element={<AppFeedback />} />
-        <Route path="settings" element={
-          <AdminRoute>
-            <Settings />
-          </AdminRoute>
-        } />
+        <Route path="settings" element={<SettingsRoute admin={<Settings />} staff={<StaffSettings />} />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>

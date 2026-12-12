@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useReviewSail, type SubscriptionStatus } from '../../context/ReviewSailContext';
 import { readFunctionError } from '../../lib/functionError';
 import { fetchAllPages } from '../../lib/pagedFetch';
+import { personName } from '../../lib/names';
 import { hasPlan, PLAN_PRICE, startPlanLabel } from '../../lib/plan';
 import { Card, CardHeader } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
@@ -97,7 +98,8 @@ export function TeamSettings() {
             .order('id'),
         ),
       ]);
-      return { members, invitations };
+      // Signup's "New Member" is no name: show the email instead.
+      return { members: members.map((m) => ({ ...m, full_name: personName(m.full_name) })), invitations };
     },
   });
 

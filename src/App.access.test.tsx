@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { ProtectedRoute, AdminRoute } from './App';
+import { ProtectedRoute, AdminRoute, SettingsRoute } from './App';
 
 const mock = vi.hoisted(() => ({ auth: { session: { user: { id: 'a' } } as { user: { id: string } } | null,
   role: 'admin' as string | null, loading: false, error: null as Error | null, accountId: 'account-a', scopeVersion: 1, refreshIdentity: vi.fn() } }));
@@ -34,4 +34,23 @@ it.each(['other-user', 'same-user-team'])('resets private drafts without needing
   if (change === 'other-user') mock.auth.session = { user: { id: 'b' } };
   mock.auth.accountId = 'account-b'; mock.auth.scopeVersion++; view.rerender(tree());
   expect(screen.getByLabelText('Private draft')).toHaveValue('');
+});
+
+function settings() { return <MemoryRouter initialEntries={['/settings']}><Routes>
+  <Route path="/settings" element={<SettingsRoute admin={<p>Every tab</p>} staff={<p>Own account only</p>} />} />
+  <Route path="/dashboard" element={<p>Dashboard</p>} />
+</Routes></MemoryRouter>; }
+it('gives admins every Settings tab', () => {
+  render(settings()); expect(screen.getByText('Every tab')).toBeInTheDocument();
+});
+it('gives staff their own account settings, and nothing else', () => {
+  mock.auth.role = 'staff'; render(settings());
+  expect(screen.getByText('Own account only')).toBeInTheDocument(); expect(screen.queryByText('Every tab')).not.toBeInTheDocument();
+});
+it.each([null, 'unexpected'])('sends an unknown role (%s) to the dashboard', role => {
+  mock.auth.role = role; render(settings()); expect(screen.getByText('Dashboard')).toBeInTheDocument();
+});
+it('shows neither while access is unknown', () => {
+  mock.auth.loading = true; render(settings());
+  expect(screen.queryByText('Every tab')).not.toBeInTheDocument(); expect(screen.queryByText('Own account only')).not.toBeInTheDocument();
 });

@@ -1,6 +1,7 @@
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { useTheme, type ThemePreference } from '../../context/ThemeContext';
 import { cn } from '../../lib/utils';
+import { CardHeader } from '../ui/Card';
 
 type Option = {
   value: ThemePreference;
@@ -69,18 +70,8 @@ export function AppearanceSettings() {
   const { theme, resolved, setTheme } = useTheme();
 
   return (
-    <div className="bg-card rounded-2xl border border-line shadow-sm p-6 space-y-4">
-      <div className="flex items-center space-x-3">
-        <div className="p-2 bg-brand-50 rounded-xl">
-          <Sun className="h-5 w-5 text-brand-600" />
-        </div>
-        <div>
-          <h2 className="text-lg font-bold text-ink">Appearance</h2>
-          <p className="text-xs text-ink-muted">
-            How ReviewSail looks on this device. Saved per browser, not per account.
-          </p>
-        </div>
-      </div>
+    <section aria-label="Appearance" className="rounded-xl border border-line bg-card p-6 space-y-4">
+      <CardHeader icon={Sun} title="Appearance" description="Only on this device." />
 
       <div
         role="radiogroup"
@@ -123,6 +114,6 @@ export function AppearanceSettings() {
           Your device is currently set to {resolved}. ReviewSail will switch with it.
         </p>
       )}
-    </div>
+    </section>
   );
 }
