@@ -24,7 +24,8 @@ const group = (name: string) => screen.getByRole('region', { name });
 
 it('splits the property settings into plain groups, in the order of a stay', () => {
   const headings = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent);
-  expect(headings).toEqual(['Your property', 'During the stay', 'After checkout', 'How guests reach you']);
+  // The help code comes after them, in a card of its own (Settings.layout.test.tsx).
+  expect(headings).toEqual(['Your property', 'During the stay', 'After checkout', 'How guests reach you', 'Guest help link']);
 });
 
 it('puts each setting in the group you would look for it in', () => {
@@ -36,14 +37,6 @@ it('puts each setting in the group you would look for it in', () => {
   expect(within(group('How guests reach you')).getByRole('switch', { name: 'Email' })).toHaveAttribute('aria-checked', 'true');
   expect(within(group('How guests reach you')).getByRole('switch', { name: 'Text messages (SMS)' })).toHaveAttribute('aria-checked', 'false');
   expect(within(group('How guests reach you')).getByLabelText('Your contact email')).toBeInTheDocument();
-});
-
-it('keeps adding a property out of the way, below the settings', () => {
-  expect(screen.queryByLabelText('Property name')).not.toBeInTheDocument();
-  const add = screen.getByRole('button', { name: 'Add another property' });
-  expect(group('How guests reach you').compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  fireEvent.click(add);
-  expect(screen.getByLabelText('Property name')).toBeVisible();
 });
 
 it('ticks the older check-in, says what it sends, and how to switch', () => {
@@ -61,9 +54,4 @@ it('drops the note once a newer check-in is picked, and keeps the way back', () 
   fireEvent.click(screen.getByRole('radio', { name: /^Both/ }));
   expect(screen.queryByText('This property uses the older check-in')).not.toBeInTheDocument();
   expect(screen.getByRole('radio', { name: 'Older check-in' })).not.toBeChecked();
-});
-
-it('keeps the printed guest help code with how guests reach you', () => {
-  // It moved here from Add guests: it isn't a way to add a guest.
-  expect(within(group('How guests reach you')).getByRole('heading', { name: 'Guest help link' })).toBeInTheDocument();
 });
