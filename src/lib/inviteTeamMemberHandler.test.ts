@@ -56,6 +56,19 @@ describe('team invites', () => {
     expect(email.html).not.toContain('evil.invalid');
   });
 
+  it('names the business in the invite once it has a name', async () => {
+    await run();
+    expect(deps.sendEmail.mock.calls[0][0].html).toContain('Join Gransäng on ReviewSail');
+  });
+
+  it('says "the team" while the account still has signup’s placeholder name', async () => {
+    deps.account.mockResolvedValue({ name: 'My Account', subscriptionStatus: 'trialing' });
+    await run();
+    const { html } = deps.sendEmail.mock.calls[0][0];
+    expect(html).toContain('Join the team on ReviewSail');
+    expect(html).not.toContain('My Account');
+  });
+
   it.each([
     ['inactive', 'Start your free trial in Billing'],
     [null, 'Start your free trial in Billing'],

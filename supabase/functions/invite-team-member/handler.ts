@@ -86,7 +86,10 @@ export const generateToken = () => {
 }
 
 export function inviteEmailHtml(input: { teamName: string | null; role: TeamRole; email: string; link: string }) {
-  const propertyName = escapeHtml(input.teamName || 'the team')
+  // Signup names every account "My Account"; until someone sets a real name,
+  // the invite says "the team" rather than a name nobody chose.
+  const named = input.teamName?.trim()
+  const propertyName = escapeHtml(named && named !== 'My Account' ? named : 'the team')
   const roleLabel = input.role === 'admin' ? 'an admin' : 'a staff member'
   return `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; padding: 40px 20px; color: #1e293b;">

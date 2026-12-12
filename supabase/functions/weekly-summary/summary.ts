@@ -104,6 +104,21 @@ export function totalMetrics(properties: PropertySummary[]): Metrics {
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 const average = (metrics: Metrics) => metrics.ratings ? (metrics.ratingSum / metrics.ratings).toFixed(1) : '—';
 
+/**
+ * The names an email uses. Signup names every account "My Account" and every
+ * person "New Member"; neither was chosen, so both count as no name.
+ */
+export function summaryNames(account: string | null | undefined, person: string | null | undefined) {
+  const chosen = (raw: string | null | undefined, placeholder: string) => {
+    const name = raw?.trim();
+    return name && name !== placeholder ? name : null;
+  };
+  return {
+    account: chosen(account, 'My Account') ?? 'Your account',
+    person: chosen(person, 'New Member') ?? 'there',
+  };
+}
+
 export function renderSummary(account: string, owner: string, frequency: Frequency, properties: PropertySummary[], appUrl: string): string {
   const total = totalMetrics(properties);
   const title = frequency === 'weekly' ? 'Weekly' : 'Monthly';

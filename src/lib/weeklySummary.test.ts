@@ -142,6 +142,21 @@ describe('weekly summary reporting dates and meaning', () => {
 });
 
 describe('weekly summary scheduled handler with synthetic database and provider', () => {
+  it('treats signup’s placeholder names as no name at all', async () => {
+    const base = fixtures();
+    const { db } = database({
+      ...base,
+      accounts: [{ id: 'a', name: 'My Account' }, base.accounts[1]],
+      users: [{ ...base.users[0], full_name: 'New Member' }, ...base.users.slice(1)],
+    });
+    const send = vi.fn().mockResolvedValue(Response.json({ id: 'synthetic-provider-id' }));
+    await createSummaryHandler(config, () => db, send, () => now)(request());
+    const { html } = JSON.parse(send.mock.calls[0][1].body);
+    expect(html).toContain('<p>Hello there,</p><h2>Your account</h2>');
+    expect(html).not.toContain('New Member');
+    expect(html).not.toContain('My Account');
+  });
+
   it('sends one tenant-isolated summary with truthful event counts and escaped names', async () => {
     const { db, calls } = database(fixtures());
     const send = vi.fn().mockResolvedValue(Response.json({ id: 'synthetic-provider-id' }));

@@ -121,6 +121,16 @@ describe('Team tab on a plan or free trial', () => {
     expect(screen.getByRole('button', { name: 'Resend' })).toBeInTheDocument();
     expect(screen.queryByText(/nobody new can join/)).not.toBeInTheDocument();
   });
+
+  it('shows the email for someone who never set a name, not signup’s "New Member"', async () => {
+    mock.status = 'active';
+    mock.members = [owner, { ...cleaner, full_name: 'New Member' }];
+    show();
+    expect(await screen.findByText('anna@example.com')).toBeInTheDocument();
+    expect(screen.queryByText('New Member')).not.toBeInTheDocument();
+    expect(screen.getByText('AN')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove anna@example.com' })).toBeInTheDocument();
+  });
 });
 
 describe('Team tab after a plan lapses', () => {

@@ -1,4 +1,4 @@
-import { calculateMetrics, reportingKey, reportingPeriod, renderSummary } from './summary.ts';
+import { calculateMetrics, reportingKey, reportingPeriod, renderSummary, summaryNames } from './summary.ts';
 import type { Feedback, Frequency, Invitation, Location, Midstay, PropertySummary } from './summary.ts';
 
 interface Result { data: unknown[] | null; error: unknown; count: number | null }
@@ -116,7 +116,8 @@ export function createSummaryHandler(config: SummaryConfig, createDatabase: () =
           try {
             // Render before claiming. A local rendering error must not consume
             // a recipient's one allowed provider attempt.
-            const html = renderSummary(account.name || 'Your account', user.full_name || 'there', frequency, properties, appUrl);
+            const names = summaryNames(account.name, user.full_name);
+            const html = renderSummary(names.account, names.person, frequency, properties, appUrl);
             const token = crypto.randomUUID();
             // EGRESS-COST: low — atomic service-only claim, no email body stored.
             const claim = await db.rpc('claim_digest_send_v1', {
