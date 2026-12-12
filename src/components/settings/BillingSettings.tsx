@@ -1,39 +1,45 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { CheckCircle, Sparkles, RefreshCw, Zap, AlertTriangle, CreditCard, ExternalLink } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CirclePause, Clock, CreditCard, Sparkles, type LucideIcon } from 'lucide-react';
 import { useReviewSail } from '../../context/ReviewSailContext';
 import { useToast } from '../ui/Toast';
-import { PLAN_PRICE } from '../../lib/plan';
-const DEFAULT_PLAN_NAME = 'Premium Pro';
+import { Button } from '../ui/Button';
+import { PLAN_PRICE_MONTHLY, TRIAL_DAYS } from '../../lib/plan';
+import {
+  billingView, staysAfter, staysWords, trialEndingSoon, upcomingStays, upcomingStaysWords, whenDaysLeft,
+  type StayCount,
+} from '../../lib/billingView';
 
-const INCLUDED = [
-  'Automated review invites by email and SMS',
-  'Check-ins during the stay, and reminders',
-  'Private feedback inbox and service recovery',
-  'Full reporting and weekly digests',
-  'Team access: your co-host and cleaners get their own sign-in',
+const BENEFITS = [
+  'Every guest gets a “How was your stay?” message after checkout',
+  'A one-tap link takes them straight to your Google review page',
+  'Check-ins during the stay, so you hear about a problem while you can still fix it',
+  'Your co-host and cleaners get their own sign-in',
 ];
 
-const formatDate = (iso: string | null) => (iso ? format(new Date(iso), 'MMM d, yyyy') : null);
+/** "Dec 25, 2026", for a date on its own line. */
+const fullDay = (date: Date) => format(date, 'MMM d, yyyy');
 
+/**
+ * Settings → Billing: one card for where the account stands, with one clear
+ * action. Before a plan it sells the free trial; during the trial it asks for
+ * a card, because without one Stripe ends the plan and sending stops on day 15.
+ */
 export function BillingSettings() {
   const {
-    subscriptionStatus,
-    planName,
-    currentPeriodEnd,
-    cancelAtPeriodEnd,
-    subscribe,
-    openBillingPortal,
+    subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, cardOnFile, orders, locations, loading,
+    subscribe, openBillingPortal,
   } = useReviewSail();
   const { toast } = useToast();
-  const [upgrading, setUpgrading] = useState(false);
-  const [openingPortal, setOpeningPortal] = useState(false);
+  const [busy, setBusy] = useState<'checkout' | 'portal' | 'card' | null>(null);
 
-  const plan = planName || DEFAULT_PLAN_NAME;
-  const periodEnd = formatDate(currentPeriodEnd);
+  const now = new Date();
+  const view = billingView({ status: subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, now });
+  /** "Dec 25", with the year only when it isn't this year. */
+  const shortDay = (date: Date) => format(date, date.getFullYear() === now.getFullYear() ? 'MMM d' : 'MMM d, yyyy');
 
-  const handleUpgrade = async () => {
-    setUpgrading(true);
+  const startPlan = async () => {
+    setBusy('checkout');
     try {
       const result = await subscribe();
       if (result.success && result.url) {
@@ -42,171 +48,252 @@ export function BillingSettings() {
       }
       toast.error(result.error || "Couldn't start checkout. Try again in a moment.");
     } finally {
-      setUpgrading(false);
+      setBusy(null);
     }
   };
 
-  const handleManage = async () => {
-    setOpeningPortal(true);
+  const portal = async (addCard = false) => {
+    setBusy(addCard ? 'card' : 'portal');
     try {
-      const result = await openBillingPortal();
+      const result = await openBillingPortal(addCard ? { addCard: true } : undefined);
       if (result.success && result.url) {
         window.location.href = result.url;
         return;
       }
       // The account has no Stripe customer yet, so there is nothing to manage.
       if (result.error === 'no_customer') {
-        toast.info('There is no active subscription to manage yet. Subscribe to get started.');
+        toast.info('There is no plan to manage yet.');
         return;
       }
-      toast.error(result.error || "Couldn't open the billing portal. Try again in a moment.");
+      toast.error(result.error || "Couldn't open billing. Try again in a moment.");
     } finally {
-      setOpeningPortal(false);
+      setBusy(null);
     }
   };
 
-  const upgradeButton = (
-    <button
-      onClick={handleUpgrade}
-      disabled={upgrading}
-      className="inline-flex items-center space-x-2 bg-brand-600 text-white font-semibold py-2.5 px-6 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50"
-    >
-      {upgrading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-      <span>{upgrading ? 'Connecting…' : `Subscribe to ${plan} — ${PLAN_PRICE}`}</span>
-    </button>
-  );
-
-  const manageButton = (
-    <button
-      onClick={handleManage}
-      disabled={openingPortal}
-      className="inline-flex items-center space-x-2 bg-muted text-ink font-semibold py-2.5 px-4 rounded-xl hover:bg-line transition-colors disabled:opacity-50"
-    >
-      {openingPortal ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
-      <span>{openingPortal ? 'Opening…' : 'Manage subscription'}</span>
-    </button>
-  );
-
-  // Payment failed. This is the one state that costs the customer something if
-  // they miss it, so it leads with what to do about it.
-  if (subscriptionStatus === 'past_due') {
+  // Until the account loads, every plan looks like no plan; don't pitch the
+  // trial to someone who is already paying.
+  if (loading) {
     return (
-      <StatusCard
-        tone="red"
-        icon={AlertTriangle}
-        title="Payment failed"
-        body="Update your payment method to keep invites running. Stripe will retry automatically until then."
-        action={manageButton}
-      />
+      <div role="status" className="h-48 animate-pulse rounded-2xl border border-line bg-card">
+        <span className="sr-only">Loading billing…</span>
+      </div>
     );
   }
 
-  if (subscriptionStatus === 'active' || subscriptionStatus === 'trialing') {
-    if (cancelAtPeriodEnd) {
+  const manageButton = (label = 'Manage billing') => (
+    <Button variant="secondary" onClick={() => portal()} loading={busy === 'portal'}>{label}</Button>
+  );
+
+  switch (view.kind) {
+    case 'start': {
+      const upcoming = upcomingStays(orders, locations, now);
       return (
-        <StatusCard
-          tone="amber"
-          icon={AlertTriangle}
-          title={periodEnd ? `${plan} ends ${periodEnd}` : `${plan} is scheduled to end`}
-          body={
-            periodEnd
-              ? `Your plan stays active until ${periodEnd}. After that, automated invites stop sending. You can resume it from the billing portal.`
-              : 'Your plan stays active until the end of the current period. You can resume it from the billing portal.'
-          }
-          action={manageButton}
-        />
+        <BillingCard
+          icon={Sparkles}
+          tone="brand"
+          title="More Google reviews, without messaging every guest yourself"
+          body="ReviewSail checks in during each stay and asks every guest how it went, by text or email."
+        >
+          <ul className="mt-5 space-y-2.5">
+            {BENEFITS.map((benefit) => (
+              <li key={benefit} className="flex items-start gap-2.5 text-sm text-ink">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-positive" aria-hidden="true" />
+                <span>{benefit}</span>
+              </li>
+            ))}
+          </ul>
+          {upcoming.count > 0 && (
+            <Note lead={`${upcomingStaysWords(upcoming)}.`}>Nothing goes to these guests until your trial starts.</Note>
+          )}
+          <p className="mt-5 text-sm text-ink-muted">
+            <span className="font-semibold text-ink">{PLAN_PRICE_MONTHLY} after the trial</span>, for your whole
+            account: every property and your team.
+          </p>
+          <div className="mt-5">
+            <Button size="lg" onClick={startPlan} loading={busy === 'checkout'} className="w-full sm:w-auto">
+              Start your {TRIAL_DAYS}-day free trial
+            </Button>
+            <p className="mt-2 text-xs text-ink-faint">No card needed · Cancel anytime</p>
+          </div>
+        </BillingCard>
       );
     }
 
-    return (
-      <StatusCard
-        tone="emerald"
-        icon={CheckCircle}
-        title={`${plan} · Active`}
-        body={
-          periodEnd
-            ? `Renews ${periodEnd} · ${PLAN_PRICE}. Cancel, switch payment method, or download invoices in the billing portal.`
-            : `${PLAN_PRICE}. Cancel, switch payment method, or download invoices in the billing portal.`
-        }
-        action={manageButton}
-      />
-    );
+    case 'trial': {
+      const { endsOn, daysLeft } = view;
+      if (view.cancelled) {
+        return (
+          <BillingCard
+            icon={AlertTriangle}
+            tone="caution"
+            title={endsOn ? `Your free trial ends ${shortDay(endsOn)}` : 'Your free trial is ending'}
+            body={`You cancelled it, so messages stop ${endsOn ? 'then' : 'when it ends'}. Keep your plan to keep them going.`}
+          >
+            <Actions>
+              <Button size="lg" onClick={() => portal()} loading={busy === 'portal'} className="w-full sm:w-auto">Keep my plan</Button>
+            </Actions>
+          </BillingCard>
+        );
+      }
+
+      const title = daysLeft === null ? 'Free trial'
+        : `Free trial · ${daysLeft === 0 ? 'last day' : daysLeft === 1 ? '1 day left' : `${daysLeft} days left`}`;
+
+      if (cardOnFile === true) {
+        return (
+          <BillingCard
+            icon={CheckCircle2}
+            tone="positive"
+            title={title}
+            body={`Your card is saved. Your plan carries on at ${PLAN_PRICE_MONTHLY}${endsOn ? ` from ${shortDay(endsOn)}` : ' when the trial ends'}.`}
+          >
+            <Actions>{manageButton()}</Actions>
+          </BillingCard>
+        );
+      }
+
+      const ending = trialEndingSoon(view, cardOnFile);
+      const after: StayCount = endsOn ? staysAfter(orders, locations, endsOn) : { count: 0, properties: [] };
+      const checkOut = after.count === 1 ? 'checks out' : 'check out';
+      return (
+        <BillingCard icon={Clock} tone={ending ? 'caution' : 'positive'} title={title} body={endsOn ? `Ends ${fullDay(endsOn)}.` : undefined}>
+          {ending && daysLeft !== null ? (
+            <Note tone="caution" lead={`Your trial ends ${whenDaysLeft(daysLeft)}.`}>
+              Add a card so guests keep getting their messages.
+              {after.count > 0 && endsOn && ` ${staysWords(after)} ${checkOut} after ${shortDay(endsOn)}.`}
+            </Note>
+          ) : (
+            <Note lead="Add a card to keep messages going.">
+              Without one, your plan stops {endsOn ? `on ${shortDay(endsOn)}` : 'when the trial ends'} and guests stop
+              getting check-ins and “How was your stay?” messages.
+              {after.count > 0 && ` ${staysWords(after)} ${checkOut} after that.`}
+            </Note>
+          )}
+          <div className="mt-5">
+            <Button size="lg" icon={CreditCard} onClick={() => portal(true)} loading={busy === 'card'} className="w-full sm:w-auto">
+              Add a card
+            </Button>
+            <p className="mt-2 text-xs text-ink-faint">
+              {PLAN_PRICE_MONTHLY}{endsOn ? ` from ${shortDay(endsOn)}` : ' after the trial'} · Cancel anytime
+            </p>
+          </div>
+        </BillingCard>
+      );
+    }
+
+    case 'active':
+      return (
+        <BillingCard
+          icon={CheckCircle2}
+          tone="positive"
+          title="Your plan is active"
+          body={`${PLAN_PRICE_MONTHLY} for every property and your team${view.renewsOn ? ` · Next payment ${fullDay(view.renewsOn)}` : ''}.`}
+        >
+          <Actions note="Change your card, get invoices, or cancel.">{manageButton()}</Actions>
+        </BillingCard>
+      );
+
+    case 'cancelling':
+      return (
+        <BillingCard
+          icon={AlertTriangle}
+          tone="caution"
+          title={view.endsOn ? `Your plan ends ${shortDay(view.endsOn)}` : 'Your plan is set to end'}
+          body={`Messages keep going until ${view.endsOn ? 'then' : 'the end of this billing period'}. After that, guests stop getting them.`}
+        >
+          <Actions>
+            <Button size="lg" onClick={() => portal()} loading={busy === 'portal'} className="w-full sm:w-auto">Keep my plan</Button>
+          </Actions>
+        </BillingCard>
+      );
+
+    case 'ended': {
+      const upcoming = upcomingStays(orders, locations, now);
+      return (
+        <BillingCard
+          icon={CirclePause}
+          tone="caution"
+          title={view.endedOn ? `Your plan ended ${shortDay(view.endedOn)}` : 'Your plan has ended'}
+          body={`Sending is paused.${upcoming.count > 0 ? ` ${staysWords(upcoming, { upcoming: true })} won’t get their messages.` : ''}`}
+        >
+          <div className="mt-5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {/* No second trial: checkout charges a returning account from day one. */}
+              <Button size="lg" onClick={startPlan} loading={busy === 'checkout'} className="w-full sm:w-auto">
+                Restart for {PLAN_PRICE_MONTHLY}
+              </Button>
+              <Button variant="ghost" onClick={() => portal()} loading={busy === 'portal'}>Past invoices</Button>
+            </div>
+            <p className="mt-2 text-xs text-ink-faint">Charged today · Cancel anytime</p>
+          </div>
+        </BillingCard>
+      );
+    }
+
+    case 'past_due':
+      return (
+        <BillingCard
+          icon={AlertTriangle}
+          tone="critical"
+          title="Payment failed"
+          body="Update your card to keep messages going. Stripe will try again in the meantime."
+        >
+          <Actions>
+            <Button size="lg" icon={CreditCard} onClick={() => portal()} loading={busy === 'portal'} className="w-full sm:w-auto">
+              Update card
+            </Button>
+          </Actions>
+        </BillingCard>
+      );
   }
-
-  const endedOn = subscriptionStatus === 'canceled' ? periodEnd : null;
-
-  return (
-    <div className="bg-card rounded-2xl border border-line shadow-sm p-8 space-y-6">
-      <div className="flex items-start space-x-4">
-        <div className="flex items-center justify-center h-12 w-12 shrink-0 rounded-full bg-brand-100 text-brand-600">
-          <Sparkles className="h-6 w-6" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <h2 className="text-xl font-bold text-ink">
-            {endedOn ? `${plan} ended ${endedOn}` : `${plan} — ${PLAN_PRICE}`}
-          </h2>
-          <p className="text-sm text-ink-muted mt-1">
-            {endedOn
-              ? 'Automated invites are paused. Restart your plan to pick up where you left off.'
-              : 'Everything you need to turn happy guests into public reviews.'}
-          </p>
-        </div>
-      </div>
-
-      <ul className="space-y-2">
-        {INCLUDED.map((item) => (
-          <li key={item} className="flex items-start space-x-2.5 text-sm text-ink-muted">
-            <CheckCircle className="h-4 w-4 text-positive shrink-0 mt-0.5" />
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="flex flex-wrap items-center gap-3">
-        {upgradeButton}
-        {subscriptionStatus === 'canceled' && manageButton}
-      </div>
-
-      <p className="flex items-center space-x-1.5 text-xs text-ink-faint">
-        <CreditCard className="h-3.5 w-3.5" />
-        <span>Payments and invoices are handled by Stripe. Cancel any time.</span>
-      </p>
-    </div>
-  );
 }
 
 const tones = {
-  emerald: { chip: 'bg-positive-soft text-positive', border: 'border-line' },
-  amber: { chip: 'bg-caution-soft text-caution', border: 'border-caution/20' },
-  red: { chip: 'bg-critical-soft text-critical', border: 'border-critical/20' },
+  brand: { chip: 'bg-brand-50 text-brand-700', border: 'border-line' },
+  positive: { chip: 'bg-positive-soft text-positive', border: 'border-line' },
+  caution: { chip: 'bg-caution-soft text-caution', border: 'border-line' },
+  critical: { chip: 'bg-critical-soft text-critical', border: 'border-critical/25' },
 };
 
-function StatusCard({
-  tone,
-  icon: Icon,
-  title,
-  body,
-  action,
-}: {
+function BillingCard({ icon: Icon, tone, title, body, children }: {
+  icon: LucideIcon;
   tone: keyof typeof tones;
-  icon: typeof CheckCircle;
   title: string;
-  body: string;
-  action: React.ReactNode;
+  body?: string;
+  children: React.ReactNode;
 }) {
   const t = tones[tone];
   return (
-    <div className={`bg-card rounded-2xl border ${t.border} shadow-sm p-8 space-y-5`}>
-      <div className="flex items-start space-x-4">
-        <div className={`flex items-center justify-center h-12 w-12 shrink-0 rounded-full ${t.chip}`}>
-          <Icon className="h-6 w-6" />
+    <section aria-labelledby="billing-title" className={`rounded-2xl border ${t.border} bg-card p-4 shadow-sm sm:p-6`}>
+      <div className="flex items-start gap-3.5">
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${t.chip}`}>
+          <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
-        <div className="flex-1 min-w-0">
-          <h2 className="text-xl font-bold text-ink">{title}</h2>
-          <p className="text-sm text-ink-muted mt-1">{body}</p>
+        <div className="min-w-0">
+          <h2 id="billing-title" className="text-lg font-bold leading-snug text-ink">{title}</h2>
+          {body && <p className="mt-1 text-sm text-ink-muted">{body}</p>}
         </div>
       </div>
-      <div>{action}</div>
+      {children}
+    </section>
+  );
+}
+
+/** One bold lead-in, then what it means for this host. */
+function Note({ lead, tone, children }: { lead: string; tone?: 'caution'; children: React.ReactNode }) {
+  return (
+    <p className={`mt-5 rounded-xl px-4 py-3 text-sm leading-relaxed text-ink-muted ${tone === 'caution' ? 'bg-caution-soft' : 'bg-canvas'}`}>
+      <span className={`font-semibold ${tone === 'caution' ? 'text-caution' : 'text-ink'}`}>{lead}</span> {children}
+    </p>
+  );
+}
+
+function Actions({ note, children }: { note?: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-5">
+      {children}
+      {note && <p className="mt-2 text-xs text-ink-faint">{note}</p>}
     </div>
   );
 }

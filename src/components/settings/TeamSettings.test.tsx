@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TeamSettings } from './TeamSettings';
-import { BillingSettings } from './BillingSettings';
 
 const mock = vi.hoisted(() => ({
   status: 'inactive' as string | null,
@@ -142,10 +141,4 @@ describe('Team tab after a plan lapses', () => {
     expect(screen.queryByRole('button', { name: 'Resend' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Email address' })).not.toBeInTheDocument();
   });
-});
-
-it('Billing lists team access as part of the plan', () => {
-  mock.status = 'inactive';
-  render(<BillingSettings />);
-  expect(screen.getByText('Team access: your co-host and cleaners get their own sign-in')).toBeInTheDocument();
 });

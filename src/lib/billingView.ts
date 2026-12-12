@@ -101,8 +101,8 @@ export const upcomingStaysWords = ({ count, properties }: StayCount): string =>
     ? `${properties[0]} has ${plural(count, 'upcoming stay', 'upcoming stays')}`
     : `${plural(count, 'upcoming stay', 'upcoming stays')} across ${properties.length} properties`;
 
-/** "4 stays at Gransäng" or "4 stays across 2 properties". */
-export const staysWords = ({ count, properties }: StayCount): string =>
-  properties.length === 1
-    ? `${plural(count, 'stay', 'stays')} at ${properties[0]}`
-    : `${plural(count, 'stay', 'stays')} across ${properties.length} properties`;
+/** "4 stays at Gransäng", "1 upcoming stay at Gransäng" or "4 stays across 2 properties". */
+export const staysWords = ({ count, properties }: StayCount, { upcoming = false } = {}): string => {
+  const stays = plural(count, upcoming ? 'upcoming stay' : 'stay', upcoming ? 'upcoming stays' : 'stays');
+  return properties.length === 1 ? `${stays} at ${properties[0]}` : `${stays} across ${properties.length} properties`;
+};
