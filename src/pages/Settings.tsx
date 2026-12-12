@@ -56,6 +56,8 @@ import { BillingSettings } from '../components/settings/BillingSettings';
 import { TeamSettings } from '../components/settings/TeamSettings';
 import { AppearanceSettings } from '../components/settings/AppearanceSettings';
 import { EmptyState } from '../components/ui/EmptyState';
+import { Button } from '../components/ui/Button';
+import { holdPropertySwitch } from '../lib/propertySwitchGuard';
 import { GuestMessages, savedWording, type MessageDraft } from '../components/settings/GuestMessages';
 
 /** The Locations form as the saved property fills it: anything else is unsaved. */
@@ -218,6 +220,14 @@ export default function SettingsPage() {
       document.removeEventListener('click', onClick, true);
     };
   }, [leaveUnsaved]);
+  // Opening another property, here or from the top bar, resets this form and
+  // closes the message being edited, so that asks first too.
+  const openName = activeLoc?.name;
+  useEffect(() => {
+    if (!leaveUnsaved) return;
+    return holdPropertySwitch(() =>
+      window.confirm(`You have unsaved changes to ${openName || 'this property'}. Switch property without saving them?`));
+  }, [leaveUnsaved, openName]);
 
   // The property menu in the top bar links here with ?add=property: open the
   // form, then drop the flag so a reload or Back does not reopen it.
@@ -254,15 +264,32 @@ export default function SettingsPage() {
     setAddingLocation(false);
   };
 
-  const handleDeleteLocation = async (id: string) => {
+  // Deleting a property takes its stays, their messages and what guests wrote
+  // with it (the database cascades), so the bin only asks; Delete does it.
+  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const handleDeleteLocation = async (loc: Location) => {
+    setDeleting(true);
     try {
-      await deleteLocation(id);
-      toast.success('Location deleted.');
+      await deleteLocation(loc.id);
+      setConfirmingDelete(null);
+      toast.success(`Deleted ${loc.name}.`);
     } catch (err: any) {
       // Was console.error only, so a refused delete looked like nothing had
       // happened — the row simply stayed on screen with no explanation.
-      toast.error(err.message || "Couldn't delete that location. Try again.");
+      toast.error(err.message || "Couldn't delete that property. Try again.");
+    } finally {
+      setDeleting(false);
     }
+  };
+  const deleteWarning = (loc: Location) => {
+    const stays = orders.filter(order => order.locationId === loc.id).length;
+    const notes = feedbacks.some(feedback => feedback.locationId === loc.id);
+    const goes = ['its settings and messages'];
+    if (stays) goes.push(stays === 1 ? 'its one stay and its message history' : `its ${stays} stays and their message history`);
+    if (notes) goes.push('what guests wrote to you about it');
+    const list = goes.length === 1 ? goes[0] : `${goes.slice(0, -1).join(', ')} and ${goes[goes.length - 1]}`;
+    return `This deletes ${loc.name}: ${list}. It can’t be undone.`;
   };
 
   const handleSaveGeneral = async () => {
@@ -596,7 +623,8 @@ export default function SettingsPage() {
             ) : (
               <div className="divide-y divide-line">
                 {locations.map((loc) => (
-                  <div key={loc.id} className="px-6 py-4 flex items-center justify-between hover:bg-canvas/50 transition-colors">
+                  <div key={loc.id} className="px-6 py-4 hover:bg-canvas/50 transition-colors">
+                  <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-3">
                       <div className="p-2 bg-brand-50 rounded-lg">
                         <Hotel className="h-4 w-4 text-brand-600" />
@@ -621,13 +649,28 @@ export default function SettingsPage() {
                         </button>
                       )}
                       <button
-                        onClick={() => handleDeleteLocation(loc.id)}
+                        type="button"
+                        onClick={() => setConfirmingDelete(loc.id)}
+                        disabled={deleting}
+                        aria-expanded={confirmingDelete === loc.id}
                         className="p-1.5 hover:bg-critical-soft rounded-lg text-ink-faint hover:text-critical transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                        title="Delete location"
+                        aria-label={`Delete ${loc.name}`}
+                        title={`Delete ${loc.name}`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
+                  </div>
+                  {confirmingDelete === loc.id && (
+                    <div className="mt-3 space-y-3 rounded-xl border border-critical/30 bg-critical-soft/40 p-4">
+                      <p className="text-sm font-semibold text-ink">Delete {loc.name}?</p>
+                      <p className="text-sm text-ink">{deleteWarning(loc)}</p>
+                      <div className="flex flex-wrap gap-3">
+                        <Button variant="danger" icon={Trash2} loading={deleting} onClick={() => void handleDeleteLocation(loc)}>Delete</Button>
+                        <Button variant="ghost" disabled={deleting} onClick={() => setConfirmingDelete(null)}>Keep</Button>
+                      </div>
+                    </div>
+                  )}
                   </div>
                 ))}
               </div>

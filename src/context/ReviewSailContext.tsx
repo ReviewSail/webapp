@@ -11,6 +11,7 @@ import { readSendOutcome, type SendOutcome } from '../lib/sendOutcome';
 import { fetchAllPages } from '../lib/pagedFetch';
 import { propertyToday } from '../lib/timezones';
 import { deletePropertyPhoto, preparePropertyPhoto, propertyPhotoUrl, savePropertyPhoto } from '../lib/propertyPhoto';
+import { maySwitchProperty } from '../lib/propertySwitchGuard';
 import type { DigestSetting } from '../types/reviewSail';
 import type { GuestFormValues } from '../lib/guestForm';
 import { readBookingSites, type BookingSite } from '../lib/bookingSites';
@@ -588,6 +589,8 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
   }, [queryClient]);
 
   const setActiveLocationId = (id: string) => {
+    // A page with unsaved changes to the open property may keep it open.
+    if (id !== activeLocationId && !maySwitchProperty()) return;
     if (currentScope.current === scope && locations.some(location => location.id === id)) setSelection({ scope, id });
   };
 
