@@ -24,6 +24,7 @@ const ReviewReply = lazy(() => import("./pages/ReviewReply"));
 const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 const Inbox = lazy(() => import("./pages/Inbox"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const AppFeedback = lazy(() => import("./pages/AppFeedback"));
 import { ToastProvider } from "./components/ui/Toast"
 import { ThemeProvider } from "./context/ThemeContext"
 import { SailMark } from "./components/brand/SailMark"
@@ -132,6 +133,8 @@ function AppRoutes() {
             redirects ?tab=feedback here. */}
         <Route path="inbox" element={<Inbox />} />
         <Route path="reply" element={<ReviewReply />} />
+        {/* Notes from the sidebar's "Feedback on the app" button. */}
+        <Route path="app-feedback" element={<AppFeedback />} />
         <Route path="settings" element={<SettingsRoute admin={<Settings />} staff={<StaffSettings />} />} />
       </Route>
       <Route path="*" element={<NotFound />} />

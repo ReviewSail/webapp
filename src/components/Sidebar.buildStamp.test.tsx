@@ -1,12 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
+import { QueryWrapper } from '../test/queryWrapper';
 import { Sidebar } from './Sidebar';
-vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
-vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ feedbacks: [], activeLocationId: 'a' }) }));
+vi.mock('../integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn() } } }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: 'admin', user: { id: 'owner' } }) }));
+vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ feedbacks: [], locations: [], activeLocationId: 'a' }) }));
 
 it('shows the version and when it was built, without a click', () => {
-  render(<MemoryRouter><Sidebar /></MemoryRouter>);
+  render(<MemoryRouter><Sidebar /></MemoryRouter>, { wrapper: QueryWrapper });
   expect(screen.queryByText('About ReviewSail')).not.toBeInTheDocument();
   expect(screen.getByText(`v${__APP_VERSION__}`)).toBeVisible();
   const built = new Date(__BUILD_TIME__);
