@@ -48,7 +48,7 @@ export function AppFeedbackButton() {
     try {
       setPhoto(await shrinkPhoto(file));
     } catch {
-      setPhotoError("That photo couldn't be added. Try a different one.");
+      setPhotoError("That screenshot couldn't be added. Try a different one.");
     } finally {
       if (photoInput.current) photoInput.current.value = '';
     }
@@ -211,24 +211,24 @@ export function AppFeedbackButton() {
                   type="file"
                   accept="image/*"
                   className="sr-only"
-                  aria-label="Add a photo"
+                  aria-label="Add a screenshot"
                   tabIndex={-1}
                   onChange={event => { void pickPhoto(event.target.files?.[0]); }}
                 />
                 {photo ? (
                   <div className="flex items-center gap-3">
-                    <img src={photo} alt="Photo to send" className="h-16 w-16 rounded-lg border border-line object-cover" />
+                    <img src={photo} alt="Screenshot to send" className="h-16 w-16 rounded-lg border border-line object-cover" />
                     <button
                       type="button"
                       onClick={() => setPhoto(null)}
                       className="text-sm font-medium text-ink-muted underline-offset-2 hover:text-ink hover:underline pointer-coarse:min-h-11"
                     >
-                      Remove photo
+                      Remove screenshot
                     </button>
                   </div>
                 ) : (
                   <Button type="button" variant="secondary" icon={Camera} onClick={() => photoInput.current?.click()}>
-                    Add a photo <span className="font-normal text-ink-muted">(optional)</span>
+                    Add a screenshot
                   </Button>
                 )}
                 {photoError && <p role="alert" className="mt-1.5 text-sm text-critical">{photoError}</p>}

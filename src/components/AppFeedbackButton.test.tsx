@@ -84,13 +84,13 @@ describe('Feedback on the app', () => {
     await user.click(screen.getByRole('radio', { name: 'Broken' }));
     await user.type(screen.getByLabelText('What went wrong?'), 'Layout is off');
     const file = new File(['x'], 'shot.png', { type: 'image/png' });
-    await user.upload(screen.getByLabelText('Add a photo'), file);
-    expect(await screen.findByAltText('Photo to send')).toBeVisible();
+    await user.upload(screen.getByLabelText('Add a screenshot'), file);
+    expect(await screen.findByAltText('Screenshot to send')).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: 'Remove photo' }));
-    expect(screen.queryByAltText('Photo to send')).not.toBeInTheDocument();
-    await user.upload(screen.getByLabelText('Add a photo'), file);
-    await screen.findByAltText('Photo to send');
+    await user.click(screen.getByRole('button', { name: 'Remove screenshot' }));
+    expect(screen.queryByAltText('Screenshot to send')).not.toBeInTheDocument();
+    await user.upload(screen.getByLabelText('Add a screenshot'), file);
+    await screen.findByAltText('Screenshot to send');
 
     await user.click(screen.getByRole('button', { name: 'Send feedback' }));
     await screen.findByText('Sent. Thank you!');
