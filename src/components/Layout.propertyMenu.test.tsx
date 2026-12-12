@@ -7,6 +7,8 @@ const mock = vi.hoisted(() => ({ role: 'admin', locations: [] as any[], setActiv
 vi.mock('../integrations/supabase/client', () => ({ supabase: { auth: { signOut: vi.fn() } } }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u', email: 'host@example.invalid' }, role: mock.role }) }));
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ locations: mock.locations, activeLocationId: 'a', setActiveLocationId: mock.setActive }) }));
+// No deletion scheduled; Layout.closing.test.tsx covers the rest.
+vi.mock('../lib/accountDeletion', () => ({ useAccountDeletion: () => ({ data: null }) }));
 vi.mock('./Sidebar', () => ({ Sidebar: () => null }));
 // Every menu renders open, so each test can see what a click would offer.
 vi.mock('@radix-ui/react-dropdown-menu', () => {

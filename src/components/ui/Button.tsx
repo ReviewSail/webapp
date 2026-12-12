@@ -2,7 +2,7 @@ import { forwardRef } from 'react';
 import { Loader2, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerOutline';
 type Size = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -27,6 +27,8 @@ const variants: Record<Variant, string> = {
   secondary: 'bg-card text-ink border border-line hover:bg-canvas active:bg-line/60',
   ghost: 'text-ink-muted hover:bg-canvas hover:text-ink active:bg-line/60',
   danger: 'bg-critical text-destructive-foreground hover:bg-critical/90 active:bg-critical/80',
+  // For a destructive action that only opens a confirmation: quieter than danger.
+  dangerOutline: 'bg-card text-critical border border-critical/40 dark:border-critical/70 hover:bg-critical-soft active:bg-critical-soft',
 };
 
 const sizes: Record<Size, string> = {

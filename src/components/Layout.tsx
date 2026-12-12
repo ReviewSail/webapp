@@ -12,6 +12,8 @@ import { isAdmin } from '../lib/roles';
 import { cn } from '../lib/utils';
 import { deferSetup, isFirstSetup, propertyLabel, setupDeferred } from '../lib/setupFocus';
 import { PropertyClock } from './PropertyClock';
+import { AccountClosingBanner, StaffClosingNotice } from './AccountClosing';
+import { useAccountDeletion } from '../lib/accountDeletion';
 
 export function Layout() {
   const { locations, activeLocationId, setActiveLocationId } = useReviewSail();
@@ -64,6 +66,12 @@ export function Layout() {
   // between when there are several, then (for admins) this property's settings
   // and adding another. Staff with a single property get plain text.
   const admin = isAdmin(role);
+  // While the account is scheduled for deletion, admins see a banner on every
+  // page and staff see only a notice (their data access is already gone).
+  const closing = useAccountDeletion().data;
+  const page = closing && !admin
+    ? <StaffClosingNotice deletion={closing} onSignOut={() => { void signOut(); }} signingOut={signingOut} />
+    : <>{closing && <AccountClosingBanner deletion={closing} />}<Outlet /></>;
   const switching = locations.length > 1;
   const hasPropertyMenu = switching || (admin && !!activeLocation);
   const propertyHeading = (
@@ -100,7 +108,7 @@ export function Layout() {
         </div>
       </header>
       {signOutAlert}
-      <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 md:p-8"><div className="mx-auto max-w-[660px]"><Outlet /></div></main>
+      <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 md:p-8"><div className="mx-auto max-w-[660px]">{page}</div></main>
     </div>
   );
   return (
@@ -126,7 +134,7 @@ export function Layout() {
           {accountMenu}
         </header>
         {signOutAlert}
-        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 md:p-8"><div className="mx-auto max-w-6xl"><Outlet /></div></main>
+        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 md:p-8"><div className="mx-auto max-w-6xl">{page}</div></main>
       </div>
     </div>
   );
