@@ -1,12 +1,14 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { MessageSquarePlus } from 'lucide-react';
+import { Image as ImageIcon, MessageSquarePlus } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { useAuth } from '../context/AuthContext';
 import { fetchAllPages } from '../lib/pagedFetch';
 import { cn } from '../lib/utils';
 import {
   APP_FEEDBACK_COLUMNS,
+  APP_FEEDBACK_PHOTOS,
   FEEDBACK_KINDS,
   appFeedbackKey,
   kindLabel,
@@ -24,6 +26,43 @@ const KIND_TONES: Record<FeedbackKind, string> = {
   idea: 'bg-brand-50 text-brand-700',
   love: 'bg-positive-soft text-positive',
 };
+
+/**
+ * A note's photo, fetched only when asked for: the bucket is private, so each
+ * look needs a short-lived signed link (see the storage rule in AI_RULES.md).
+ */
+function NotePhoto({ path }: { path: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+
+  const show = async () => {
+    setState('loading');
+    // EGRESS-COST: low — one signed link, then one shrunk photo, on a click.
+    const { data, error } = await supabase.storage.from(APP_FEEDBACK_PHOTOS).createSignedUrl(path, 60 * 60);
+    if (error || !data) { setState('failed'); return; }
+    setUrl(data.signedUrl);
+    setState('idle');
+  };
+
+  if (url) {
+    return (
+      <a href={url} target="_blank" rel="noreferrer" className="mt-3 block w-fit">
+        <img src={url} alt="Photo sent with this note" className="max-h-80 rounded-lg border border-line object-contain" />
+      </a>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => { void show(); }}
+      disabled={state === 'loading'}
+      className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline disabled:opacity-60 pointer-coarse:min-h-11"
+    >
+      <ImageIcon className="h-4 w-4" aria-hidden="true" />
+      {state === 'loading' ? 'Loading photo…' : state === 'failed' ? "Couldn't load the photo. Try again" : 'Show photo'}
+    </button>
+  );
+}
 
 /** Everything the team has sent with the "Feedback on the app" button, newest first. */
 export default function AppFeedback() {
@@ -95,6 +134,7 @@ export default function AppFeedback() {
                       <span className="font-medium text-ink">Expected: </span>{note.expected}
                     </p>
                   )}
+                  {note.photo_path && <NotePhoto path={note.photo_path} />}
                   {details.length > 0 && (
                     <p className="mt-3 border-t border-line pt-2.5 text-xs text-ink-muted">{details.join(' · ')}</p>
                   )}

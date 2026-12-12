@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, MessageSquarePlus, X } from 'lucide-react';
+import { Camera, CheckCircle2, MessageSquarePlus, X } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { useAuth } from '../context/AuthContext';
 import { useReviewSail } from '../context/ReviewSailContext';
@@ -18,6 +18,7 @@ import {
   canSendFeedback,
   describeDevice,
   pageName,
+  shrinkPhoto,
   type FeedbackKind,
 } from '../lib/appFeedback';
 import { Button } from './ui/Button';
@@ -36,6 +37,22 @@ export function AppFeedbackButton() {
   const [kind, setKind] = useState<FeedbackKind | null>(null);
   const [message, setMessage] = useState('');
   const [expected, setExpected] = useState('');
+  // One optional photo or screenshot, already shrunk to a small JPEG.
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState('');
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  const pickPhoto = async (file: File | undefined) => {
+    setPhotoError('');
+    if (!file) return;
+    try {
+      setPhoto(await shrinkPhoto(file));
+    } catch {
+      setPhotoError("That photo couldn't be added. Try a different one.");
+    } finally {
+      if (photoInput.current) photoInput.current.value = '';
+    }
+  };
 
   const page = `${location.pathname}${location.search}`;
   const property = locations.find(item => item.id === activeLocationId);
@@ -52,8 +69,9 @@ export function AppFeedbackButton() {
         device: describeDevice(navigator.userAgent, window.innerWidth, window.innerHeight),
         version: `${__APP_VERSION__} (${__BUILD_SHA__.slice(0, 7)})`,
         locationId: activeLocationId,
+        photo,
       });
-      // EGRESS-COST: low — one small write, answered with an id.
+      // EGRESS-COST: low — one small write (plus a shrunk photo), answered with an id.
       const { error } = await supabase.functions.invoke('send-app-feedback', { body });
       if (error) throw new Error(await readFunctionError(error, "Couldn't send your feedback. Try again."));
     },
@@ -61,6 +79,7 @@ export function AppFeedbackButton() {
       setKind(null);
       setMessage('');
       setExpected('');
+      setPhoto(null);
       void queryClient.invalidateQueries({ queryKey: appFeedbackKey(user?.id) });
     },
   });
@@ -72,6 +91,12 @@ export function AppFeedbackButton() {
   };
 
   const startAnother = () => send.reset();
+
+  const navigate = useNavigate();
+  const seeAll = () => {
+    openChange(false);
+    navigate('/app-feedback');
+  };
 
   return (
     <Dialog.Root open={open} onOpenChange={openChange}>
@@ -108,13 +133,10 @@ export function AppFeedbackButton() {
               <p className="mt-1 text-sm text-ink-muted">It's saved with the page you were on.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 <Button variant="secondary" onClick={startAnother}>Send another</Button>
-                <Link
-                  to="/app-feedback"
-                  onClick={() => openChange(false)}
-                  className="inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-medium text-brand-700 transition-colors hover:bg-canvas pointer-coarse:min-h-11"
-                >
-                  See all feedback
-                </Link>
+                {/* A button that navigates itself, not a <Link>: in a real browser
+                    the link inside this closing dialog closed it without
+                    leaving the page. */}
+                <Button variant="ghost" onClick={seeAll}>See all feedback</Button>
               </div>
             </div>
           ) : (
@@ -182,6 +204,35 @@ export function AppFeedbackButton() {
                   />
                 </div>
               )}
+
+              <div>
+                <input
+                  ref={photoInput}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  aria-label="Add a photo"
+                  tabIndex={-1}
+                  onChange={event => { void pickPhoto(event.target.files?.[0]); }}
+                />
+                {photo ? (
+                  <div className="flex items-center gap-3">
+                    <img src={photo} alt="Photo to send" className="h-16 w-16 rounded-lg border border-line object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setPhoto(null)}
+                      className="text-sm font-medium text-ink-muted underline-offset-2 hover:text-ink hover:underline pointer-coarse:min-h-11"
+                    >
+                      Remove photo
+                    </button>
+                  </div>
+                ) : (
+                  <Button type="button" variant="secondary" icon={Camera} onClick={() => photoInput.current?.click()}>
+                    Add a photo <span className="font-normal text-ink-muted">(optional)</span>
+                  </Button>
+                )}
+                {photoError && <p role="alert" className="mt-1.5 text-sm text-critical">{photoError}</p>}
+              </div>
 
               <p className="text-xs text-ink-muted">
                 Sent along automatically: this page ({pageName(location.pathname)})

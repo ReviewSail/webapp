@@ -14,6 +14,30 @@ export type FeedbackKind = keyof typeof KIND_LABELS
 
 export const MAX_TEXT = 4000
 
+/** The app shrinks photos to ~300 kB first; this only stops a hand-made oversized request. */
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+export const PHOTO_BUCKET = 'app-feedback-photos'
+
+const PHOTO_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+
+export type Photo = { bytes: Uint8Array; base64: string; contentType: string; extension: string }
+
+/** Reads the app's `data:image/...;base64,` photo. null when it isn't one. */
+export function parsePhoto(value: unknown): Photo | null {
+  if (typeof value !== 'string') return null
+  const match = /^data:(image\/[a-z]+);base64,([A-Za-z0-9+/=]+)$/.exec(value)
+  if (!match || !PHOTO_TYPES[match[1]]) return null
+  try {
+    const binary = atob(match[2])
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+    return { bytes, base64: match[2], contentType: match[1], extension: PHOTO_TYPES[match[1]] }
+  } catch {
+    return null
+  }
+}
+
 export type FeedbackRow = {
   account_id: string
   user_id: string
@@ -26,6 +50,7 @@ export type FeedbackRow = {
   page: string | null
   device: string | null
   app_version: string | null
+  photo_path: string | null
 }
 
 export type AppFeedbackDeps = {
@@ -37,8 +62,18 @@ export type AppFeedbackDeps = {
   propertyName(accountId: string, locationId: string): Promise<string | null>
   insert(row: FeedbackRow): Promise<{ id: string; created_at: string } | null>
   markEmailed(id: string): Promise<void>
+  /** Saves a photo to the private bucket. false when storage refused it. */
+  uploadPhoto(path: string, photo: Photo): Promise<boolean>
   /** Sends one email. false when the provider refused it. */
-  sendEmail(message: { to: string; replyTo?: string; subject: string; html: string }): Promise<boolean>
+  sendEmail(message: {
+    to: string
+    replyTo?: string
+    subject: string
+    html: string
+    attachments?: { filename: string; content: string }[]
+  }): Promise<boolean>
+  /** A fresh id for the photo's file name. */
+  newId(): string
 }
 
 export type AppFeedbackConfig = {
@@ -105,6 +140,7 @@ export function feedbackEmailHtml(row: FeedbackRow, sentAt: string, appUrl: stri
           <div style="padding: 24px 28px;">
             ${block('What happened', row.message)}
             ${row.expected ? block('What they expected', row.expected) : ''}
+            ${row.photo_path ? `<p style="margin: 0 0 20px; font-size: 13px; color: #64748b;">📎 Photo attached.</p>` : ''}
             <table style="font-size: 13px; border-collapse: collapse;">
               ${detail('From', escapeHtml(row.user_email || 'Unknown'))}
               ${detail('Property', escapeHtml(row.property_name || '—'))}
@@ -149,6 +185,13 @@ export function createAppFeedbackHandler(config: AppFeedbackConfig, deps: AppFee
         return json({ error: 'That is a bit long. Keep it under 4,000 characters.' }, 400)
       }
 
+      // A photo is optional and never blocks the note: one that can't be read
+      // or saved is dropped, and the words still arrive.
+      const photo = body.photo === undefined || body.photo === null ? null : parsePhoto(body.photo)
+      if (body.photo && (!photo || photo.bytes.length > MAX_PHOTO_BYTES)) {
+        return json({ error: "That photo couldn't be sent. Try a smaller one, or send without it." }, 400)
+      }
+
       const locationId = typeof body.locationId === 'string' && UUID_RE.test(body.locationId) ? body.locationId : null
       const propertyName = locationId ? await deps.propertyName(accountId, locationId) : null
 
@@ -165,6 +208,14 @@ export function createAppFeedbackHandler(config: AppFeedbackConfig, deps: AppFee
         page: clipped(body.page, 500),
         device: clipped(body.device, 300),
         app_version: clipped(body.version, 100),
+        photo_path: null,
+      }
+
+      if (photo) {
+        // Under the account's id, so the read rule on the bucket can match it.
+        const path = `${accountId}/${deps.newId()}.${photo.extension}`
+        if (await deps.uploadPhoto(path, photo)) row.photo_path = path
+        else console.error('[send-app-feedback] Photo upload failed; saving the note without it.')
       }
 
       const saved = await deps.insert(row)
@@ -180,6 +231,9 @@ export function createAppFeedbackHandler(config: AppFeedbackConfig, deps: AppFee
           replyTo: user.email ?? undefined,
           subject: subjectFor(kind, message),
           html: feedbackEmailHtml(row, new Date(saved.created_at).toUTCString(), appUrl),
+          ...(photo && row.photo_path
+            ? { attachments: [{ filename: `photo.${photo.extension}`, content: photo.base64 }] }
+            : {}),
         })
         if (emailed) await deps.markEmailed(saved.id)
         else console.error('[send-app-feedback] Email was not sent for', saved.id)
@@ -187,7 +241,7 @@ export function createAppFeedbackHandler(config: AppFeedbackConfig, deps: AppFee
         console.warn('[send-app-feedback] RESEND_API_KEY is not set; saved without emailing.', saved.id)
       }
 
-      return json({ success: true, id: saved.id, emailed })
+      return json({ success: true, id: saved.id, emailed, photo: !!row.photo_path })
     } catch (error) {
       console.error('[send-app-feedback] Unexpected error:', error)
       return json({ error: "Couldn't send your feedback. Try again." }, 500)

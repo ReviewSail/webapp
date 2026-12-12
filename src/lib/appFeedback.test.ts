@@ -31,6 +31,8 @@ describe('the form', () => {
     expect(buildFeedbackPayload({ ...base, kind: 'idea', locationId: null })).toEqual({
       kind: 'idea', message: 'Hard to find', page: '/guests', device: 'Mac', version: '0.1.0',
     });
+    expect(buildFeedbackPayload({ ...base, kind: 'idea', photo: 'data:image/jpeg;base64,AA==' }).photo).toBe('data:image/jpeg;base64,AA==');
+    expect(buildFeedbackPayload({ ...base, kind: 'idea', photo: null })).not.toHaveProperty('photo');
   });
 
   it('names pages the way the sidebar does', () => {

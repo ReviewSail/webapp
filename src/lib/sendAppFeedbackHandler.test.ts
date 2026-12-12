@@ -9,7 +9,12 @@ const deps = {
   insert: vi.fn(),
   markEmailed: vi.fn(),
   sendEmail: vi.fn(),
+  uploadPhoto: vi.fn(),
+  newId: vi.fn(),
 };
+// A real 1×1 PNG, as the app would send it.
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const PHOTO = `data:image/png;base64,${PNG}`;
 const config: AppFeedbackConfig = { to: 'hello@reviewsail.com', appUrl: 'https://app.reviewsail.com/', emailConfigured: true };
 const LOCATION = '0b6f3c2e-1d4a-4c1e-9a7b-2f5d8e6a1c90';
 
@@ -42,12 +47,14 @@ beforeEach(() => {
   deps.insert.mockResolvedValue({ id: 'note-1', created_at: '2026-12-11T21:54:00Z' });
   deps.markEmailed.mockResolvedValue(undefined);
   deps.sendEmail.mockResolvedValue(true);
+  deps.uploadPhoto.mockResolvedValue(true);
+  deps.newId.mockReturnValue('photo-1');
 });
 
 describe('app feedback', () => {
   it('saves the note against the caller, then emails it with a reply-to the sender', async () => {
     const result = await run();
-    expect(result).toEqual({ status: 200, body: { success: true, id: 'note-1', emailed: true } });
+    expect(result).toEqual({ status: 200, body: { success: true, id: 'note-1', emailed: true, photo: false } });
     expect(deps.insert).toHaveBeenCalledWith({
       account_id: 'acct-1',
       user_id: 'sister',
@@ -60,6 +67,7 @@ describe('app feedback', () => {
       page: '/guests?filter=today',
       device: 'iPhone · Safari · 390×844',
       app_version: '0.1.0 (e9510e9)',
+      photo_path: null,
     });
     const email = deps.sendEmail.mock.calls[0][0];
     expect(email.to).toBe('hello@reviewsail.com');
@@ -68,6 +76,41 @@ describe('app feedback', () => {
     expect(email.html).toContain('https://app.reviewsail.com/guests?filter=today');
     expect(email.html).toContain('https://app.reviewsail.com/app-feedback');
     expect(deps.markEmailed).toHaveBeenCalledWith('note-1');
+    expect(email.attachments).toBeUndefined();
+    expect(deps.uploadPhoto).not.toHaveBeenCalled();
+  });
+
+  it("saves a photo under the account's folder and attaches it to the email", async () => {
+    const result = await run({ ...note, photo: PHOTO });
+    expect(result.body).toMatchObject({ success: true, photo: true });
+    const [path, photo] = deps.uploadPhoto.mock.calls[0];
+    expect(path).toBe('acct-1/photo-1.png');
+    expect(photo.contentType).toBe('image/png');
+    expect(photo.bytes.slice(1, 4)).toEqual(new Uint8Array([80, 78, 71])); // "PNG"
+    expect(deps.insert.mock.calls[0][0].photo_path).toBe('acct-1/photo-1.png');
+    const email = deps.sendEmail.mock.calls[0][0];
+    expect(email.attachments).toEqual([{ filename: 'photo.png', content: PNG }]);
+    expect(email.html).toContain('Photo attached');
+  });
+
+  it('still saves and emails the words when the photo upload fails', async () => {
+    deps.uploadPhoto.mockResolvedValue(false);
+    const result = await run({ ...note, photo: PHOTO });
+    expect(result.body).toMatchObject({ success: true, photo: false, emailed: true });
+    expect(deps.insert.mock.calls[0][0].photo_path).toBeNull();
+    expect(deps.sendEmail.mock.calls[0][0].attachments).toBeUndefined();
+  });
+
+  it.each([
+    ['not an image', 'data:text/html;base64,PGgxPg=='],
+    ['not base64', 'data:image/png;base64,<<>>'],
+    ['not a data url', 'https://example.com/a.png'],
+  ])('refuses a photo that is %s, before saving', async (_, photo) => {
+    const result = await run({ ...note, photo });
+    expect(result.status).toBe(400);
+    expect(result.body.error).toContain('photo');
+    expect(deps.uploadPhoto).not.toHaveBeenCalled();
+    expect(deps.insert).not.toHaveBeenCalled();
   });
 
   it('needs someone signed in, with an account', async () => {
@@ -109,7 +152,7 @@ describe('app feedback', () => {
   it('keeps the note when the email fails, and says it was not emailed', async () => {
     deps.sendEmail.mockResolvedValue(false);
     const result = await run();
-    expect(result).toEqual({ status: 200, body: { success: true, id: 'note-1', emailed: false } });
+    expect(result).toEqual({ status: 200, body: { success: true, id: 'note-1', emailed: false, photo: false } });
     expect(deps.markEmailed).not.toHaveBeenCalled();
   });
 
