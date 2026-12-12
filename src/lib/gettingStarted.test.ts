@@ -37,9 +37,9 @@ describe('the getting-started list', () => {
     const list = gettingStarted({ location: { ...location, googlePlaceUrl: 'not a link' }, orders: [], paid: false });
     expect(list.find(item => item.key === 'google')!.done).toBe(false);
   });
-  it('asks a cancelled account to restart its plan, not to subscribe', () => {
+  it('offers the free trial, or a restart to an account whose plan ended', () => {
     const plan = (canceled: boolean) => gettingStarted({ location, orders: [], paid: false, canceled }).find(item => item.key === 'plan')!.label;
-    expect(plan(false)).toBe('Subscribe');
-    expect(plan(true)).toBe('Restart Premium Pro');
+    expect(plan(false)).toBe('Start your free trial');
+    expect(plan(true)).toBe('Restart your plan');
   });
 });

@@ -132,9 +132,9 @@ describe('property setup', () => {
   });
   it('says in one line that nothing goes out before a plan, and keeps Back apart', () => {
     atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());
-    expect(screen.getByText('Nothing goes to guests until you subscribe. You can add bookings first.')).toBeVisible();
+    expect(screen.getByText('Nothing goes to guests until your free trial starts. No card needed. You can add bookings first.')).toBeVisible();
     const actions = screen.getByRole('group', { name: 'Finish setup' });
-    expect(within(actions).getAllByRole('button').map(button => button.textContent)).toEqual(['Subscribe', 'Add my first booking', 'I’ll do it later']);
+    expect(within(actions).getAllByRole('button').map(button => button.textContent)).toEqual(['Start your free trial', 'Add my first booking', 'I’ll do it later']);
     expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
   });
   it('mentions the guest details link for hosts who add bookings themselves', () => {
@@ -204,8 +204,8 @@ describe('property setup', () => {
   });
   it('tells a host without a plan that nothing goes out yet, and starts the plan from the last step', async () => {
     atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());
-    expect(screen.getByText(/Nothing goes to guests until you subscribe/)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
+    expect(screen.getByText(/Nothing goes to guests until your free trial starts/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Start your free trial' }));
     await waitFor(() => expect(mock.leave).toHaveBeenCalledWith('https://checkout.example/session'));
     expect(mock.complete).toHaveBeenCalledWith('a');
     expect(mock.subscribe.mock.invocationCallOrder[0]).toBeLessThan(mock.complete.mock.invocationCallOrder[0]);
@@ -213,15 +213,21 @@ describe('property setup', () => {
   it('keeps the host on the last step when checkout cannot start', async () => {
     atBookings(); mock.state.subscriptionStatus = 'inactive';
     mock.subscribe.mockResolvedValue({ success: false, error: 'Checkout is unavailable right now.' });
-    render(content()); fireEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
+    render(content()); fireEvent.click(screen.getByRole('button', { name: 'Start your free trial' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Checkout is unavailable right now.');
     expect(mock.complete).not.toHaveBeenCalled();
     expect(mock.leave).not.toHaveBeenCalled();
   });
   it('says nothing about a plan to a host who already has one', () => {
     atBookings(); render(content());
-    expect(screen.queryByText(/until you subscribe/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nothing goes to guests until/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /free trial|Restart plan/ })).not.toBeInTheDocument();
+  });
+  it('asks an account whose plan ended to restart it, without promising a trial', () => {
+    atBookings(); mock.state.subscriptionStatus = 'canceled'; render(content());
+    expect(screen.getByText('Nothing goes to guests until you restart your plan. You can add bookings first.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Restart plan' })).toBeVisible();
+    expect(screen.queryByText(/free trial/)).not.toBeInTheDocument();
   });
   it('says which of the five steps the host is on', async () => {
     render(content());

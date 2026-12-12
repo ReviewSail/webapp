@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useReviewSail, type SubscriptionStatus } from '../../context/ReviewSailContext';
 import { readFunctionError } from '../../lib/functionError';
 import { fetchAllPages } from '../../lib/pagedFetch';
-import { hasPlan, PLAN_PRICE } from '../../lib/plan';
+import { hasPlan, PLAN_PRICE, startPlanLabel } from '../../lib/plan';
 import { Card, CardHeader } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { useToast } from '../ui/Toast';
@@ -463,7 +463,7 @@ function usePlanAction(status: SubscriptionStatus) {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const pastDue = status === 'past_due';
-  const label = pastDue ? 'Update payment' : status === 'canceled' ? 'Restart plan' : 'Start your free trial';
+  const label = pastDue ? 'Update payment' : startPlanLabel(status);
 
   const run = async () => {
     setBusy(true);
