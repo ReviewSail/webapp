@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
-import { createAppFeedbackHandler } from './handler.ts'
+import { createAppFeedbackHandler, PHOTO_BUCKET } from './handler.ts'
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -57,14 +57,26 @@ serve(createAppFeedbackHandler(
     async markEmailed(id) {
       await service.from('app_feedback').update({ emailed: true }).eq('id', id)
     },
-    async sendEmail({ to, replyTo, subject, html }) {
+    async uploadPhoto(path, photo) {
+      const { error } = await service.storage
+        .from(PHOTO_BUCKET)
+        .upload(path, photo.bytes, { contentType: photo.contentType, upsert: false })
+      if (error) console.error('[send-app-feedback] Storage error:', error)
+      return !error
+    },
+    newId: () => crypto.randomUUID(),
+    async sendEmail({ to, replyTo, subject, html, attachments }) {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${resendApiKey}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ from: resendFromEmail, to, subject, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
+        body: JSON.stringify({
+          from: resendFromEmail, to, subject, html,
+          ...(replyTo ? { reply_to: replyTo } : {}),
+          ...(attachments ? { attachments } : {}),
+        }),
       })
       if (!response.ok) {
         console.error('[send-app-feedback] Resend API error:', await response.text())

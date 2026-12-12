@@ -69,6 +69,8 @@ export type AppFeedbackPayload = {
   device: string;
   version: string;
   locationId?: string;
+  /** A data URL from shrinkPhoto. */
+  photo?: string;
 };
 
 export function buildFeedbackPayload(input: {
@@ -79,6 +81,7 @@ export function buildFeedbackPayload(input: {
   device: string;
   version: string;
   locationId: string | null;
+  photo?: string | null;
 }): AppFeedbackPayload {
   const expected = asksWhatExpected(input.kind) ? input.expected.trim() : '';
   return {
@@ -89,7 +92,30 @@ export function buildFeedbackPayload(input: {
     device: input.device,
     version: input.version,
     ...(input.locationId ? { locationId: input.locationId } : {}),
+    ...(input.photo ? { photo: input.photo } : {}),
   };
+}
+
+/** Longest side of a sent photo. Plenty to read a screenshot; a phone photo shrinks from ~4 MB to ~300 kB. */
+export const PHOTO_MAX_SIDE = 1600;
+
+/**
+ * Turns a picked photo or screenshot into a small JPEG data URL, so a
+ * phone on a weak connection isn't uploading megabytes. Throws when the
+ * browser can't read the file as an image.
+ */
+export async function shrinkPhoto(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('not an image');
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('no canvas');
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.82);
 }
 
 /** One saved note, as the App feedback page reads it. */
@@ -103,9 +129,13 @@ export type AppFeedbackNote = {
   page: string | null;
   device: string | null;
   app_version: string | null;
+  photo_path: string | null;
   created_at: string;
 };
 
-export const APP_FEEDBACK_COLUMNS = 'id, kind, message, expected, user_email, property_name, page, device, app_version, created_at';
+export const APP_FEEDBACK_COLUMNS = 'id, kind, message, expected, user_email, property_name, page, device, app_version, photo_path, created_at';
+
+/** Private bucket the send-app-feedback function saves photos to, under the account's id. */
+export const APP_FEEDBACK_PHOTOS = 'app-feedback-photos';
 
 export const appFeedbackKey = (userId?: string) => ['app_feedback', userId] as const;
