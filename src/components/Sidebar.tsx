@@ -134,8 +134,8 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       {/* isAdmin, not !isStaff. Both read the same today because role is always
           resolved to 'admin' or 'staff' before an authed screen renders — but
           the two forms disagree on a null role, and this one errs toward hiding
-          a door rather than showing one that might not open. The account menu
-          in Layout uses the same test. */}
+          a door rather than showing one that might not open. Staff reach
+          their own account settings from the account menu in Layout. */}
       {isAdmin(role) && (
         <div className="shrink-0 border-t border-white/10 px-2 py-2">
           <NavItem

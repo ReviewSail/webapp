@@ -3,9 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Layout } from './Layout';
-const mock = vi.hoisted(() => ({ signOut: vi.fn() }));
+const mock = vi.hoisted(() => ({ signOut: vi.fn(), role: 'admin' }));
 vi.mock('../integrations/supabase/client', () => ({ supabase: { auth: { signOut: mock.signOut } } }));
-vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'a', email: 'a@example.invalid' }, role: 'admin' }) }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'a', email: 'a@example.invalid' }, role: mock.role }) }));
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ locations: [], activeLocationId: null, setActiveLocationId: vi.fn() }) }));
 vi.mock('./Sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@radix-ui/react-dropdown-menu', () => {
@@ -16,7 +16,7 @@ vi.mock('@radix-ui/react-dialog', () => {
   const Pass = ({ children }: { children: ReactNode }) => <>{children}</>;
   return { Root: Pass, Trigger: Pass, Portal: Pass, Overlay: () => null, Content: Pass, Title: Pass, Close: Pass };
 });
-beforeEach(() => { mock.signOut.mockReset().mockResolvedValue({ error: null }); });
+beforeEach(() => { mock.role = 'admin'; mock.signOut.mockReset().mockResolvedValue({ error: null }); });
 afterEach(cleanup);
 it.each([false, true])('reports sign-out failure (thrown=%s) and allows retry', async thrown => {
   if (thrown) mock.signOut.mockRejectedValueOnce(new Error('network'));
@@ -38,4 +38,8 @@ it('signs out this device only; Settings → Account signs out the rest', async 
   render(<MemoryRouter><Layout /></MemoryRouter>);
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   await waitFor(() => expect(mock.signOut).toHaveBeenCalledWith({ scope: 'local' }));
+});
+it.each(['admin', 'staff'])('offers %s their account settings', role => {
+  mock.role = role; render(<MemoryRouter><Layout /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Account settings' })).toBeInTheDocument();
 });

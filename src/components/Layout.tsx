@@ -54,7 +54,8 @@ export function Layout() {
       <DropdownMenu.Trigger asChild><button className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100" aria-label="Account menu">{initials}</button></DropdownMenu.Trigger>
       <DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-[14rem] max-w-[90vw] rounded-xl border border-line bg-card p-1 shadow-pop">
         {user?.email && <div className="border-b border-line px-2.5 py-2"><p className="truncate text-sm font-medium text-ink">{user.email}</p><p className="text-xs text-ink-muted">{isAdmin(role) ? 'Administrator' : 'Staff'}</p></div>}
-        {isAdmin(role) && <DropdownMenu.Item onSelect={() => navigate('/settings?tab=account')} className={itemClass}><SettingsIcon className="h-4 w-4 text-ink-muted" />Account settings</DropdownMenu.Item>}
+        {/* Everyone: staff's Settings is their own account only. */}
+        <DropdownMenu.Item onSelect={() => navigate('/settings?tab=account')} className={itemClass}><SettingsIcon className="h-4 w-4 text-ink-muted" />Account settings</DropdownMenu.Item>
         <DropdownMenu.Item disabled={signingOut} onSelect={() => { void signOut(); }} className={itemClass}><LogOut className="h-4 w-4 text-ink-muted" />{signingOut ? 'Signing out…' : 'Sign out'}</DropdownMenu.Item>
       </DropdownMenu.Content></DropdownMenu.Portal>
     </DropdownMenu.Root>
