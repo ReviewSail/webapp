@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { HelpCircle, KeyRound, LogOut, Mail, RefreshCw, User as UserIcon } from 'lucide-react';
 import { supabase } from '../../integrations/supabase/client';
 import { useAuth } from '../../context/AuthContext';
@@ -11,14 +11,14 @@ import { CardHeader } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/Toast';
 import { AppearanceSettings } from './AppearanceSettings';
+import { DangerZone } from './DangerZone';
+import { type Saved, useSavedNames } from './savedNames';
 import { ChangePassword } from './ChangePassword';
 
 /** Card's surface, on a <section> so each card is a named region. */
 const card = 'rounded-xl border border-line bg-card p-6';
 const inputClass =
   'w-full rounded-xl border border-line bg-card py-2.5 px-3 text-sm text-ink focus:border-brand-500 focus:ring-brand-500 disabled:opacity-60';
-
-type Saved = { person: string | null; business: string | null };
 
 /** Words for a refusal from set_my_name / set_business_name. */
 function saveRefusal(message: string | undefined) {
@@ -28,7 +28,7 @@ function saveRefusal(message: string | undefined) {
   return "Couldn't save. Try again.";
 }
 
-/** Settings → Account: names, sign-in, appearance, and how to reach us. */
+/** Settings → Account: names, sign-in, appearance, how to reach us, and leaving or deleting. */
 export function AccountSettings() {
   const { role } = useAuth();
   const admin = isAdmin(role);
@@ -38,31 +38,14 @@ export function AccountSettings() {
       <SignIn admin={admin} />
       <AppearanceSettings />
       <HelpAndData admin={admin} />
+      <DangerZone admin={admin} />
     </div>
   );
 }
 
 function YourDetails({ admin }: { admin: boolean }) {
-  const { user, accountId } = useAuth();
   const client = useQueryClient();
-  const key = ['account', user?.id, admin ? 'admin' : 'staff'];
-  // EGRESS-COST: low — one name, plus the account's name for admins; cached.
-  const query = useQuery({
-    queryKey: key,
-    enabled: !!user,
-    queryFn: async (): Promise<Saved> => {
-      const me = await supabase.from('users').select('full_name').eq('id', user!.id).single();
-      if (me.error) throw new Error("Couldn't load your details.");
-      // Only admins can read accounts (RLS), and only they can rename it.
-      let business: string | null = null;
-      if (admin && accountId) {
-        const account = await supabase.from('accounts').select('name').eq('id', accountId).single();
-        if (account.error) throw new Error("Couldn't load your details.");
-        business = businessName(account.data.name as string | null);
-      }
-      return { person: personName(me.data.full_name as string | null), business };
-    },
-  });
+  const { query, key } = useSavedNames(admin);
 
   return (
     <section aria-label="Your details" className={card}>
@@ -249,11 +232,11 @@ function HelpAndData({ admin }: { admin: boolean }) {
         Questions or something not working? Email us at{' '}
         <a href={mailto} className="font-medium text-brand-700 hover:underline">{SUPPORT_EMAIL}</a>.
       </p>
-      <p className="mt-2 text-sm text-ink-muted">
-        {admin
-          ? 'To get a copy of your data, or to delete your account, email us from the address you sign in with. We’ll check with you before anything is deleted.'
-          : 'To stop using ReviewSail, ask an administrator on your team to remove you.'}
-      </p>
+      {admin && (
+        <p className="mt-2 text-sm text-ink-muted">
+          To get a copy of your data, email us from the address you sign in with.
+        </p>
+      )}
       <a
         href={mailto}
         className="mt-5 inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-card px-3.5 text-sm font-medium text-ink hover:bg-canvas pointer-coarse:min-h-11"

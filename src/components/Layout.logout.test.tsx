@@ -7,6 +7,8 @@ const mock = vi.hoisted(() => ({ signOut: vi.fn(), role: 'admin' }));
 vi.mock('../integrations/supabase/client', () => ({ supabase: { auth: { signOut: mock.signOut } } }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'a', email: 'a@example.invalid' }, role: mock.role }) }));
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ locations: [], activeLocationId: null, setActiveLocationId: vi.fn() }) }));
+// No deletion scheduled; Layout.closing.test.tsx covers the rest.
+vi.mock('../lib/accountDeletion', () => ({ useAccountDeletion: () => ({ data: null }) }));
 vi.mock('./Sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@radix-ui/react-dropdown-menu', () => {
   const Pass = ({ children }: { children: ReactNode }) => <>{children}</>;

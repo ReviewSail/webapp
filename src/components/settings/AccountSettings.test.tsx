@@ -42,6 +42,8 @@ vi.mock('../../context/AuthContext', () => ({
   }),
 }));
 vi.mock('./ChangePassword', () => ({ ChangePassword: () => <div>Password row</div> }));
+// DangerZone.test.tsx covers it.
+vi.mock('./DangerZone', () => ({ DangerZone: () => <section aria-label="Danger zone" /> }));
 vi.mock('../ui/Toast', () => ({ useToast: () => ({ toast: { success: mock.toastSuccess, error: mock.toastError } }) }));
 
 const show = () =>
@@ -186,23 +188,32 @@ describe('Sign-in', () => {
 });
 
 describe('Help and your data', () => {
-  it('gives administrators the support address, and deletion by email', async () => {
+  it('gives administrators the support address, and a copy of their data by email', async () => {
     show();
     const help = screen.getByRole('region', { name: 'Help and your data' });
     expect(within(help).getByRole('link', { name: 'hello@reviewsail.com' })).toHaveAttribute('href', 'mailto:hello@reviewsail.com');
     expect(within(help).getByRole('link', { name: 'Email us' })).toHaveAttribute('href', 'mailto:hello@reviewsail.com');
-    expect(within(help).getByText(/To get a copy of your data, or to delete your account, email us from the address you sign in with/)).toBeInTheDocument();
-    // Deletion stays by email: nothing here deletes anything.
-    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
-    expect(mock.invoke).not.toHaveBeenCalled();
+    expect(within(help).getByText('To get a copy of your data, email us from the address you sign in with.')).toBeInTheDocument();
+    // Deleting is in the Danger zone now, not by email.
+    expect(within(help).queryByText(/delete/i)).not.toBeInTheDocument();
   });
 
-  it('points staff to an administrator instead of account deletion', async () => {
+  it('gives staff just the support address', async () => {
     mock.role = 'staff';
     show();
     const help = screen.getByRole('region', { name: 'Help and your data' });
-    expect(within(help).getByText('To stop using ReviewSail, ask an administrator on your team to remove you.')).toBeInTheDocument();
-    expect(within(help).queryByText(/delete your account/)).not.toBeInTheDocument();
+    expect(within(help).getByRole('link', { name: 'hello@reviewsail.com' })).toBeInTheDocument();
+    expect(within(help).queryByText(/copy of your data|delete|remove you/i)).not.toBeInTheDocument();
+  });
+
+  it('ends with the Danger zone, for everyone', () => {
+    for (const role of ['admin', 'staff'] as const) {
+      mock.role = role;
+      show();
+      const regions = screen.getAllByRole('region').map(region => region.getAttribute('aria-label'));
+      expect(regions[regions.length - 1]).toBe('Danger zone');
+      cleanup();
+    }
   });
 });
 
