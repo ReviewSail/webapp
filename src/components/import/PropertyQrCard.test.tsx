@@ -31,3 +31,10 @@ it('doesn’t mention Airbnb to a host who doesn’t take Airbnb guests', () => 
   expect(screen.getByText('Print this code for your property, so guests can report a problem as soon as they arrive.')).toBeVisible();
   expect(screen.queryByText(/Airbnb/)).not.toBeInTheDocument();
 });
+
+it('styles its three actions alike', async () => {
+  render(<PropertyQrCard locationId="4e3dbda1-1dff-4980-984b-6a7918fae18b" locationName="House" />);
+  const [copy, save, print] = ['Copy guest link', 'Save QR', 'Print QR code'].map(name => screen.getByRole('button', { name }));
+  expect(save.className).toBe(copy.className);
+  expect(print.className).toBe(copy.className);
+});

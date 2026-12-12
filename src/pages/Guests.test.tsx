@@ -40,6 +40,15 @@ describe('guest list in plain words', () => {
     expect(screen.queryByText('private_feedback')).not.toBeInTheDocument();
     expect(screen.queryByText('Sent')).not.toBeInTheDocument();
   });
+  it('marks the host’s own test email as a test', () => {
+    fixture.state.customers.push({ id: 'c3', firstName: 'Test', lastName: 'Send', email: 'owner@example.com' });
+    fixture.state.orders.push({ id: 'o3', locationId: 'a', customerId: 'c3', status: 'completed', source: 'reviewsail_test' });
+    fixture.state.reviewRequests.push({ id: 'r3', orderId: 'o3', status: 'sent', sentAt: '2026-12-08T04:00:00Z' });
+    show();
+    // One label in the phone list and one in the table.
+    expect(screen.getAllByText('Your test')).toHaveLength(2);
+    expect(screen.getAllByText('Test Guest').length).toBeGreaterThan(0);
+  });
   it('names a guest from the help page', () => {
     show();
     expect(screen.getAllByText('Guest (from help page)').length).toBeGreaterThan(0);

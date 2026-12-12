@@ -30,3 +30,8 @@ it('tells an Airbnb-only host that none of their guests will be messaged', () =>
   expect(screen.getByRole('note')).toHaveTextContent(
     'ReviewSail sends no messages to Airbnb guests, so it won’t message any of yours. Their stays are kept for your records.');
 });
+
+it('uses the same checkbox as the problem-alerts box below it', () => {
+  render(<Field />);
+  for (const box of screen.getAllByRole('checkbox')) expect(box).toHaveClass('h-5', 'w-5', 'accent-brand-600');
+});

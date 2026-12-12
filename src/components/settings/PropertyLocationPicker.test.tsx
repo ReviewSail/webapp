@@ -46,7 +46,7 @@ it('asks which part of a country with several clocks, and sets nothing until the
   expect(onChange).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Time zone')).toHaveValue('');
   expect(screen.getByText('Choose the time zone the property is in.')).toBeVisible();
-  expect(screen.getByRole('option', { name: /^Pacific Time \(Los Angeles\) · 11:40 AM now$/ })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: /^Pacific Time \(Los Angeles, San Francisco, Seattle\) · 11:40 AM now$/ })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'America/Los_Angeles' } });
   expect(onChange).toHaveBeenCalledWith('America/Los_Angeles');
   expect(screen.getByText('It’s 11:40 AM there, 3 hours behind you.')).toBeVisible();

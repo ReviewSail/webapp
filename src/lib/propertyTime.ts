@@ -69,6 +69,37 @@ function genericName(zone: string, at: Date): string {
 export type ZoneChoice = { zone: string; label: string };
 
 /**
+ * How hosts know a clock: by its big cities. The time zone database names a
+ * zone after whichever town settled its history, so US Central time came out
+ * as "Chicago, Tell City, Knox". Keyed by any zone in the clock's group.
+ */
+const KNOWN_PLACES: Record<string, string> = {
+  'America/New_York': 'New York, Miami, Atlanta',
+  'America/Chicago': 'Chicago, Dallas, Houston',
+  'America/Denver': 'Denver, Salt Lake City, Boise',
+  'America/Los_Angeles': 'Los Angeles, San Francisco, Seattle',
+  'America/Anchorage': 'Anchorage, Juneau',
+  'America/Adak': 'Aleutian Islands',
+  'America/St_Johns': 'St. John’s',
+  'America/Halifax': 'Halifax, Moncton',
+  'America/Toronto': 'Toronto, Ottawa, Montreal',
+  'America/Winnipeg': 'Winnipeg',
+  'America/Regina': 'Regina, Saskatoon',
+  'America/Edmonton': 'Calgary, Edmonton',
+  'America/Vancouver': 'Vancouver, Victoria',
+  'America/Mexico_City': 'Mexico City, Guadalajara, Monterrey',
+  'America/Cancun': 'Cancún, Tulum',
+  'America/Sao_Paulo': 'São Paulo, Rio de Janeiro, Brasília',
+  'America/Manaus': 'Manaus, Cuiabá, Campo Grande',
+  'Australia/Sydney': 'Sydney, Melbourne, Canberra, Hobart',
+  'Australia/Brisbane': 'Brisbane, Gold Coast',
+  'Australia/Adelaide': 'Adelaide',
+  'Europe/Madrid': 'Madrid, Barcelona',
+  'Atlantic/Canary': 'Canary Islands',
+  'Europe/Lisbon': 'Lisbon, Porto, Madeira',
+};
+
+/**
  * The different clocks in a country, each once, in the database's order (its
  * main zone first). A country with one entry needs no second question.
  */
@@ -80,8 +111,9 @@ export function zoneChoices(country: string, at: Date = new Date()): ZoneChoice[
     groups.set(clock, [...(groups.get(clock) ?? []), zone]);
   }
   return [...groups.values()].map(zones => {
+    const known = zones.map(zone => KNOWN_PLACES[zone]).find(Boolean);
     const places = zones.map(city);
-    const named = places.slice(0, 3).join(', ') + (places.length > 3 ? ' and other places' : '');
+    const named = known ?? places.slice(0, 3).join(', ') + (places.length > 3 ? ' and other places' : '');
     return { zone: zones[0], label: `${genericName(zones[0], at)} (${named})` };
   });
 }

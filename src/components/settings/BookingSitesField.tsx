@@ -27,7 +27,7 @@ export function BookingSitesField({ sites, onChange, className }: {
               'flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm pointer-coarse:min-h-11',
               checked ? 'border-brand-700 bg-brand-50' : 'border-line bg-card',
             )}>
-              <input type="checkbox" className="mt-0.5" checked={checked}
+              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" checked={checked}
                 onChange={event => onChange(toggleSite(sites, value, event.target.checked))} />
               <span>
                 <span className="block font-medium text-ink">{label}</span>

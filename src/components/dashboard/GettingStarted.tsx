@@ -6,16 +6,17 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import type { GettingStartedItem, GettingStartedKey } from '../../lib/gettingStarted';
 
-const ACTIONS: Record<Exclude<GettingStartedKey, 'test' | 'booking'>, { label: string; href: string }> = {
+const ACTIONS: Record<Exclude<GettingStartedKey, 'setup' | 'test' | 'booking'>, { label: string; href: string }> = {
   google: { label: 'Add link', href: '/settings?tab=locations' },
   photo: { label: 'Add a photo', href: '/settings?tab=locations' },
   guests: { label: 'Add guests', href: '/import' },
-  plan: { label: 'See price', href: '/settings?tab=billing' },
+  // Named for what the row asks; the price is on the same page.
+  plan: { label: 'Start trial', href: '/settings?tab=billing' },
 };
 
 /** Shown to administrators after setup, until every step is done. */
 export function GettingStarted({ items }: { items: GettingStartedItem[] }) {
-  const { sendTestReviewRequest, activeLocationId, updateLocationSettings } = useReviewSail();
+  const { sendTestReviewRequest, activeLocationId, updateLocationSettings, subscriptionStatus } = useReviewSail();
   const [showHow, setShowHow] = useState(false);
   const [marking, setMarking] = useState(false);
   const { session } = useAuth();
@@ -52,11 +53,11 @@ export function GettingStarted({ items }: { items: GettingStartedItem[] }) {
             : <span className="h-5 w-5 shrink-0 rounded-full border-2 border-line" aria-hidden="true" />}
           <span className={item.done ? 'text-sm text-ink-muted' : 'text-sm font-medium text-ink'}>{item.label}<span className="sr-only">{item.done ? ' (done)' : ''}</span></span>
         </span>
-        {item.done ? null : item.key === 'booking'
+        {item.done || item.key === 'setup' ? null : item.key === 'booking'
           ? <button type="button" aria-expanded={showHow} onClick={() => setShowHow(open => !open)} className={link}>Show how</button>
           : item.key === 'test'
           ? <button type="button" onClick={sendTest} disabled={sending} className={`${link} disabled:opacity-50`}>{sending ? 'Sending…' : 'Email me a test'}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></button>
-          : <Link to={ACTIONS[item.key].href} className={link}>{ACTIONS[item.key].label}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>}
+          : <Link to={ACTIONS[item.key].href} className={link}>{item.key === 'plan' && subscriptionStatus === 'canceled' ? 'Restart plan' : ACTIONS[item.key].label}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>}
         {item.key === 'booking' && !item.done && showHow && <div className="w-full rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">
           <p>In your Booking.com extranet’s messaging settings, approve emails from reviewsail.com and links to app.reviewsail.com. Otherwise Booking.com may hold the messages back.</p>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
