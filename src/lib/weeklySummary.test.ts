@@ -24,6 +24,7 @@ type Row = Record<string, unknown>;
 function database(tables: Record<string, object[]>, failureTable?: string) {
   const calls: Array<{ table: string; columns: string; filters: string[]; range: [number, number] }> = [];
   const attempts = new Map<string, { id: string; token: string; state: string }>();
+  const authPages: number[] = [];
   let nextId = 1;
   const db = { from(table: string) {
     return { select(columns: string, options: { count: string }) {
@@ -73,15 +74,29 @@ function database(tables: Record<string, object[]>, failureTable?: string) {
       return { data: true, error: null };
     }
     throw new Error(`Unexpected RPC ${name}`);
-  } } as unknown as SummaryDatabase;
-  return { db, calls, attempts };
+  }, auth: { admin: {
+    // Supabase Auth's sign-in list: 1-based pages, no total.
+    async listUsers({ page, perPage }: { page: number; perPage: number }) {
+      authPages.push(page);
+      if (failureTable === 'auth_users') return { data: { users: [] }, error: { message: 'synthetic failure' } };
+      const users = (tables.auth_users || []) as Row[];
+      return { data: { users: users.slice((page - 1) * perPage, page * perPage) }, error: null };
+    },
+  } } } as unknown as SummaryDatabase;
+  return { db, calls, attempts, authPages };
 }
+const confirmed = (id: string, email: string) => ({ id, email, email_confirmed_at: '2026-01-01T00:00:00Z' });
 const fixtures = () => ({
   accounts: [{ id: 'a', name: '<A & B>' }, { id: 'b', name: 'Other owner' }],
   users: [
     { id: 'a-owner', account_id: 'a', email: 'a@example.invalid', role: 'owner', full_name: '<Manager>' },
     { id: 'a-staff', account_id: 'a', email: 'staff@example.invalid', role: 'staff' },
     { id: 'b-owner', account_id: 'b', email: 'b@example.invalid', role: 'admin' },
+  ],
+  auth_users: [
+    confirmed('a-owner', 'a@example.invalid'),
+    confirmed('a-staff', 'staff@example.invalid'),
+    confirmed('b-owner', 'b@example.invalid'),
   ],
   digest_settings: [{ id: 'b-owner', account_id: 'b', enabled: false, frequency: 'weekly' }],
   locations: [property, otherProperty],
@@ -295,7 +310,40 @@ describe('weekly summary scheduled handler with synthetic database and provider'
     expect(response.status).toBe(200);
     expect(attempts.size).toBe(0); expect(send).not.toHaveBeenCalled();
   });
-  it.each(['digest_settings', 'users', 'guest_feedback'])('never sends incomplete data when %s read fails', async table => {
+  // Signing up creates the account before the email is confirmed, so a
+  // mistyped address would otherwise get the account's figures every Monday.
+  it('skips an owner who never confirmed their email', async () => {
+    const rows = fixtures();
+    rows.auth_users[0] = { ...rows.auth_users[0], email_confirmed_at: null as unknown as string };
+    const { db, attempts } = database(rows), send = vi.fn();
+    const response = await createSummaryHandler(config, () => db, send, () => now)(request());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, accepted: 0 });
+    expect(attempts.size).toBe(0); expect(send).not.toHaveBeenCalled();
+  });
+  it('skips an address other than the one the owner confirmed', async () => {
+    const rows = fixtures();
+    rows.auth_users[0] = confirmed('a-owner', 'someone-else@example.invalid');
+    const { db, attempts } = database(rows), send = vi.fn();
+    expect((await createSummaryHandler(config, () => db, send, () => now)(request())).status).toBe(200);
+    expect(attempts.size).toBe(0); expect(send).not.toHaveBeenCalled();
+  });
+  it('reads past the first page of sign-ins', async () => {
+    const rows = fixtures();
+    const others = Array.from({ length: 50 }, (_, index) => confirmed(`000-${String(index).padStart(2, '0')}`, `x${index}@example.invalid`));
+    const { db, authPages } = database({ ...rows, auth_users: [...others, ...rows.auth_users] });
+    const send = vi.fn().mockResolvedValue(Response.json({ id: 'synthetic-provider-id' }));
+    const response = await createSummaryHandler(config, () => db, send, () => now)(request());
+    expect(await response.json()).toMatchObject({ success: true, accepted: 1 });
+    expect(authPages).toEqual([1, 2]);
+  });
+  it('refuses more than 2,000 sign-ins before email', async () => {
+    const many = Array.from({ length: 2001 }, (_, index) => confirmed(`u${index}`, `u${index}@example.invalid`));
+    const { db } = database({ ...fixtures(), auth_users: many }), send = vi.fn();
+    expect((await createSummaryHandler(config, () => db, send, () => now)(request())).status).toBe(503);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it.each(['digest_settings', 'users', 'auth_users', 'guest_feedback'])('never sends incomplete data when %s read fails', async table => {
     const { db } = database(fixtures(), table), send = vi.fn();
     const response = await createSummaryHandler(config, () => db, send, () => now)(request());
     expect(response.status).toBe(503); expect(send).not.toHaveBeenCalled();
@@ -340,6 +388,20 @@ describe('weekly summary scheduled handler with synthetic database and provider'
     expect(urls[0]).toContain('/rest/v1/accounts?select=id%2Cname&order=id.asc');
     expect(headers[0].get('prefer')).toContain('count=exact');
     expect(urls[0]).toContain('offset=0&limit=50');
+  });
+  it('lists sign-ins through the Supabase client’s admin API', async () => {
+    const urls: string[] = [];
+    const fetchMock: typeof fetch = async input => {
+      urls.push(String(input));
+      return Response.json({ users: [confirmed('a-owner', 'a@example.invalid')], aud: 'authenticated' });
+    };
+    const client = createClient('https://synthetic.supabase.co', 'service-synthetic-key', {
+      global: { fetch: fetchMock }, auth: { persistSession: false, autoRefreshToken: false },
+    }) as unknown as SummaryDatabase;
+    const { data, error } = await client.auth.admin.listUsers({ page: 2, perPage: 50 });
+    expect(error).toBeNull();
+    expect(data?.users.map(user => [user.id, user.email, user.email_confirmed_at])).toEqual([['a-owner', 'a@example.invalid', '2026-01-01T00:00:00Z']]);
+    expect(urls[0]).toContain('/auth/v1/admin/users?page=2&per_page=50');
   });
   it.each([{ status: 503, body: {} }, { status: 200, body: {} }])('does not claim acceptance without provider receipt: %j', async result => {
     const { db } = database(fixtures());
