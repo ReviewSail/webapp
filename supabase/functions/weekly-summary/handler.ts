@@ -9,9 +9,11 @@ export interface SummaryQuery extends PromiseLike<Result> {
   order(column: string): SummaryQuery;
   range(from: number, to: number): SummaryQuery;
 }
+interface SignIn { id: string; email?: string | null; email_confirmed_at?: string | null }
 export interface SummaryDatabase {
   from(table: string): { select(columns: string, options: { count: 'exact' }): SummaryQuery };
   rpc(name: string, args: Record<string, unknown>): Promise<{ data: unknown; error: unknown }>;
+  auth: { admin: { listUsers(params: { page: number; perPage: number }): Promise<{ data: { users: SignIn[] } | null; error: unknown }> } };
 }
 export interface SummaryConfig { cronSecret?: string; resendKey?: string; from?: string; appUrl?: string }
 interface Account { id: string; name: string | null }
@@ -36,6 +38,24 @@ export async function fetchAllPages<T extends { id: string }>(build: () => Summa
     if (rows.length === count) return rows;
   }
   throw new Error('Summary row ceiling exceeded');
+}
+
+// Each sign-in's confirmed address, by user id. Signing up creates the account
+// before the email is confirmed, so an address with a typo would otherwise get
+// the account's figures. Same 2,000-row bound as fetchAllPages.
+async function confirmedEmails(db: SummaryDatabase): Promise<Map<string, string>> {
+  const emails = new Map<string, string>();
+  let seen = 0;
+  for (let page = 1; ; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 50 });
+    if (error || !Array.isArray(data?.users)) throw new Error('Sign-ins unavailable');
+    seen += data.users.length;
+    if (seen > 2000) throw new Error('Summary row ceiling exceeded');
+    for (const user of data.users) {
+      if (user.email_confirmed_at && user.email) emails.set(user.id, user.email.trim().toLowerCase());
+    }
+    if (data.users.length < 50) return emails;
+  }
 }
 
 async function propertySummary(db: SummaryDatabase, location: Location, frequency: Frequency, now: Date): Promise<PropertySummary> {
@@ -93,10 +113,13 @@ export function createSummaryHandler(config: SummaryConfig, createDatabase: () =
       const preferenceMap = new Map(preferences.map(preference => [preference.id, preference]));
       // EGRESS-COST: medium — privileged recipients only, checked against each account below.
       const users = await fetchAllPages<User>(() => db.from('users').select('id,account_id,email,role,full_name', { count: 'exact' }).order('id'));
+      // EGRESS-COST: medium — every sign-in in 50-row pages, before sending anything.
+      const confirmed = await confirmedEmails(db);
       for (const account of accounts) {
         const recipients = users.filter(user => {
           const preference = preferenceMap.get(user.id);
           return user.account_id === account.id && ['admin', 'owner'].includes(user.role || '') && user.email &&
+            confirmed.get(user.id) === user.email.trim().toLowerCase() &&
             (preference ? preference.account_id === account.id && preference.enabled === true && preference.frequency === frequency : frequency === 'weekly');
         });
         if (!recipients.length) { skipped++; continue; }
