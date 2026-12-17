@@ -351,7 +351,9 @@ begin
 
   return (select jsonb_strip_nulls(jsonb_build_object(
       'token', v_token, 'email', v_email, 'kind', n.kind,
-      'account', a.name, 'hostEmail', private.host_email(a.id), 'accountId', a.id,
+      -- The same for every attempt at one notice, and new when it is asked again.
+      'key', md5(concat_ws('/', n.id, n.last_sent_at, case when n.kind = 'sender_name' then s.requested_at end)),
+      'hostEmail', private.host_email(a.id), 'accountId', a.id,
       'property', l.name, 'locationId', l.id,
       'sender', case when n.kind = 'sender_name' then s.sender_name end,
       'limit', case when n.kind = 'limit_reached' then n.detail end,

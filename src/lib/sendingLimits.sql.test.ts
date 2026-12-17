@@ -418,6 +418,28 @@ describe('the rules', () => {
       await db.query(`UPDATE private.operator_notices SET last_sent_at=now()-interval '61 minutes'`);
       expect(await notice()).toMatchObject({ sender: 'Loft 2' });
     });
+    it('keeps one key for one request, so a retry after a timeout is not a second email', async () => {
+      await choose('Loft');
+      const first = await notice();
+      await noticeSent(first.token, false);
+      await db.query(`UPDATE private.operator_notices SET claimed_at=now()-interval '6 minutes'`);
+      const retry = await notice();
+      expect(retry.key).toBe(first.key);
+      expect(retry.token).not.toBe(first.token);
+      await noticeSent(retry.token);
+      await choose('Other'); await choose('Loft');
+      await db.query(`UPDATE private.operator_notices SET last_sent_at=now()-interval '2 hours'`);
+      const again = await notice();
+      expect(again).toMatchObject({ sender: 'Loft' });
+      expect(again.key).not.toBe(first.key);
+    });
+    it('does not count an email about the old name as one about the new', async () => {
+      await choose('Loft');
+      const old = await notice();
+      await choose('Loft 2');
+      expect(await noticeSent(old.token)).toBe(false);
+      expect(await notice()).toMatchObject({ sender: 'Loft 2' });
+    });
     it('tries again later when the email could not be sent, and less often after 5', async () => {
       await choose('Loft');
       for (let n = 0; n < 5; n += 1) {
