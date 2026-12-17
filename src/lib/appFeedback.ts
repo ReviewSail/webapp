@@ -113,6 +113,10 @@ export async function shrinkPhoto(file: File): Promise<string> {
   canvas.height = Math.round(bitmap.height * scale);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('no canvas');
+  // JPEG keeps nothing see-through, and an empty canvas would turn it black:
+  // a Mac window screenshot's shadow would arrive as a thick black frame.
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   return canvas.toDataURL('image/jpeg', 0.82);

@@ -1,5 +1,33 @@
-import { describe, expect, it } from 'vitest';
-import { buildFeedbackPayload, canSendFeedback, describeDevice, pageName } from './appFeedback';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildFeedbackPayload, canSendFeedback, describeDevice, pageName, shrinkPhoto } from './appFeedback';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('shrinkPhoto', () => {
+  it('puts a see-through screenshot on white, not black', async () => {
+    // A Mac window screenshot is a PNG with a see-through shadow. JPEG has no
+    // see-through, and a canvas left empty turns it black.
+    const bitmap = { width: 3200, height: 2000, close: vi.fn() };
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap));
+    const painted: string[] = [];
+    const context = {
+      fillStyle: '',
+      fillRect: vi.fn(() => { painted.push(`fill ${context.fillStyle}`); }),
+      drawImage: vi.fn(() => { painted.push('photo'); }),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,AA==');
+
+    await shrinkPhoto(new File(['x'], 'window.png', { type: 'image/png' }));
+
+    expect(painted).toEqual(['fill #ffffff', 'photo']);
+    expect(context.fillRect).toHaveBeenCalledWith(0, 0, 1600, 1000);
+    expect(context.drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 1600, 1000);
+  });
+});
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 const MAC_CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
