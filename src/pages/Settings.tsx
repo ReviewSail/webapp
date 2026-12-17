@@ -40,7 +40,8 @@ import {
 } from 'lucide-react';
 import { format, subDays } from 'date-fns';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-import { isValidSenderName, senderNameFor } from '../../supabase/functions/process-reviews/textRules';
+import { SenderNameField, senderNameOk } from '../components/settings/SenderNameField';
+import { propertyNameProblem } from '../lib/hostWording';
 import { TabNav } from '../components/ui/TabNav';
 import { useToast } from '../components/ui/Toast';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
@@ -116,6 +117,8 @@ export default function SettingsPage() {
     deleteLocation,
     updateLocationSettings,
     sendTestReviewRequest,
+    subscriptionStatus,
+    sendingLimits,
   } = useReviewSail();
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
@@ -137,8 +140,6 @@ export default function SettingsPage() {
   const [enableEmail, setEnableEmail] = useState(activeLoc?.enableEmail ?? true);
   const [enableSms, setEnableSms] = useState(activeLoc?.enableSms ?? true);
   const [senderName, setSenderName] = useState(activeLoc?.smsSenderName ?? '');
-  const senderNameOk = !senderName.trim() || isValidSenderName(senderName.trim());
-  const shownSender = senderNameFor(senderNameOk ? senderName.trim() : '', activeLoc?.name);
   const [midstayEnabled, setMidstayEnabled] = useState(activeLoc?.midstayEnabled ?? true);
   const [showAddLocation, setShowAddLocation] = useState(false);
   const [mode, setMode] = useState<ScheduleMode>(activeLoc?.checkinSchedule ?? 'legacy');
@@ -246,13 +247,21 @@ export default function SettingsPage() {
   const handleAddLocation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newLocationName.trim()) return;
+    const link = assessGoogleReviewUrl(newLocationUrl);
+    const problem = propertyNameProblem(newLocationName) ?? (link.kind === 'invalid' ? link.message : null);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     setAddingLocation(true);
-    const newLoc = await addLocation(newLocationName.trim(), newLocationUrl.trim() || undefined);
+    const newLoc = await addLocation(newLocationName.trim(), link.normalized || undefined);
     if (newLoc) {
       setNewLocationName('');
       setShowAddLocation(false);
       setNewLocationUrl('');
       setActiveLocationId(newLoc.id);
+    } else {
+      toast.error('Couldn’t add the property. Try again.');
     }
     setAddingLocation(false);
   };
@@ -292,7 +301,11 @@ export default function SettingsPage() {
       toast.error('Enter the WhatsApp number with a + and country code, for example +46 70 123 4567.');
       return;
     }
-    if (!senderNameOk) {
+    if (googleAssessment.kind === 'invalid') {
+      toast.error(googleAssessment.message || 'Fix the Google review link first.');
+      return;
+    }
+    if (!senderNameOk(senderName)) {
       toast.error('Fix the text sender name first.');
       return;
     }
@@ -420,8 +433,9 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-ink mb-1">Google Place URL (optional)</label>
+                  <label htmlFor="new-location-link" className="block text-xs font-bold text-ink mb-1">Google review link (optional)</label>
                   <input
+                    id="new-location-link"
                     type="text"
                     value={newLocationUrl}
                     onChange={(e) => setNewLocationUrl(e.target.value)}
@@ -564,29 +578,7 @@ export default function SettingsPage() {
                     <Switch checked={enableSms} onChange={setEnableSms} label="Text messages (SMS)" />
                   </div>
                 </div>
-                {enableSms && (
-                  <div>
-                    <label htmlFor="sms-sender-name" className="block text-xs font-bold text-ink mb-1">Text sender name</label>
-                    <input
-                      id="sms-sender-name"
-                      type="text"
-                      maxLength={11}
-                      value={senderName}
-                      onChange={(e) => setSenderName(e.target.value)}
-                      placeholder={senderNameFor(null, activeLoc?.name)}
-                      aria-invalid={!senderNameOk}
-                      aria-describedby="sms-sender-name-hint"
-                      className={`w-full rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm py-2.5 px-3 border bg-card ${
-                        senderNameOk ? 'border-line' : 'border-critical'
-                      }`}
-                    />
-                    <p id="sms-sender-name-hint" className={`text-[11px] mt-1 ${senderNameOk ? 'text-ink-faint' : 'text-critical'}`}>
-                      {senderNameOk
-                        ? `Guests see “${shownSender}” as the sender of your texts. Guests can’t reply to a name, so texts link to a page where they can stop them.`
-                        : 'Use up to 11 plain letters, digits or spaces, with no å, ä or ö.'}
-                    </p>
-                  </div>
-                )}
+                {enableSms && <SenderNameField value={senderName} onChange={setSenderName} property={activeLoc} paid={subscriptionStatus === 'active'} />}
                 <div>
                   <label htmlFor="host-contact-email" className="block text-xs font-bold text-ink mb-1">Your contact email</label>
                   <input
@@ -688,6 +680,8 @@ export default function SettingsPage() {
                 onDraftChange={setMessageDraft}
                 onSave={(changes) => updateLocationSettings(activeLoc.id, changes)}
                 onOpenLocations={() => setActiveTab('locations')}
+                paid={subscriptionStatus === 'active'}
+                limits={sendingLimits}
               />
             )
           )}

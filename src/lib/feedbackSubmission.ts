@@ -1,3 +1,5 @@
+import { googleReviewUrl } from '../../supabase/functions/process-reviews/contentRules';
+
 export type FeedbackDraft = { star: number | null; text: string; name: string; email: string };
 export type FeedbackOutcome = { saved: boolean; uncertain: boolean; error?: string };
 
@@ -17,10 +19,5 @@ export function readFeedbackOutcome(data: unknown, submissionId: string): Feedba
     error: 'We could not confirm the save. Keep this page open and retry the same submission; it will not be saved twice.' };
 }
 
-/** Do not turn stored URLs into executable javascript/data links. */
-export function safeReviewUrl(raw: string | null | undefined): string | null {
-  try {
-    const url = new URL(raw || '');
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
-  } catch { return null; }
-}
+/** Where the review button leads: a Google page or nowhere, whatever is stored. */
+export const safeReviewUrl = (raw: string | null | undefined): string | null => googleReviewUrl(raw) ?? null;

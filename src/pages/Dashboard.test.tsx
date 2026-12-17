@@ -64,6 +64,18 @@ describe('overview account states', () => {
     expect(screen.queryByText('Start with your first guests')).not.toBeInTheDocument();
     expect(screen.queryByText('Your results')).not.toBeInTheDocument();
   });
+  it('says when the account has reached a sending limit, and nothing before that', () => {
+    fixture.state.locations[0].onboardingComplete = true;
+    const limits = { emailsToday: 29, emailsPerDay: 30, textsToday: 0, textsPerDay: 0, textsThisMonth: 0, textsPerMonth: 0 };
+    fixture.state = { ...fixture.state, subscriptionStatus: 'trialing', sendingLimits: limits };
+    const view = show();
+    expect(screen.queryByText('You’ve reached your email limit')).not.toBeInTheDocument();
+    view.unmount();
+    fixture.state.sendingLimits = { ...limits, emailsToday: 30 };
+    show();
+    expect(screen.getByText('You’ve reached your email limit')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ask for more' })).toHaveAttribute('href', expect.stringMatching(/^mailto:/));
+  });
   it('emails the owner a test from the list', async () => {
     fixture.state.locations[0].onboardingComplete = true; show();
     fireEvent.click(screen.getByRole('button', { name: 'Email me a test' }));

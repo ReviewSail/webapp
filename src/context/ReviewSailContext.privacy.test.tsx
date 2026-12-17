@@ -14,7 +14,11 @@ const mock = vi.hoisted(() => ({
   writes: [] as Array<{ table: string; rows: Record<string, unknown>[] }>,
   requestError: null as { message: string } | null,
 }));
-vi.mock('../integrations/supabase/client', () => ({ supabase: { from: mock.from, rpc: mock.rpc, functions: { invoke: mock.invoke } } }));
+vi.mock('../integrations/supabase/client', () => ({ supabase: {
+  from: mock.from, functions: { invoke: mock.invoke },
+  // Read once on load for the notice at a sending limit; not what these tests are about.
+  rpc: (name: string, ...args: unknown[]) => (name === 'my_sending_limits' ? Promise.resolve({ data: null, error: null }) : mock.rpc(name, ...args)),
+} }));
 vi.mock('./AuthContext', () => ({
   useAuth: () => ({ session: { user: { id: 'user-a', email: 'owner@example.invalid' } } }),
 }));

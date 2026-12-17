@@ -3,12 +3,17 @@ import { Mail, MessageCircle, MessageSquare, Pencil } from 'lucide-react';
 import type { Location } from '../../context/ReviewSailContext';
 import { analyzeSms, previewSms } from '../../lib/smsSegments';
 import { unknownCheckinPlaceholders } from '../../lib/checkinWording';
+import { wordingProblem } from '../../lib/hostWording';
+import { limitNotice, type SendingLimits } from '../../lib/sendingLimits';
+import { Notice } from '../ui/Notice';
 import { useToast } from '../ui/Toast';
+import { TEXTS_NEED_PLAN } from './SenderNameField';
 import {
   BUTTON_LABEL, EMAIL_WORDING, inviteEmailWords, inviteSubject, publicReviewUrl, secondTextTemplate,
 } from '../../../supabase/functions/process-reviews/inviteEmail';
 import {
-  CHECKIN_WORDING, checkinText, composeText, fillCheckin, isStandardText, ownCheckinWording, senderNameFor, standardText,
+  CHECKIN_WORDING, checkinText, composeText, fillCheckin, isStandardText, MAX_SEGMENTS, ownCheckinWording, REVIEWSAIL_SENDER,
+  sayWhichProperty, standardText, textSender,
 } from '../../../supabase/functions/process-reviews/textRules';
 
 /**
@@ -74,14 +79,22 @@ type Props = {
   onSave: (changes: Saved) => Promise<void>;
   /** Opens Settings → Property, where check-ins and channels are turned on. */
   onOpenLocations: () => void;
+  /** On the paid plan, which texts need. */
+  paid: boolean;
+  limits?: SendingLimits | null;
 };
 
-export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLocations }: Props) {
+export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLocations, paid, limits }: Props) {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const google = asksForReview(property);
   const locationName = property.name || 'your property';
-  const sender = senderNameFor(property.smsSenderName, property.name);
+  const approval = property.senderApproval;
+  const sender = textSender({
+    name: property.name, sms_sender_name: property.smsSenderName,
+    sender_approvals: approval && { sender_name: approval.senderName, property_name: approval.propertyName, state: approval.state },
+  });
+  const limit = limitNotice(limits);
   // With both off nothing is sent, but the wording stays there to read and change.
   const noChannels = property.enableSms === false && property.enableEmail === false;
   const smsOn = property.enableSms !== false || noChannels;
@@ -100,8 +113,25 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
     onDraftChange({ key, text: savedWording(property, key) });
   };
 
+  // Counted as sent: with the property's name in front while ReviewSail is the
+  // sender, and for the check-in its question, the link to the host and the stop line.
+  const namesProperty = (template: string) =>
+    (sender === REVIEWSAIL_SENDER && !template.includes('{locationName}') ? `{locationName}: ${template}` : template);
+  const meterFor = (key: MessageKey) => namesProperty(key === 'checkin'
+    ? `${wording('checkin').replace(/{question}/g, 'How was your first night?')} {helpLink} Stop texts via the link`
+    : wording(key));
+  /** Why the open message can't be saved, or null. */
+  const problem = draft && wordingProblem({
+    text: draft.text, channel: draft.key === 'email' ? 'email' : 'text',
+    asSent: smsOn ? previewSms(meterFor(draft.key), { locationName: property.name || undefined }) : undefined,
+  });
+
   const save = async () => {
     if (!draft) return;
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     if (draft.key === 'checkin') {
       const unknown = unknownCheckinPlaceholders(draft.text);
       if (unknown.length) {
@@ -136,6 +166,7 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
         locationName={property.name}
         help={extra.help}
         swedish={extra.swedish}
+        problem={problem}
         standard={standardWording(key, google)}
         saving={saving}
         onSave={save}
@@ -146,16 +177,15 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
 
   // The texts as sent: standard wording as it is, the host's own wording with the link added after it.
   const checkinOwn = ownCheckinWording(shown('checkin'));
-  const checkinPreview = checkinOwn
+  const checkinPreview = sayWhichProperty(checkinOwn
     ? checkinText({ own: checkinOwn, language: 'en', ...GUEST, locationName, question, link: LINK.help })
-    : composeText({ kind: 'checkin', stored: null, language: 'en', ...GUEST, locationName, question, reviewLink: LINK.help });
-  const textPreview = (key: 'text' | 'second') => composeText({
+    : composeText({ kind: 'checkin', stored: null, language: 'en', ...GUEST, locationName, question, reviewLink: LINK.help }),
+  sender, locationName);
+  const textPreview = (key: 'text' | 'second') => sayWhichProperty(composeText({
     kind: key === 'text' ? 'initial' : google ? 'google' : 'reminder',
     stored: shown(key), language: 'en', ...GUEST, locationName,
     reviewLink: google && key === 'second' ? LINK.google : LINK.review, stopLink: LINK.stop,
-  });
-  // Counted as sent: the check-in with its question, the link to the host and the stop line.
-  const checkinMeter = `${wording('checkin').replace(/{question}/g, 'How was your first night?')} {helpLink} Stop texts via the link`;
+  }), sender, locationName);
 
   return (
     <div className="bg-card rounded-2xl border border-line shadow-sm p-4 sm:p-6 space-y-6">
@@ -176,6 +206,11 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
         </p>
       )}
 
+      {limit && <Notice tone="caution" title={limit.title}>{limit.description}</Notice>}
+      {!paid && property.enableSms !== false && (
+        <p className="rounded-xl bg-caution-soft px-3 py-2 text-sm text-caution">{TEXTS_NEED_PLAN}</p>
+      )}
+
       <ol className="space-y-0">
         <Step
           n={1}
@@ -188,11 +223,11 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
           <Channel
             label={smsOn ? sender : 'Email'}
             icon={smsOn ? 'text' : 'email'}
-            meter={smsOn ? checkinMeter : undefined}
+            meter={smsOn ? meterFor('checkin') : undefined}
             locationName={property.name}
             {...editorFor('checkin', {
               tokens: ['firstName', 'locationName', 'question'],
-              meter: smsOn ? checkinMeter : undefined,
+              meter: smsOn ? meterFor('checkin') : undefined,
               help: 'ReviewSail adds the link to reach you.',
               swedish: true,
             })}
@@ -206,9 +241,9 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
             <Channel
               label={sender}
               icon="text"
-              meter={wording('text')}
+              meter={meterFor('text')}
               locationName={property.name}
-              {...editorFor('text', { tokens: ['firstName', 'lastName', 'locationName', 'reviewLink'], meter: wording('text'), swedish: true })}
+              {...editorFor('text', { tokens: ['firstName', 'lastName', 'locationName', 'reviewLink'], meter: meterFor('text'), swedish: true })}
             >
               <TextBubble text={textPreview('text')} />
             </Channel>
@@ -242,12 +277,12 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
             <Channel
               label={sender}
               icon="text"
-              meter={wording('second')}
+              meter={meterFor('second')}
               locationName={property.name}
               {...editorFor('second', {
                 tokens: ['firstName', 'locationName', 'reviewLink'],
                 linkName: google ? 'Google Maps link' : undefined,
-                meter: wording('second'),
+                meter: meterFor('second'),
                 swedish: true,
               })}
             >
@@ -412,9 +447,9 @@ function CheckinEmail({ words, locationName, question }: { words: string | null;
 type Token = 'firstName' | 'lastName' | 'locationName' | 'reviewLink' | 'question';
 
 /** The open message: its wording, the details to add, and what it costs as a text. */
-function Editor({ name, value, setValue, tokens, linkName, meter, locationName, help, swedish, standard, saving, onSave, onCancel }: {
+function Editor({ name, value, setValue, tokens, linkName, meter, locationName, help, swedish, problem, standard, saving, onSave, onCancel }: {
   name: string; value: string; setValue: (next: string) => void; tokens: Token[]; linkName?: string;
-  meter?: string; locationName?: string; help?: string; swedish?: boolean; standard: string; saving: boolean;
+  meter?: string; locationName?: string; help?: string; swedish?: boolean; problem?: string | null; standard: string; saving: boolean;
   onSave: () => void; onCancel: () => void;
 }) {
   const isStandard = !value.trim() || value === standard;
@@ -435,6 +470,7 @@ function Editor({ name, value, setValue, tokens, linkName, meter, locationName, 
         ref={field}
         aria-label={name}
         aria-describedby={`${id}-help`}
+        aria-invalid={!!problem || undefined}
         rows={4}
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -442,6 +478,7 @@ function Editor({ name, value, setValue, tokens, linkName, meter, locationName, 
       />
       <InsertFields field={field} name={name} tokens={tokens} linkName={linkName} value={value} setValue={setValue} />
       <div id={`${id}-help`} className="space-y-0.5">
+        {problem && <p className="text-xs font-medium text-critical">{problem}</p>}
         {meter !== undefined && <SmsMeter template={meter} locationName={locationName} />}
         {notes && <p className="text-[11px] text-ink-faint">{notes}</p>}
       </div>
@@ -479,12 +516,14 @@ function SmsMeter({ template, locationName }: { template: string; locationName?:
 
   const overOneSegment = segments > 1;
   const tone = offendingCharacter || overOneSegment ? 'text-caution' : 'text-ink-faint';
-  const times = segments === 2 ? 'twice' : `${segments} times`;
 
+  if (segments > MAX_SEGMENTS) {
+    return <p className="text-[11px] text-critical"><span className="font-semibold">Too long</span> &middot; {units} characters as sent</p>;
+  }
   return (
     <p className={`text-[11px] ${tone}`}>
       {overOneSegment
-        ? <><span className="font-semibold">Counts as {segments} texts</span>, so it costs {times} as much to send &middot; {units} characters</>
+        ? <><span className="font-semibold">Counts as {segments} texts</span>, so it costs twice as much to send &middot; {units} characters</>
         : <><span className="font-semibold">One text</span> &middot; {units} of {units + remaining} characters</>}
       {offendingCharacter && <> &middot; &ldquo;{offendingCharacter}&rdquo; makes a text hold 70 characters, not 160.</>}
     </p>

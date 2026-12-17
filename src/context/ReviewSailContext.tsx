@@ -16,6 +16,9 @@ import type { DigestSetting } from '../types/reviewSail';
 import type { GuestFormValues } from '../lib/guestForm';
 import { readBookingSites, type BookingSite } from '../lib/bookingSites';
 import { standardText } from '../../supabase/functions/process-reviews/textRules';
+import { hasPlan } from '../lib/plan';
+import { saveProblem } from '../lib/hostWording';
+import { readSendingLimits, type SendingLimits } from '../lib/sendingLimits';
 import { EMAIL_WORDING } from '../../supabase/functions/process-reviews/inviteEmail';
 
 export type { DigestSetting } from '../types/reviewSail';
@@ -35,8 +38,10 @@ export type Location = {
   timezone: string;
   enableEmail: boolean;
   enableSms: boolean;
-  /** The name guests see as the sender of texts; empty means one made from the property name. */
+  /** The sender name the host asked for. Texts use it once ReviewSail approved it; until then "ReviewSail". */
   smsSenderName?: string | null;
+  /** ReviewSail's answer, for the sender and property name it was asked about. */
+  senderApproval?: { senderName: string; propertyName: string; state: 'waiting' | 'approved' | 'refused' } | null;
   midstayEnabled: boolean;
   /** Day of the stay the check-in goes out on; day 1 is the arrival day. */
   midstayDay: number;
@@ -191,6 +196,8 @@ type ReviewSailState = {
    * null when that's unknown: not on a trial, not an admin, or Stripe didn't say.
    */
   cardOnFile: boolean | null;
+  /** What the account has sent and may send; null when unknown or without a plan. */
+  sendingLimits: SendingLimits | null;
   loading: boolean;
   dashboardLoading: boolean;
   dashboardError: boolean;
@@ -264,7 +271,7 @@ const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undef
 const COLUMNS = {
   accounts: 'subscription_status, stripe_customer_id, plan_name, current_period_end, cancel_at_period_end',
   locations:
-    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready, guest_link_code, booking_sites',
+    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready, guest_link_code, booking_sites, sender_approvals ( sender_name, property_name, state )',
   messageTemplates: 'location_id, type, template_text',
   customers: 'id, first_name, last_name, email, phone',
   orders: 'id, customer_id, location_id, checkout_date, checkin_date, expected_arrival, midstay_sent, midstay_sent_at, source, status',
@@ -294,6 +301,7 @@ const keys = {
   feedbacks: (userId?: string) => ['reviewsail', 'guest_feedback', userId] as const,
   digestSetting: (userId?: string) => ['reviewsail', 'digest_settings', userId] as const,
   cardOnFile: (userId?: string) => ['reviewsail', 'card_on_file', userId] as const,
+  sendingLimits: (userId?: string) => ['reviewsail', 'sending_limits', userId] as const,
 };
 
 type AccountSummary = {
@@ -378,6 +386,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
       ]);
 
       return locData.map(l => {
+        const approval = Array.isArray(l.sender_approvals) ? l.sender_approvals[0] : l.sender_approvals;
         const templateFor = (type: string) =>
           templatesData.find(t => t.location_id === l.id && t.type === type)?.template_text;
         return {
@@ -388,6 +397,8 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
           enableEmail: l.enable_email !== false,
           enableSms: l.enable_sms !== false,
           smsSenderName: l.sms_sender_name ?? null,
+          senderApproval: approval
+            ? { senderName: approval.sender_name, propertyName: approval.property_name, state: approval.state } : null,
           checkinSchedule: l.checkin_schedule,
           usualArrival: l.usual_arrival?.slice(0,5),
           usualCheckout: l.usual_checkout?.slice(0,5),
@@ -558,6 +569,19 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
       const { data, error } = await supabase.functions.invoke('create-portal-session', { body: { check: 'card' } });
       if (error) return null;
       return typeof data?.hasCard === 'boolean' ? data.hasCard : null;
+    },
+  });
+
+  // For the notice at a sending limit. Without an answer nothing is said; the
+  // database holds the limit either way.
+  // EGRESS-COST: low — six numbers, within the normal cache window.
+  const sendingLimitsQuery = useQuery({
+    queryKey: keys.sendingLimits(userId),
+    enabled: enabled && hasPlan(accountQuery.data?.subscriptionStatus ?? 'inactive'),
+    retry: false,
+    queryFn: async (): Promise<SendingLimits | null> => {
+      const { data, error } = await supabase.rpc('my_sending_limits');
+      return error ? null : readSendingLimits(data);
     },
   });
 
@@ -959,7 +983,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
 
     if (Object.keys(updateData).length > 0) {
       const { error } = await supabase.from('locations').update(updateData).eq('id', id);
-      if (error) throw error;
+      if (error) throw new Error(saveProblem(error));
     }
 
     // One row per wording. Errors used to be ignored, so a failed save said "saved".
@@ -970,7 +994,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
       const { error } = existing
         ? await supabase.from('message_templates').update({ template_text: text }).eq('id', existing.id)
         : await supabase.from('message_templates').insert({ location_id: id, template_text: text, type });
-      if (error) throw error;
+      if (error) throw new Error(saveProblem(error));
     };
     await saveTemplate('email', settings.templateText);
     await saveTemplate('sms', settings.smsTemplateText);
@@ -1099,6 +1123,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         currentPeriodEnd: accountQuery.data?.currentPeriodEnd ?? null,
         cancelAtPeriodEnd: accountQuery.data?.cancelAtPeriodEnd ?? false,
         cardOnFile: cardOnFileQuery.data ?? null,
+        sendingLimits: sendingLimitsQuery.data ?? null,
         loading,
         dashboardLoading: enabled && (messageEventsQuery.isPending || feedbacksQuery.isPending),
         dashboardError: [accountQuery, locationsQuery, customersQuery, ordersQuery, reviewRequestsQuery, messageEventsQuery, feedbacksQuery].some(query => query.isError),

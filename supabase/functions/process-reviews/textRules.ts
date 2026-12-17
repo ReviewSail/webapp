@@ -244,6 +244,10 @@ export const estimateTextCost = (iso: string, segments: number): number | null =
   return hit ? Math.round(hit.rate * segments * 10000) / 10000 : null;
 };
 
+/** A guest knows the property, not ReviewSail, so a text from ReviewSail says which property it is about. */
+export const sayWhichProperty = (text: string, sender: string, locationName: string): string =>
+  sender === REVIEWSAIL_SENDER && locationName && !text.includes(locationName) ? `${locationName}: ${text}` : text;
+
 /** A text costs the host at most this many. */
 export const MAX_SEGMENTS = 2;
 
@@ -281,9 +285,7 @@ export const guestText = (text: {
     const body = own && text.kind === 'checkin'
       ? checkinText({ own, language: text.language, ...names, question, link: reviewLink })
       : composeText({ ...text, ...names, stored: own, question, reviewLink, stopLink: links ? text.stopLink : '' });
-    // A guest knows the property, not ReviewSail.
-    return text.sender === REVIEWSAIL_SENDER && names.locationName && !body.includes(names.locationName)
-      ? `${names.locationName}: ${body}` : body;
+    return sayWhichProperty(body, text.sender, names.locationName);
   };
   const names = { firstName: text.firstName, locationName: text.locationName };
   const plain = { firstName: plainLetters(names.firstName), locationName: plainLetters(names.locationName) };

@@ -16,6 +16,8 @@
  * gets nearly all the value for none of that.
  */
 
+import { googleReviewUrl } from '../../supabase/functions/process-reviews/contentRules';
+
 export type GoogleUrlKind =
   | 'empty'
   | 'review-link'
@@ -37,14 +39,6 @@ const PLACE_ID_PATTERN = /^ChI[A-Za-z0-9_-]{10,}$/;
 
 const buildWriteReviewUrl = (placeId: string) =>
   `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
-
-const LISTING_HOST_HINTS = [
-  'maps.app.goo.gl',
-  'goo.gl/maps',
-  'maps.google.',
-  'google.com/maps',
-  'g.co/kgs',
-];
 
 export const assessGoogleReviewUrl = (input: string): GoogleUrlAssessment => {
   const value = (input || '').trim();
@@ -79,49 +73,42 @@ export const assessGoogleReviewUrl = (input: string): GoogleUrlAssessment => {
     };
   }
 
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
+  // The same check as the database and the sender: guests are only sent to Google.
+  const link = value.replace(/^http:/i, 'https:');
+  const checked = googleReviewUrl(link);
+  if (!checked) {
     return {
       kind: 'invalid',
       normalized: value,
       opensReviewComposer: false,
-      message: "That doesn't look like a valid link.",
+      message: /^https:\/\/share\.google\//i.test(link)
+        ? 'A share.google link can lead anywhere, so it can’t be used. Follow “How to get this link” for the direct one.'
+        : "That isn't a Google link. Paste your Google review link or Place ID.",
     };
   }
 
   // Already a direct review link.
-  const isWriteReview =
-    url.hostname.endsWith('google.com') && url.pathname.includes('/local/writereview');
+  const url = new URL(checked);
+  const isWriteReview = url.pathname.includes('/local/writereview');
   const isGPageReview =
     url.hostname === 'g.page' && /\/r\/[^/]+\/review\/?$/.test(url.pathname);
 
   if (isWriteReview || isGPageReview) {
     return {
       kind: 'review-link',
-      normalized: value,
+      normalized: link,
       opensReviewComposer: true,
       message: 'This opens the review box directly — exactly what you want.',
     };
   }
 
   // A Maps listing / share link: works, but costs the guest extra taps.
-  if (LISTING_HOST_HINTS.some(hint => lower.includes(hint)) || url.hostname.endsWith('google.com')) {
-    return {
-      kind: 'listing-link',
-      normalized: value,
-      opensReviewComposer: false,
-      message:
-        'This opens your Google profile, not the review box — guests have to find "Write a review" themselves, and many won\'t. For the direct link, follow “How to get this link”.',
-    };
-  }
-
   return {
-    kind: 'invalid',
-    normalized: value,
+    kind: 'listing-link',
+    normalized: link,
     opensReviewComposer: false,
-    message: "That isn't a Google link. Paste your Google review link or Place ID.",
+    message:
+      'This opens your Google profile, not the review box — guests have to find "Write a review" themselves, and many won\'t. For the direct link, follow “How to get this link”.',
   };
 };
 
