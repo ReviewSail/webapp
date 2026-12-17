@@ -11,6 +11,10 @@ const asUser = (authorization: string) => createClient(supabaseUrl, anonKey, {
   global: { headers: { Authorization: authorization } },
   auth: { persistSession: false, autoRefreshToken: false },
 });
+// Only for the daily limit, which callers must not be able to reach.
+const service = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
 const claude = apiKey ? new Anthropic({ apiKey, maxRetries: 1, timeout: 45_000 }) : null;
 
 serve(createReplyHandler({ apiKey }, {
@@ -18,10 +22,17 @@ serve(createReplyHandler({ apiKey }, {
     const { data } = await asUser(authorization).auth.getUser();
     return data.user?.id ?? null;
   },
-  async propertyName(authorization, locationId) {
-    // EGRESS-COST: low — one row, one column.
-    const { data } = await asUser(authorization).from('locations').select('name').eq('id', locationId).maybeSingle();
-    return data?.name?.trim() || null;
+  async property(authorization, locationId) {
+    // EGRESS-COST: low — one row, two columns.
+    const { data } = await asUser(authorization).from('locations').select('name, account_id').eq('id', locationId).maybeSingle();
+    const name = data?.name?.trim();
+    return name ? { name, accountId: data!.account_id } : null;
+  },
+  async takeAllowance(accountId) {
+    // EGRESS-COST: low — one counter, answered with two values.
+    const { data, error } = await service.rpc('take_daily_allowance', { p_account_id: accountId, p_kind: 'reply_draft' });
+    if (error) throw new Error('Could not check the daily limit');
+    return data;
   },
   async draft({ system, user }) {
     if (!claude) throw new DraftFailure('key_rejected');

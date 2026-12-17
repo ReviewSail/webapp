@@ -4,7 +4,8 @@ import { DraftFailure, buildReplyPrompt, createReplyHandler } from '../../supaba
 
 const deps = {
   getUserId: vi.fn(),
-  propertyName: vi.fn(),
+  property: vi.fn(),
+  takeAllowance: vi.fn(),
   draft: vi.fn(),
 };
 const post = (body: unknown, auth: string | null = 'Bearer user-token') => new Request('https://fn.invalid', {
@@ -20,7 +21,8 @@ const json = async (response: Response) => ({ status: response.status, body: awa
 beforeEach(() => {
   vi.clearAllMocks();
   deps.getUserId.mockResolvedValue('user-a');
-  deps.propertyName.mockResolvedValue('Gransäng Loft House');
+  deps.property.mockResolvedValue({ name: 'Gransäng Loft House', accountId: 'acct-1' });
+  deps.takeAllowance.mockResolvedValue({ allowed: true, limit: 50 });
   deps.draft.mockResolvedValue({ text: '  "Thank you for staying with us!"  ', stopReason: 'end_turn' });
 });
 
@@ -48,14 +50,14 @@ describe('review reply drafts', () => {
 
   it('uses the property name from the database, not from the browser', async () => {
     await run({ ...valid, hotelName: 'Some Other Hotel' });
-    expect(deps.propertyName).toHaveBeenCalledWith('Bearer user-token', valid.locationId);
+    expect(deps.property).toHaveBeenCalledWith('Bearer user-token', valid.locationId);
     const prompt = deps.draft.mock.calls[0][0];
     expect(prompt.system).toContain('Gransäng Loft House');
     expect(JSON.stringify(prompt)).not.toContain('Some Other Hotel');
   });
 
   it('will not draft for a property the owner cannot see', async () => {
-    deps.propertyName.mockResolvedValue(null);
+    deps.property.mockResolvedValue(null);
     expect((await json(await run())).status).toBe(404);
     expect(deps.draft).not.toHaveBeenCalled();
   });
@@ -98,5 +100,35 @@ describe('the instructions Claude gets', () => {
     expect(buildReplyPrompt({ property: 'P', review: 'r', tone: 'short' }).system).toMatch(/2 to 3 short sentences/i);
     expect(buildReplyPrompt({ property: 'P', review: 'r', tone: 'professional' }).system).toMatch(/professional/i);
     expect(buildReplyPrompt({ property: 'P', review: 'r' }).user).not.toContain('stars');
+  });
+});
+
+describe('the daily limit on reply drafts', () => {
+  it('counts each draft against the account that owns the property', async () => {
+    await run();
+    expect(deps.takeAllowance.mock.calls).toEqual([['acct-1']]);
+  });
+
+  it('says so in plain words once it is used up, without calling Claude', async () => {
+    deps.takeAllowance.mockResolvedValue({ allowed: false, limit: 50 });
+    expect(await json(await run())).toEqual({
+      status: 429,
+      body: { code: 'daily_limit', error: 'That’s 50 drafts in 24 hours, the most we allow. Try again tomorrow.' },
+    });
+    expect(deps.draft).not.toHaveBeenCalled();
+  });
+
+  it('isn’t used up by a request that was refused anyway', async () => {
+    await run({ ...valid, reviewText: ' ' });
+    await run(valid, '');
+    deps.property.mockResolvedValue(null);
+    await run();
+    expect(deps.takeAllowance).not.toHaveBeenCalled();
+  });
+
+  it('doesn’t call Claude when the count can’t be read', async () => {
+    deps.takeAllowance.mockRejectedValue(new Error('database unavailable'));
+    expect(await json(await run())).toMatchObject({ status: 502, body: { code: 'failed' } });
+    expect(deps.draft).not.toHaveBeenCalled();
   });
 });

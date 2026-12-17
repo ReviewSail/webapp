@@ -5,6 +5,7 @@ import { createAppFeedbackHandler, subjectFor, type AppFeedbackConfig } from '..
 const deps = {
   getUser: vi.fn(),
   callerAccountId: vi.fn(),
+  takeAllowance: vi.fn(),
   propertyName: vi.fn(),
   insert: vi.fn(),
   markEmailed: vi.fn(),
@@ -43,6 +44,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   deps.getUser.mockResolvedValue({ id: 'sister', email: 'sister@example.com' });
   deps.callerAccountId.mockResolvedValue('acct-1');
+  deps.takeAllowance.mockResolvedValue({ allowed: true, limit: 20 });
   deps.propertyName.mockResolvedValue('Gransäng');
   deps.insert.mockResolvedValue({ id: 'note-1', created_at: '2026-12-11T21:54:00Z' });
   deps.markEmailed.mockResolvedValue(undefined);
@@ -177,5 +179,29 @@ describe('app feedback', () => {
 
   it('keeps long subjects short', () => {
     expect(subjectFor('idea', `${'a'.repeat(80)}\nsecond line`)).toBe(`App feedback · Idea: ${'a'.repeat(57)}…`);
+  });
+});
+
+describe('the daily limit on app feedback', () => {
+  it('counts each note against the caller’s own account', async () => {
+    await run();
+    expect(deps.takeAllowance.mock.calls).toEqual([['acct-1']]);
+  });
+
+  it('says so in plain words once it is used up, and keeps and emails nothing', async () => {
+    deps.takeAllowance.mockResolvedValue({ allowed: false, limit: 20 });
+    expect(await run({ ...note, photo: PHOTO })).toEqual({
+      status: 429,
+      body: { error: 'That’s 20 notes in 24 hours, the most we can take. Try again tomorrow.', code: 'daily_limit' },
+    });
+    expect(deps.uploadPhoto).not.toHaveBeenCalled();
+    expect(deps.insert).not.toHaveBeenCalled();
+    expect(deps.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('isn’t used up by a note that was refused anyway', async () => {
+    await run({ ...note, message: ' ' });
+    await run({ ...note, photo: 'not a photo' });
+    expect(deps.takeAllowance).not.toHaveBeenCalled();
   });
 });

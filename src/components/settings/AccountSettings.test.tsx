@@ -130,6 +130,22 @@ describe('Your details', () => {
     expect(mock.toastSuccess).not.toHaveBeenCalled();
   });
 
+  it('says what to leave out before saving a business name with a web address or phone number', async () => {
+    show();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Business name' }), { target: { value: 'Pay at parcel-fee.com' } });
+    fireEvent.click(within(details()).getByRole('button', { name: 'Save' }));
+    expect(await within(details()).findByRole('alert')).toHaveTextContent('Leave web addresses, email addresses and phone numbers out of the business name.');
+    expect(mock.rpc).not.toHaveBeenCalled();
+  });
+
+  it('explains a business name the database refuses for the same reason', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'name_contact_details' } });
+    show();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Business name' }), { target: { value: 'Lakeside Cabins' } });
+    fireEvent.click(within(details()).getByRole('button', { name: 'Save' }));
+    expect(await within(details()).findByRole('alert')).toHaveTextContent('Leave web addresses, email addresses and phone numbers out of the business name.');
+  });
+
   it('caps both fields at 80 characters', async () => {
     show();
     expect(await screen.findByRole('textbox', { name: 'Your name' })).toHaveAttribute('maxLength', '80');

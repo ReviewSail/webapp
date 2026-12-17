@@ -7,6 +7,7 @@ const deps = {
   callerRow: vi.fn(),
   account: vi.fn(),
   isMember: vi.fn(),
+  takeAllowance: vi.fn(),
   revokePending: vi.fn(),
   insertInvitation: vi.fn(),
   revokeInvitation: vi.fn(),
@@ -35,6 +36,7 @@ beforeEach(() => {
   deps.callerRow.mockResolvedValue({ accountId: 'acct-1', role: 'admin' });
   deps.account.mockResolvedValue({ name: 'Gransäng', subscriptionStatus: 'trialing' });
   deps.isMember.mockResolvedValue(false);
+  deps.takeAllowance.mockResolvedValue({ allowed: true, limit: 10 });
   deps.revokePending.mockResolvedValue(undefined);
   deps.insertInvitation.mockResolvedValue(invitation);
   deps.sendEmail.mockResolvedValue(true);
@@ -130,5 +132,39 @@ describe('team invites', () => {
     await run({ email: 'cohost@example.com', role: 'admin' });
     await run({ email: 'cleaner@example.com', role: 'owner' });
     expect(deps.insertInvitation.mock.calls.map(([row]) => row.role)).toEqual(['admin', 'staff']);
+  });
+});
+
+describe('the daily limit on invites', () => {
+  it('counts each invite against the caller’s own account', async () => {
+    await run();
+    expect(deps.takeAllowance.mock.calls).toEqual([['acct-1']]);
+  });
+
+  it('refuses in plain words once the account has used it up, and sends nothing', async () => {
+    deps.takeAllowance.mockResolvedValue({ allowed: false, limit: 10 });
+    expect(await run()).toEqual({
+      status: 429,
+      body: { error: 'That’s 10 invites in 24 hours, the most we allow. Try again tomorrow.', code: 'daily_limit' },
+    });
+    expect(deps.insertInvitation).not.toHaveBeenCalled();
+    expect(deps.sendEmail).not.toHaveBeenCalled();
+    // The link they were sent before keeps working.
+    expect(deps.revokePending).not.toHaveBeenCalled();
+  });
+
+  it('isn’t used up by an invite that was never going to be sent', async () => {
+    await run({ email: 'not an address' });
+    deps.isMember.mockResolvedValue(true);
+    await run();
+    deps.account.mockResolvedValue({ name: 'Gransäng', subscriptionStatus: 'inactive' });
+    await run();
+    expect(deps.takeAllowance).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the count can’t be read', async () => {
+    deps.takeAllowance.mockRejectedValue(new Error('database unavailable'));
+    expect((await run()).status).toBe(500);
+    expect(deps.sendEmail).not.toHaveBeenCalled();
   });
 });
