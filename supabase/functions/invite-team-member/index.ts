@@ -45,6 +45,12 @@ serve(createInviteHandler(
         .maybeSingle()
       return !!data
     },
+    async takeAllowance(accountId) {
+      // EGRESS-COST: low — one counter, answered with two values.
+      const { data, error } = await service.rpc('take_daily_allowance', { p_account_id: accountId, p_kind: 'invite' })
+      if (error) throw new Error('Could not check the daily limit')
+      return data
+    },
     async revokePending(accountId, email) {
       await service
         .from('invitations')

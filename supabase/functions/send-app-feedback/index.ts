@@ -33,6 +33,12 @@ serve(createAppFeedbackHandler(
         .single()
       return error || !data ? null : data.account_id
     },
+    async takeAllowance(accountId) {
+      // EGRESS-COST: low — one counter, answered with two values.
+      const { data, error } = await service.rpc('take_daily_allowance', { p_account_id: accountId, p_kind: 'app_feedback' })
+      if (error) throw new Error('Could not check the daily limit')
+      return data
+    },
     async propertyName(accountId, locationId) {
       const { data } = await service
         .from('locations')

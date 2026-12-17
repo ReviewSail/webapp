@@ -6,6 +6,7 @@ import { supabase } from '../../integrations/supabase/client';
 import { useAuth } from '../../context/AuthContext';
 import { isAdmin } from '../../lib/roles';
 import { businessName, NAME_MAX, personName } from '../../lib/names';
+import { BUSINESS_CONTACT, businessNameProblem } from '../../lib/hostWording';
 import { SUPPORT_EMAIL } from '../../lib/support';
 import { CardHeader } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -23,6 +24,7 @@ const inputClass =
 /** Words for a refusal from set_my_name / set_business_name. */
 function saveRefusal(message: string | undefined) {
   if (message?.includes('name_too_long')) return `Keep names to ${NAME_MAX} characters or fewer.`;
+  if (message?.includes('name_contact_details')) return BUSINESS_CONTACT;
   if (message?.includes('name_required')) return 'Enter a business name.';
   if (message?.includes('not_admin')) return 'Only administrators can change the business name.';
   return "Couldn't save. Try again.";
@@ -95,6 +97,8 @@ function DetailsForm({ admin, saved, onSaved }: { admin: boolean; saved: Saved; 
     if (saving || (!personChanged && !businessChanged)) return;
     setError('');
     if (businessChanged && !shownBusiness) return setError('Enter a business name.');
+    const problem = businessChanged ? businessNameProblem(shownBusiness) : null;
+    if (problem) return setError(problem);
 
     setSaving(true);
     try {
