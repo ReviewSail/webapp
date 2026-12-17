@@ -18,7 +18,7 @@ describe('the notice a host gets at a limit', () => {
   });
   it('says who still gets a message when texts run out', () => {
     expect(limitNotice({ ...paid, textsToday: 20 })).toMatchObject({
-      title: 'You’ve reached your text limit', description: expect.stringMatching(/20 texts in 24 hours.*email instead.*only a phone number/),
+      title: 'You’ve reached your text limit', description: expect.stringMatching(/20 texts in 24 hours. Until there’s room again, guests get an email instead, if emails are on.*only a phone number/),
     });
     expect(limitNotice({ ...paid, textsThisMonth: 150 })?.description).toMatch(/150 texts in 30 days/);
   });

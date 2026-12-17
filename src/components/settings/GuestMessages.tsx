@@ -7,7 +7,7 @@ import { wordingProblem } from '../../lib/hostWording';
 import { limitNotice, type SendingLimits } from '../../lib/sendingLimits';
 import { Notice } from '../ui/Notice';
 import { useToast } from '../ui/Toast';
-import { TEXTS_NEED_PLAN } from './SenderNameField';
+import { textsNeedPlan } from './SenderNameField';
 import {
   BUTTON_LABEL, EMAIL_WORDING, inviteEmailWords, inviteSubject, publicReviewUrl, secondTextTemplate,
 } from '../../../supabase/functions/process-reviews/inviteEmail';
@@ -208,7 +208,7 @@ export function GuestMessages({ property, draft, onDraftChange, onSave, onOpenLo
 
       {limit && <Notice tone="caution" title={limit.title}>{limit.description}</Notice>}
       {!paid && property.enableSms !== false && (
-        <p className="rounded-xl bg-caution-soft px-3 py-2 text-sm text-caution">{TEXTS_NEED_PLAN}</p>
+        <p className="rounded-xl bg-caution-soft px-3 py-2 text-sm text-caution">{textsNeedPlan(property.enableEmail !== false)}</p>
       )}
 
       <ol className="space-y-0">

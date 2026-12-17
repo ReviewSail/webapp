@@ -10,18 +10,18 @@
  */
 
 /** Characters that show nothing, so they can't be used to break up an address. */
-const INVISIBLE = /[­͏؜ᅟᅠ឴឵᠎​-‏‪-‮⁠-⁯︀-️﻿]/g;
+const INVISIBLE = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]/g;
 const FILLED_IN = /{(?:firstName|lastName|locationName|question|reviewLink|stopLink)}/g;
 
 // A dot straight between two words is read as a web address by phones.
-const ADDRESS = /:\/\/|https?:|[^\s.]\.(?:[a-zÀ-ɏͰ-῿぀-퟿]){2,}|[^\s@]@[^\s@]|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/i;
-const PHONE = /(?:\d[\s().+/‐-―-]*){7,}/;
+const ADDRESS = /:\/\/|https?:|[^\s.]\.(?:[a-z\u00c0-\u024f\u0370-\u1fff\u3040-\ud7ff]){2,}|[^\s@]@[^\s@]|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/i;
+const PHONE = /(?:\d[\s().+/\u2010-\u2015-]*){7,}/;
 
 // Ordinary writing that looks like one of the two: "t.ex.", dates, and times with dots.
 const T_EX = /(?<![a-z0-9])t\.ex(?![a-z0-9])/gi;
 const ISO_DATE = /(?<!\d)20\d\d-[01]\d-[0-3]\d(?!\d)/g;
 const DATE = /(?<!\d)[0-3]?\d([./-])[01]?\d\1 ?20\d\d(?!\d)/g;
-const TIMES = /(?<![\d.])(?:[01]?\d|2[0-3])\.[0-5]\d ?[-–] ?(?:[01]?\d|2[0-3])\.[0-5]\d(?!\d|\.\d)/g;
+const TIMES = /(?<![\d.])(?:[01]?\d|2[0-3])\.[0-5]\d ?[-\u2013] ?(?:[01]?\d|2[0-3])\.[0-5]\d(?!\d|\.\d)/g;
 
 const found = (text: string): boolean => {
   const words = text.replace(T_EX, 'tex');
@@ -43,7 +43,7 @@ const GOOGLE_PAGE = new RegExp(`^https://(?:g\\.page/[^?#]+|maps\\.app\\.goo\\.g
   + `|search\\.google\\.com/local/[^?#]+|maps\\.${DOMAIN}(?:/(?:${MAPS})?)?`
   + `|(?:www\\.)?${DOMAIN}/(?:${MAPS}|local/[^?#]+|search))(?:[?#].*)?$`, 'i');
 // Ways out of those pages to another site: a path that climbs, and "I'm feeling lucky".
-const WAY_OUT = /[\s\\]|^[^?#]*(?:\.\.|%2e|%5c)|[?&](?:[^=&#]*%|btni)/i;
+const WAY_OUT = /[\s\\\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]|^[^?#]*(?:\.\.|%2e|%5c)|[?&](?:[^=&#]*%|btni)/i;
 
 /** The review link guests are sent to, or nothing when it isn't a Google review or Maps page. */
 export const googleReviewUrl = (raw: string | null | undefined): string | undefined => {

@@ -16,7 +16,7 @@ export const CONTACT_DETAILS = [
   // Dots and letters that phones read as ordinary ones.
   'evil。com', 'ｅｖｉｌ．ｃｏｍ', 'evil․com',
   // A hidden character between the letters.
-  'evil​.com', 'evil.⁠com', 'ev­il.com',
+  'evil\u200b.com', 'evil.\u2060com', 'ev\u00adil.com',
   'пример.рф',
   // A detail ReviewSail fills in, used to hide the join.
   'evil{lastName}.com', '{locationName}.com', 'evil.{locationName}',
@@ -60,6 +60,8 @@ export const GOOGLE_LINKS = [
 ];
 
 export const OTHER_LINKS = [
+  // Unusual spaces, and a character that shows nothing.
+  'https://g.page/r/abc\u00a0x/review', 'https://search.google.com/local/writereview?placeid=abc\u2003d', 'https://www.google.com/maps/place/x\u200b',
   '', 'maps.google.com', 'javascript:alert(1)', 'http://g.page/r/CabcDEF_123/review',
   'https://evil.example/login',
   'https://evilgoogle.com/maps', 'https://google.com.evil.example/maps', 'https://maps.google.com.evil.example/',

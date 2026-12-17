@@ -96,3 +96,10 @@ it('hides the sender name while texts are off', () => {
   renderWith({ enableSms: false });
   expect(screen.queryByLabelText('Text sender name')).not.toBeInTheDocument();
 });
+
+it('warns a trial host who turned emails off that nobody hears from them', () => {
+  renderWith({ enableEmail: false }, 'trialing');
+  expect(screen.getByText(/Texts start with the paid plan.*Turn on emails, or guests get nothing during the free trial/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('switch', { name: 'Email' }));
+  expect(screen.getByText(/guests get an email instead/)).toBeInTheDocument();
+});
