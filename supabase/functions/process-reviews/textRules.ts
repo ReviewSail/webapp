@@ -6,6 +6,8 @@
  * with toE164 and TEXT_COUNTRIES, or selection and sending disagree.
  */
 
+import { hasContactDetails } from './contentRules.ts';
+
 export type Language = 'en' | 'sv';
 export type Phase = 'initial' | 'reminder' | 'midstay' | 'arrival';
 export type TextKind = 'initial' | 'reminder' | 'google' | 'checkin';
@@ -92,6 +94,25 @@ export const senderNameFor = (stored: string | null | undefined, propertyName: s
   }
   if (!name && words.length) name = words[0].slice(0, 11);
   return isValidSenderName(name) ? name : 'Your host';
+};
+
+/** Who texts come from until ReviewSail has approved the property's own sender name. */
+export const REVIEWSAIL_SENDER = 'ReviewSail';
+
+type Approval = { sender_name?: string | null; property_name?: string | null; state?: string | null };
+
+/**
+ * The name a guest sees as the sender: the property's, once ReviewSail approved
+ * exactly that name for exactly this property name. Anyone can sign up as
+ * "PostNord", so nothing a host typed is used before that.
+ */
+export const textSender = (property: {
+  name?: string | null; sms_sender_name?: string | null; sender_approvals?: Approval | Approval[] | null;
+}): string => {
+  const approval = Array.isArray(property.sender_approvals) ? property.sender_approvals[0] : property.sender_approvals;
+  const sender = property.sms_sender_name || '';
+  return approval?.state === 'approved' && approval.sender_name === sender && approval.property_name === property.name
+    && isValidSenderName(sender) ? sender : REVIEWSAIL_SENDER;
 };
 
 /** Which channel to try first, then the fallback. Never both for one message. */
@@ -223,6 +244,63 @@ export const estimateTextCost = (iso: string, segments: number): number | null =
   return hit ? Math.round(hit.rate * segments * 10000) / 10000 : null;
 };
 
+/** A text costs the host at most this many. */
+export const MAX_SEGMENTS = 2;
+
+/** The same words in the alphabet a text holds 160 of; one letter outside it leaves room for 70. */
+const plainLetters = (text: string): string => {
+  const typed = text.normalize('NFC')
+    .replace(/[\u2018\u2019\u201a]/g, "'").replace(/[\u201c\u201d\u201e]/g, '"')
+    .replace(/[\u2010-\u2015]/g, '-').replace(/\u2026/g, '...').replace(/\u00a0/g, ' ')
+    .replace(/\u0142/g, 'l').replace(/\u0141/g, 'L');
+  const inAlphabet = (c: string) => GSM_BASIC.has(c) || GSM_EXTENDED.has(c);
+  return [...typed].map(c => (inAlphabet(c) ? c : [...c.normalize('NFD')].filter(inAlphabet).join('')))
+    .join('').replace(/ {2,}/g, ' ').trim();
+};
+
+/**
+ * What a guest is texted: the host's own wording, or the standard one when
+ * theirs is too long or the names filled in would turn it into an address.
+ * Null when nothing fits in two texts; the guest is then emailed.
+ */
+export const guestText = (text: {
+  kind: TextKind;
+  /** The host's own wording, if they wrote some. */
+  own: string | null | undefined;
+  language: Language;
+  firstName: string;
+  locationName: string;
+  sender: string;
+  reviewLink: string;
+  stopLink?: string;
+  question?: keyof typeof QUESTIONS;
+}): string | null => {
+  const question = text.question || 'general';
+  const compose = (own: string | null, names: { firstName: string; locationName: string }, links: boolean): string => {
+    const reviewLink = links ? text.reviewLink : '';
+    const body = own && text.kind === 'checkin'
+      ? checkinText({ own, language: text.language, ...names, question, link: reviewLink })
+      : composeText({ ...text, ...names, stored: own, question, reviewLink, stopLink: links ? text.stopLink : '' });
+    // A guest knows the property, not ReviewSail.
+    return text.sender === REVIEWSAIL_SENDER && names.locationName && !body.includes(names.locationName)
+      ? `${names.locationName}: ${body}` : body;
+  };
+  const names = { firstName: text.firstName, locationName: text.locationName };
+  const plain = { firstName: plainLetters(names.firstName), locationName: plainLetters(names.locationName) };
+  const own = text.own?.trim() || null;
+  const attempts: [string | null, typeof names][] = [
+    [own, names], [own && plainLetters(own), plain], [null, names], [null, plain],
+  ];
+  for (const [wording, filledIn] of attempts) {
+    // Not for a property whose name would be gone.
+    if (filledIn === plain && !plain.locationName) continue;
+    if (wording && hasContactDetails(compose(wording, filledIn, false))) continue;
+    const candidate = compose(wording, filledIn, true);
+    if (textSegments(candidate) <= MAX_SEGMENTS) return candidate;
+  }
+  return null;
+};
+
 type Attempt = { status: string; reason?: string; recordingFailed?: boolean };
 
 /**
@@ -231,7 +309,9 @@ type Attempt = { status: string; reason?: string; recordingFailed?: boolean };
  * message: the first may have gone, or the guest asked for none.
  */
 const FALLS_THROUGH = new Set(['cannot_text_number', 'missing_destination', 'channel_disabled',
-  'missing_credentials', 'provider_rejected', 'delivery_failed']);
+  'missing_credentials', 'provider_rejected', 'delivery_failed',
+  // The account may not text now, or nothing fits in two texts.
+  'texts_need_paid_plan', 'texts_today', 'texts_month', 'text_too_long']);
 
 const fallsThrough = (outcome: Attempt): boolean =>
   !outcome.recordingFailed && outcome.status !== 'accepted'

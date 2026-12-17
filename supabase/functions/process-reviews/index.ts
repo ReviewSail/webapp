@@ -4,9 +4,10 @@ import {
   composeCheckinEmail, composeInviteEmail, composeShareEmail, followUpKind, guestEmail,
   publicReviewUrl, storedPhotoUrl,
 } from './inviteEmail.ts'
+import { greetingNames, hasContactDetails } from './contentRules.ts'
 import {
-  channelOrder, checkinText, composeText, estimateTextCost, fillCheckin, guestLanguage, ownCheckinWording,
-  sendInOrder, senderNameFor, textCountry, textSegments, toE164,
+  channelOrder, estimateTextCost, fillCheckin, guestLanguage, guestText, ownCheckinWording,
+  sendInOrder, textCountry, textSegments, textSender, toE164,
 } from './textRules.ts'
 import { isOwnTestSend } from './testSend.ts'
 import { linksFor, type GuestPage } from './guestLinks.ts'
@@ -221,17 +222,16 @@ serve(async (req) => {
 
     /**
      * A guest's text: in Swedish to a Swedish number, English otherwise, in the
-     * owner's own words if they wrote some. The wording stays GSM-7 so it bills
-     * as one segment.
+     * owner's own words if they wrote some. Null when nothing fits in two texts.
      */
     const textFor = (
       kind: 'initial' | 'reminder' | 'google' | 'checkin', location: any, customer: any,
-      link: string, extra: { stored?: string | null; stopLink?: string; question?: 'arrival' | 'first_night' | 'general' } = {},
-    ): string => composeText({
-      kind, stored: extra.stored ?? null,
+      link: string, extra: { own?: string | null; stopLink?: string; question?: 'arrival' | 'first_night' | 'general' } = {},
+    ): string | null => guestText({
+      kind, own: extra.own,
       language: guestLanguage(toE164(customer?.phone, location?.timezone)),
-      firstName: customer?.first_name || '', locationName: location?.name || '',
-      reviewLink: link, stopLink: extra.stopLink, question: extra.question,
+      firstName: greetingNames(customer).firstName, locationName: location?.name || '',
+      sender: textSender(location), reviewLink: link, stopLink: extra.stopLink, question: extra.question,
     });
 
     /** Digits-only phone key, so +1 (555) 010-0 and +15550100 match. */
@@ -315,7 +315,7 @@ serve(async (req) => {
     // certainly did not reach the guest (see sendInOrder).
     const sendChannels = async (
       orderId: string, requestId: string, phase: 'initial' | 'reminder' | 'midstay' | 'arrival',
-      location: any, customer: any, subject: string, emailText: string, smsText: string,
+      location: any, customer: any, subject: string, emailText: string, smsText: string | null,
       emailHtml?: string,
     ): Promise<{ email: ChannelOutcome; sms: ChannelOutcome }> => {
       const textTo = toE164(customer.phone, location.timezone);
@@ -334,6 +334,7 @@ serve(async (req) => {
         if (channel === 'sms' && (!textTo || !textTarget)) {
           return { status: 'skipped', reason: 'cannot_text_number' };
         }
+        if (channel === 'sms' && !smsText) return { status: 'skipped', reason: 'text_too_long' };
         const configured = channel === 'email' ? !!resendApiKey && !!resendFromEmail : textsReady;
         if (!configured) return { status: 'configuration_error', reason: 'missing_credentials' };
 
@@ -355,6 +356,11 @@ serve(async (req) => {
             // This guest already had this message today, for another stay. Not
             // a failure, and never a reason to try the other channel.
             if (claim.reason === 'duplicate_recent') return { status: 'skipped', reason: 'duplicate_recent' };
+            // The account can't text, or is at a limit (see the sending_limits migration).
+            // A text then goes by email; an email waits until there is room.
+            if (typeof claim.detail === 'string' && claim.reason !== 'test_limit') {
+              return { status: 'skipped', reason: claim.detail };
+            }
             if (claim.state === 'accepted' && typeof claim.providerId === 'string' && claim.providerId.trim()) {
               return { status: 'accepted', providerId: claim.providerId, reused: true, reason: 'already_accepted' };
             }
@@ -390,7 +396,7 @@ serve(async (req) => {
                 'Content-Type': 'application/x-www-form-urlencoded',
               },
               body: new URLSearchParams({
-                From: senderNameFor(location.sms_sender_name, location.name), To: textTo!, Body: smsText,
+                From: textSender(location), To: textTo!, Body: smsText!,
                 StatusCallback: textStatusUrl,
               }).toString(),
               signal: AbortSignal.timeout(15000),
@@ -439,7 +445,7 @@ serve(async (req) => {
         if (channel === 'sms' && outcome.status === 'accepted') {
           // The cost log, per property through the stay. An estimate: Twilio's
           // final price can differ a little.
-          const segments = textSegments(smsText);
+          const segments = textSegments(smsText!);
           await supabase.from('message_send_attempts').update({
             destination_country: textTarget!.iso, segments,
             cost_estimate_usd: estimateTextCost(textTarget!.iso, segments),
@@ -479,6 +485,7 @@ serve(async (req) => {
             recovery_email,
             photo_path,
             sms_sender_name,
+            sender_approvals ( sender_name, property_name, state ),
             message_templates ( type, template_text )
           ),
           customers (
@@ -603,8 +610,7 @@ serve(async (req) => {
         // the second message.
         const invite = composeInviteEmail({
           template: templateFor(location, 'email'),
-          firstName: customer.first_name || '', lastName: customer.last_name || '',
-          locationName: location.name || '',
+          ...greetingNames(customer), locationName: location.name || '',
           reviewUrl: links.email('review'), unsubscribeUrl: links.email('stop'),
           alreadyReviewedUrl: hasGoogle ? undefined : links.email('reviewed'),
           photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
@@ -613,11 +619,11 @@ serve(async (req) => {
 
         // One link, to the private page, which also has a Stop messages link:
         // a sender name cannot receive a STOP reply.
-        const smsMessage = textFor('initial', location, customer, links.text('review'), { stored: storedTemplate(location, 'sms') });
+        const smsMessage = textFor('initial', location, customer, links.text('review'), { own: storedTemplate(location, 'sms') });
 
         // SMS bills per 160-character segment, so length is a cost signal worth
         // having in the logs.
-        console.log(`[process-reviews] Request ${request.id} composed | EMAIL(${emailMessage.length}) | SMS(${smsMessage.length})`);
+        console.log(`[process-reviews] Request ${request.id} composed | EMAIL(${emailMessage.length}) | SMS(${smsMessage?.length ?? 0})`);
 
         const channels = await sendChannels(
           order.id, request.id, 'initial',
@@ -680,6 +686,7 @@ serve(async (req) => {
               recovery_email,
               photo_path,
               sms_sender_name,
+              sender_approvals ( sender_name, property_name, state ),
               message_templates ( type, template_text )
             ),
             customers (
@@ -764,8 +771,9 @@ serve(async (req) => {
               const ask = kind === 'google' ? 'google' : 'review';
               const links = await guestLinks(request.id, [ask, 'stop', 'reviewed']);
 
+              const { firstName, lastName } = greetingNames(customer);
               const email = {
-                firstName: customer.first_name || '', locationName: location.name || '',
+                firstName, locationName: location.name || '',
                 alreadyReviewedUrl: links.email('reviewed'), unsubscribeUrl: links.email('stop'),
                 photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
               };
@@ -773,13 +781,13 @@ serve(async (req) => {
                 ? composeShareEmail({ ...email, googleUrl: links.email('google') })
                 : composeInviteEmail({
                     ...email, template: templateFor(location, 'email'),
-                    lastName: customer.last_name || '', reviewUrl: links.email('review'), reminder: true,
+                    lastName, reviewUrl: links.email('review'), reminder: true,
                   });
 
               // No "[Reminder]" prefix on SMS — it wastes 11 of 160 characters
               // and reads oddly in a text. The reminder template says it in prose.
               const smsMessage = textFor(kind === 'google' ? 'google' : 'reminder', location, customer,
-                links.text(ask), { stored: storedTemplate(location, 'sms_reminder'), stopLink: links.text('stop') });
+                links.text(ask), { own: storedTemplate(location, 'sms_reminder'), stopLink: links.text('stop') });
 
               const channels = await sendChannels(
                 order.id, request.id, 'reminder',
@@ -838,6 +846,7 @@ serve(async (req) => {
               enable_email,
               enable_sms,
               sms_sender_name,
+              sender_approvals ( sender_name, property_name, state ),
               message_templates ( type, template_text )
             ),
             review_requests (
@@ -894,15 +903,14 @@ serve(async (req) => {
             const question = !location.checkin_schedule ? 'general' : phase === 'arrival' ? 'arrival' : 'first_night';
             // The host's own wording, if they wrote some; ReviewSail still adds the link.
             const ownWording = ownCheckinWording(storedTemplate(location, 'checkin'));
-            const guest = { firstName: customer.first_name || '', locationName: location.name || '', question } as const;
-            const midstaySmsText = ownWording
-              ? checkinText({ ...guest, own: ownWording, link: helpLink,
-                  language: guestLanguage(toE164(customer.phone, location.timezone)) })
-              : textFor('checkin', location, customer, helpLink, { question });
+            const guest = { firstName: greetingNames(customer).firstName, locationName: location.name || '', question } as const;
+            const ownWords = ownWording ? fillCheckin(ownWording, guest) : undefined;
+            const midstaySmsText = textFor('checkin', location, customer, helpLink, { own: ownWording, question });
             const checkin = composeCheckinEmail({
-              firstName: customer.first_name || '', locationName: location.name || '', question: wording,
+              firstName: guest.firstName, locationName: guest.locationName, question: wording,
               helpUrl: links.email('help'), photoUrl: storedPhotoUrl(supabaseUrl, location.photo_path),
-              ownWords: ownWording ? fillCheckin(ownWording, guest) : undefined,
+              // Names filled into saved wording can still add up to an address.
+              ownWords: hasContactDetails(ownWords) ? undefined : ownWords,
             });
 
             // One channel per check-in: a text where the number can be texted, else email.

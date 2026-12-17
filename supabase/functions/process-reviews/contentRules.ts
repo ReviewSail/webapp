@@ -50,3 +50,16 @@ export const googleReviewUrl = (raw: string | null | undefined): string | undefi
   const link = (raw || '').trim();
   return GOOGLE_PAGE.test(link) && !WAY_OUT.test(link) ? new URL(link).href : undefined;
 };
+
+/** Longer than this is a message typed into the name field, not a name. */
+const LONGEST_NAME = 40;
+
+/** The guest's names as messages use them: both left out when they hold contact details. */
+export const greetingNames = (guest: { first_name?: string | null; last_name?: string | null } | null | undefined):
+  { firstName: string; lastName: string } => {
+  const firstName = (guest?.first_name || '').trim().replace(/\s+/g, ' ');
+  const lastName = (guest?.last_name || '').trim().replace(/\s+/g, ' ');
+  const isName = firstName.length <= LONGEST_NAME && lastName.length <= LONGEST_NAME
+    && !hasContactDetails(`${firstName} ${lastName}`) && !hasContactDetails(firstName + lastName);
+  return isName ? { firstName, lastName } : { firstName: '', lastName: '' };
+};

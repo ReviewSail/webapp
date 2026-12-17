@@ -36,4 +36,23 @@ describe('what a send that reached nobody is called', () => {
     expect(status).toBe('test_limit');
     expect(SINGLE_SEND_ERRORS[status]).toBe('You’ve sent 3 test emails today. You can send another tomorrow.');
   });
+
+  it('says which limit stopped a send, and that a paid plan is what texts need', () => {
+    const missing = { status: 'skipped', reason: 'missing_destination' } as const;
+    const said = (sms: string | null, email: string | null) => SINGLE_SEND_ERRORS[unsuccessfulStatus({
+      sms: sms ? { status: 'skipped', reason: sms } : missing, email: email ? { status: 'skipped', reason: email } : missing,
+    })];
+    expect(said('missing_destination', 'emails_today')).toMatch(/email limit/);
+    expect(said('texts_today', 'emails_today')).toMatch(/email limit/);
+    expect(said('texts_today', null)).toMatch(/text limit.*no email address/);
+    expect(said('texts_month', null)).toMatch(/text limit.*no email address/);
+    expect(said('texts_need_paid_plan', null)).toMatch(/paid plan.*no email address/);
+    expect(said('text_too_long', null)).toMatch(/too long/);
+  });
+
+  it('puts a provider’s refusal before a limit that only moved the message to email', () => {
+    expect(unsuccessfulStatus({
+      sms: { status: 'skipped', reason: 'texts_today' }, email: { status: 'failed', reason: 'provider_rejected' },
+    })).toBe('send_failed');
+  });
 });
