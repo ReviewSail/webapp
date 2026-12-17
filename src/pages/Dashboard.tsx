@@ -14,11 +14,13 @@ import { OnboardingWizard } from '../components/dashboard/OnboardingWizard';
 import { ComingUp } from '../components/dashboard/ComingUp';
 import { GettingStarted } from '../components/dashboard/GettingStarted';
 import { gettingStarted } from '../lib/gettingStarted';
+import { limitNotice } from '../lib/sendingLimits';
+import { SUPPORT_EMAIL } from '../lib/support';
 import { billingView, trialEndingSoon, whenDaysLeft } from '../lib/billingView';
 
 export default function Dashboard() {
   const { role } = useAuth();
-  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, cardOnFile, messageEvents, loading, dashboardLoading, dashboardError, refreshData } = useReviewSail();
+  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, cardOnFile, sendingLimits, messageEvents, loading, dashboardLoading, dashboardError, refreshData } = useReviewSail();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [now, setNow] = useState(() => new Date());
@@ -61,7 +63,9 @@ export default function Dashboard() {
   // In a free trial's last days, without a card Stripe knows of, sending stops when it ends.
   const billing = billingView({ status: subscriptionStatus, currentPeriodEnd: currentPeriodEnd ?? null, cancelAtPeriodEnd: !!cancelAtPeriodEnd, now });
   const trialEnds = admin && billing.kind === 'trial' && billing.daysLeft !== null && trialEndingSoon(billing, cardOnFile ?? null) ? whenDaysLeft(billing.daysLeft) : null;
+  const limit = admin ? limitNotice(sendingLimits) : null;
   const attention = [
+    ...(limit ? [{ ...limit, href: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Our sending limit')}`, action: 'Ask for more' }] : []),
     ...(summary.unread > 0 ? [{ title: `${summary.unread} unread guest ${summary.unread === 1 ? 'message' : 'messages'}`, description: 'Guests wrote to you privately.', href: '/inbox', action: 'Read messages' }] : []),
     ...(ready && activeLoc.googlePlaceUrl?.trim() && !isUsableReviewUrl(activeLoc.googlePlaceUrl) ? [{ title: 'Your Google review link needs attention', description: 'Guests need a valid link to reach your review page.', href: admin ? '/settings?tab=locations' : '/inbox', action: admin ? 'Update review link' : 'Ask your administrator', adminOnlyAction: !admin }] : []),
     ...(ready && admin && !showSteps && !activeLoc.photoPath ? [{ title: 'Add a photo of your property', description: 'Guests see it on your review page and in their emails.', href: '/settings?tab=locations', action: 'Add a photo' }] : []),
@@ -82,7 +86,9 @@ export default function Dashboard() {
 
       {attention.length > 0 ? <section className="rounded-xl border border-line bg-card px-5 sm:px-6" aria-labelledby="attention-heading">
         <h2 id="attention-heading" className="pt-5 text-lg font-semibold tracking-tight">Needs your attention</h2>
-        <div className="divide-y divide-line">{attention.map(item => <div key={item.title} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4"><div><h3 className="text-sm font-medium text-ink">{item.title}</h3><p className="mt-1 text-sm text-ink-muted">{item.description}</p></div>{item.adminOnlyAction ? <span className="text-sm text-ink-muted">{item.action}</span> : <Link to={item.href} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">{item.action}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>}</div>)}</div>
+        <div className="divide-y divide-line">{attention.map(item => <div key={item.title} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4"><div><h3 className="text-sm font-medium text-ink">{item.title}</h3><p className="mt-1 text-sm text-ink-muted">{item.description}</p></div>{item.adminOnlyAction ? <span className="text-sm text-ink-muted">{item.action}</span> : item.href.startsWith('mailto:')
+          ? <a href={item.href} className="inline-flex min-h-9 items-center text-sm font-medium text-brand-700 hover:underline">{item.action}</a>
+          : <Link to={item.href} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">{item.action}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>}</div>)}</div>
       </section> : null}
 
       <OnboardingWizard />

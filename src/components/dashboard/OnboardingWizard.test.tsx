@@ -45,6 +45,22 @@ describe('property setup', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('valid Google review link');
     expect(mock.update).not.toHaveBeenCalled();
   });
+  it('refuses another site’s link, and says what to paste', async () => {
+    mock.state.locations[0].name = 'Harbour Inn'; render(content());
+    fireEvent.change(screen.getByLabelText('Google review link (optional)'), { target: { value: 'https://evil.example/google.com/maps' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('valid Google review link');
+    expect(mock.update).not.toHaveBeenCalled();
+  });
+  it('refuses a property name with a web address in it, beside the name', async () => {
+    render(content());
+    const name = screen.getByLabelText('Property name');
+    fireEvent.change(name, { target: { value: 'Win at evil.example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('web address');
+    expect(name).toHaveFocus();
+    expect(mock.update).not.toHaveBeenCalled();
+  });
   it('shows final-step errors and lets the user retry', async () => {
     atBookings();
     mock.complete.mockRejectedValueOnce(new Error('Connection failed. Try again.'));

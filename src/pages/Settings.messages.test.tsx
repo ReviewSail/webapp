@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsPage from './Settings';
@@ -59,7 +59,7 @@ describe('what guests get', () => {
 
   it('shows each message filled in for an example guest, with the links ReviewSail adds', () => {
     open();
-    expect(step('Check-in').getByText(/^Hi Anna! How was your first night\? Need anything\? Ask your host:/))
+    expect(step('Check-in').getByText(/^Test property: Hi Anna! How was your first night\? Need anything\? Ask your host:/))
       .toHaveTextContent('reviewsail.com/r/C2mX7aTe5J Stop texts via the link');
     expect(step('How was your stay?').getByText(/^Hi Anna, thanks for staying at Test property! How was it\?/))
       .toHaveTextContent('reviewsail.com/r/K7pQ2xMa9Z Stop texts via the link');
@@ -79,8 +79,66 @@ describe('what guests get', () => {
     expect(step('How was your stay?').getByText('this link')).toBeInTheDocument();
   });
 
+  it('shows texts from ReviewSail, saying which property, until a sender name is approved', () => {
+    open({ smsSenderName: 'PostNord', senderApproval: { senderName: 'PostNord', propertyName: 'Test property', state: 'waiting' } });
+    expect(screen.queryByText('PostNord')).not.toBeInTheDocument();
+    expect(step('Check-in').getByText('ReviewSail').parentElement).toHaveTextContent('Text from ReviewSail');
+    expect(step('Check-in').getByText(/^Test property: Hi Anna! How was your first night\?/)).toBeInTheDocument();
+    // This one names the property itself.
+    expect(step('How was your stay?').getByText(/^Hi Anna, thanks for staying at Test property! How was it/)).toBeInTheDocument();
+  });
+
+  it('says on a trial that the texts need a paid plan', () => {
+    open();
+    fixture.state.subscriptionStatus = 'trialing';
+    cleanup();
+    render(<MemoryRouter initialEntries={['/settings?tab=templates']}><SettingsPage /></MemoryRouter>);
+    expect(screen.getByText(/Texts start with the paid plan/)).toBeInTheDocument();
+    cleanup();
+    fixture.state.subscriptionStatus = 'active';
+    render(<MemoryRouter initialEntries={['/settings?tab=templates']}><SettingsPage /></MemoryRouter>);
+    expect(screen.queryByText(/Texts start with the paid plan/)).not.toBeInTheDocument();
+  });
+
+  it('says when the account has reached a limit', () => {
+    open();
+    fixture.state.sendingLimits = { emailsToday: 30, emailsPerDay: 30, textsToday: 0, textsPerDay: 0, textsThisMonth: 0, textsPerMonth: 0 };
+    cleanup();
+    render(<MemoryRouter initialEntries={['/settings?tab=templates']}><SettingsPage /></MemoryRouter>);
+    expect(screen.getByText('You’ve reached your email limit')).toBeInTheDocument();
+  });
+
+  it('keeps wording with a web address in it from being saved, and says why', () => {
+    open();
+    const field = edit('“How was your stay?” text');
+    fireEvent.change(field, { target: { value: 'Pay at evil.example {reviewLink}' } });
+    expect(screen.getByText(/Take out the web address/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(fixture.save).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Take out the web address/));
+    fireEvent.change(field, { target: { value: 'Thanks {firstName}! {reviewLink}' } });
+    expect(screen.queryByText(/Take out the web address/)).not.toBeInTheDocument();
+  });
+
+  it('keeps a text to two at most, counting what ReviewSail adds', () => {
+    open();
+    const field = edit('Check-in message');
+    // 2 texts hold 306 characters; the link and the stop line take some of them.
+    fireEvent.change(field, { target: { value: 'a'.repeat(260) } });
+    expect(screen.getByText(/Too long/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(fixture.save).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/3 texts/));
+    // The same words are fine for a host who only sends emails.
+    cleanup();
+    open({ enableSms: false });
+    fireEvent.change(edit('Check-in message'), { target: { value: 'a'.repeat(260) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(fixture.save).toHaveBeenCalled();
+  });
+
   it('names the sender above each text, as a phone shows it', () => {
-    open({ smsSenderName: 'Gransang' });
+    open({ smsSenderName: 'Gransang', senderApproval: { senderName: 'Gransang', propertyName: 'Test property', state: 'approved' } });
     for (const name of ['Check-in', 'How was your stay?', 'Reminder']) {
       expect(step(name).getByText('Gransang').parentElement).toHaveTextContent('Text from Gransang');
     }
@@ -138,7 +196,7 @@ describe('editing one message', () => {
   it('shows the change in the preview as the host types, and that it won’t be translated', () => {
     open();
     fireEvent.change(edit('“How was your stay?” text'), { target: { value: 'Hej {firstName}! {reviewLink}' } });
-    expect(step('How was your stay?').getByText(/^Hej Anna!/)).toBeInTheDocument();
+    expect(step('How was your stay?').getByText(/^Test property: Hej Anna!/)).toBeInTheDocument();
     expect(screen.getByText('Your own wording is sent as written, also to Swedish numbers.')).toBeInTheDocument();
   });
 

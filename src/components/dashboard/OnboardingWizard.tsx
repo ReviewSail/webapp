@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../integrations/supabase/client';
 import { isAdmin } from '../../lib/roles';
 import { assessGoogleReviewUrl } from '../../lib/googleReviewUrl';
+import { propertyNameProblem } from '../../lib/hostWording';
 import { ReviewLinkSteps } from '../settings/ReviewLinkHelp';
 import { PropertyLocationPicker } from '../settings/PropertyLocationPicker';
 import { countryOfZone } from '../../lib/propertyTime';
@@ -120,6 +121,8 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
     event.preventDefault();
     if (saving) return;
     if (step === 1 && !name.trim()) { refuse('name', 'Enter the property name your guests will recognise.'); return; }
+    const nameProblem = step === 1 ? propertyNameProblem(name) : null;
+    if (nameProblem) { refuse('name', nameProblem); return; }
     if (step === 1 && zonePending) { refuse('country', 'Choose the time zone the property is in.'); return; }
     if (step === 1 && !countryOfZone(timezone)) { refuse('country', 'Choose the country the property is in.'); return; }
     if (step === 2 && assessment.kind === 'invalid') { refuse('google', 'Enter a valid Google review link or Place ID.'); return; }
