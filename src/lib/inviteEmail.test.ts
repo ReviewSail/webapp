@@ -36,6 +36,19 @@ describe('the review invite email', () => {
     expect(parse(html).body.textContent).not.toContain('https://');
   });
 
+  it('uses the standard wording when names turn the host’s own into an address', () => {
+    const standard = composeInviteEmail({ ...base, firstName: 'evil.' });
+    for (const template of ['See {firstName}com {reviewLink}', 'Hello {firstName}{lastName}! {reviewLink}']) {
+      expect(composeInviteEmail({ ...base, template, firstName: 'evil.', lastName: 'com' })).toEqual(standard);
+    }
+    expect(composeInviteEmail({ ...base, template: 'Thanks {firstName}! {reviewLink}' }).text).toContain('Thanks Test!');
+  });
+
+  it('greets a guest with no name without a gap', () => {
+    const { text } = composeInviteEmail({ ...base, firstName: '', lastName: '' });
+    expect(text).toMatch(/^Hi, thanks for staying at Gransäng Loft House!/);
+  });
+
   it('uses the ReviewSail blues, with a solid blue where a mail app drops gradients', () => {
     const button = parse(composeInviteEmail(base).html).querySelector('a')!.getAttribute('style');
 
@@ -223,9 +236,9 @@ describe('what a guest gets after the first message', () => {
     expect(followUpKind({ status: 'private_feedback', clicked: false })).toBeNull();
   });
 
-  it('accepts only a plain https review link', () => {
+  it('accepts only a Google review link', () => {
     expect(publicReviewUrl(` ${googleUrl} `)).toBe(googleUrl);
-    for (const bad of ['', null, undefined, 'http://maps.example/x', 'javascript:alert(1)', 'https://user:pass@maps.example/x', 'maps.example']) {
+    for (const bad of ['', null, undefined, 'http://maps.example/x', 'javascript:alert(1)', 'https://user:pass@www.google.com/maps', 'https://evil.example/login', 'maps.google.com']) {
       expect(publicReviewUrl(bad)).toBeUndefined();
     }
   });

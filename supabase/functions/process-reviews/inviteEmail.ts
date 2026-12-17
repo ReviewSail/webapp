@@ -3,6 +3,7 @@
  * In the invite, the words above the button stay the owner's own template.
  */
 
+import { googleReviewUrl, hasContactDetails } from './contentRules.ts';
 import { standardText } from './textRules.ts';
 
 export const BUTTON_LABEL = 'Tell us about your stay';
@@ -61,15 +62,8 @@ const footerBlock = (unsubscribeUrl: string, alreadyReviewedUrl?: string): strin
 const footerText = (unsubscribeUrl: string, alreadyReviewedUrl?: string): string =>
   (alreadyReviewedUrl ? `Already left a review? ${alreadyReviewedUrl}\n` : '') + `Unsubscribe: ${unsubscribeUrl}`;
 
-/** The property's public review link, or nothing if it is not a plain https address. */
-export const publicReviewUrl = (raw?: string | null): string | undefined => {
-  try {
-    const url = new URL(raw || '');
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
-};
+/** The property's public review link, or nothing if it is not one of Google's. */
+export const publicReviewUrl = googleReviewUrl;
 
 /**
  * What a guest gets after the first message. With a Google link it is a Google
@@ -218,10 +212,14 @@ export const inviteEmailWords = (
   const { locationName } = guest;
 
   // Function replacements, so a "$" in a name is not read as a pattern.
-  const fill = (part: string) => part
-    .replace(/{firstName}/g, () => guest.firstName)
-    .replace(/{lastName}/g, () => guest.lastName)
-    .replace(/{locationName}/g, () => locationName);
+  const fill = (part: string) => {
+    const filled = part
+      .replace(/{firstName}/g, () => guest.firstName)
+      .replace(/{lastName}/g, () => guest.lastName)
+      .replace(/{locationName}/g, () => locationName);
+    // "Hi , thanks" for a guest with no name.
+    return guest.firstName ? filled : filled.replace(/ +([!,.?])/g, '$1');
+  };
 
   const [rawBefore, ...rest] = template.split(LINK_SLOT);
   const rawAfter = rest.join('');
@@ -249,7 +247,9 @@ export const inviteSubject = (reminder?: boolean): string =>
 
 export const composeInviteEmail = (email: InviteEmail): { subject: string; text: string; html: string } => {
   const { locationName, reviewUrl, alreadyReviewedUrl, unsubscribeUrl } = email;
-  const { intro, signOff } = inviteEmailWords(email.template, email);
+  const own = inviteEmailWords(email.template, email);
+  // Saved wording holds no contact details; names filled into it can still add up to some.
+  const { intro, signOff } = hasContactDetails(`${own.intro}\n${own.signOff}`) ? inviteEmailWords(EMAIL_WORDING, email) : own;
   // The sender already names the property.
   const subject = inviteSubject(email.reminder);
 

@@ -27,4 +27,12 @@ describe('provider acceptance contract', () => {
     expect(readSendOutcome({ success: true, results: [{ id: 'a', status: 'billing_blocked' }] }, 'a'))
       .toEqual({ success: false, error: 'Sending needs an active plan.' });
   });
+  it('says in plain words why a message went by email instead of text', () => {
+    const said = (reason: string) => readSendOutcome({ success: true, results: [{ id: 'a', status: 'sent', channels: {
+      email: { status: 'accepted', providerId: 'id' }, sms: { status: 'skipped', reason },
+    } }] }, 'a').message;
+    expect(said('texts_need_paid_plan')).toContain('SMS: texts need a paid plan.');
+    expect(said('texts_today')).toContain('SMS: text limit for 24 hours reached.');
+    expect(said('texts_month')).toContain('SMS: text limit for 30 days reached.');
+  });
 });

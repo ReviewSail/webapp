@@ -1,5 +1,13 @@
 export type SendOutcome = { success: boolean; error?: string; message?: string; partial?: boolean };
 
+/** Why a channel was passed over, in the host's words; anything else is shown as recorded. */
+const PASSED_OVER: Record<string, string> = {
+  texts_need_paid_plan: 'texts need a paid plan',
+  texts_today: 'text limit for 24 hours reached',
+  texts_month: 'text limit for 30 days reached',
+  text_too_long: 'the text was too long',
+};
+
 /** Reject HTTP-200 no-ops and legacy mock responses as well as explicit failures. */
 export function readSendOutcome(data: unknown, requestId: string): SendOutcome {
   const payload = data as { success?: boolean; error?: string; results?: unknown[] } | null;
@@ -25,7 +33,10 @@ export function readSendOutcome(data: unknown, requestId: string): SendOutcome {
     };
   }
   const other = ['email', 'sms'].filter(channel => !accepted.includes(channel))
-    .map(channel => `${channel === 'sms' ? 'SMS' : 'Email'}: ${result.channels?.[channel]?.reason?.replace(/_/g, ' ') || 'not accepted'}`);
+    .map(channel => {
+      const reason = result.channels?.[channel]?.reason || 'not accepted';
+      return `${channel === 'sms' ? 'SMS' : 'Email'}: ${PASSED_OVER[reason] ?? reason.replace(/_/g, ' ')}`;
+    });
   const partial = ['email', 'sms'].some(channel =>
     ['failed', 'configuration_error'].includes(result.channels?.[channel]?.status || ''),
   );

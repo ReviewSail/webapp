@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CHECKIN_WORDING, channelOrder, checkinText, composeText, fillCheckin, ownCheckinWording, estimateTextCost, guestLanguage, isValidSenderName,
-  sendInOrder, senderNameFor, standardText, textCountry, textSegments, toE164,
+  guestText, sendInOrder, senderNameFor, standardText, textCountry, textSegments, textSender, toE164,
 } from '../../supabase/functions/process-reviews/textRules';
 import { analyzeSms } from './smsSegments';
 
@@ -201,10 +201,17 @@ describe('sendInOrder', () => {
 
   it('falls back to email when the number cannot be texted or the provider refused', async () => {
     for (const sms of [{ status: 'skipped', reason: 'cannot_text_number' }, { status: 'failed', reason: 'provider_rejected' },
-      { status: 'skipped', reason: 'missing_destination' }, { status: 'configuration_error' }, { status: 'failed', reason: 'delivery_failed' }] as O[]) {
+      { status: 'skipped', reason: 'missing_destination' }, { status: 'configuration_error' }, { status: 'failed', reason: 'delivery_failed' },
+      { status: 'skipped', reason: 'texts_need_paid_plan' }, { status: 'skipped', reason: 'texts_today' },
+      { status: 'skipped', reason: 'texts_month' }, { status: 'skipped', reason: 'text_too_long' }] as O[]) {
       const { tried } = await run(['sms', 'email'], { sms, email: { status: 'accepted' } });
       expect(tried).toEqual(['sms', 'email']);
     }
+  });
+
+  it('does not text instead of an email that waits for tomorrow', async () => {
+    const { tried } = await run(['email', 'sms'], { email: { status: 'skipped', reason: 'emails_today' }, sms: { status: 'accepted' } });
+    expect(tried).toEqual(['email']);
   });
 
   it('never falls back when the first message may already have gone', async () => {
@@ -260,5 +267,77 @@ describe('the check-in in the host’s own words', () => {
       firstName: 'Anna', locationName: 'X', question: 'general', link: 'https://r.example/h/abc' });
     expect(text('en')).toBe('Hej Anna! How is your stay going? https://r.example/h/abc Stop texts via the link');
     expect(text('sv')).toBe('Hej Anna! How is your stay going? https://r.example/h/abc Avsluta sms via länken');
+  });
+});
+
+describe('who a text comes from', () => {
+  const property = { name: 'Gransäng Loft House', sms_sender_name: 'Gransang LH' };
+  const approval = { sender_name: 'Gransang LH', property_name: 'Gransäng Loft House', state: 'approved' };
+  it('is the sender name ReviewSail approved for this property', () => {
+    expect(textSender({ ...property, sender_approvals: approval })).toBe('Gransang LH');
+    expect(textSender({ ...property, sender_approvals: [approval] })).toBe('Gransang LH');
+  });
+  it('is ReviewSail for anything else', () => {
+    for (const sender_approvals of [undefined, null, [], { ...approval, state: 'waiting' }, { ...approval, state: 'refused' },
+      // Approved for another sender name or another property name.
+      { ...approval, sender_name: 'PostNord' }, { ...approval, property_name: 'PostNord' }]) {
+      expect(textSender({ ...property, sender_approvals })).toBe('ReviewSail');
+    }
+    // Never a name made from the property's own.
+    expect(textSender({ name: 'PostNord', sms_sender_name: null, sender_approvals: null })).toBe('ReviewSail');
+    expect(textSender({ name: 'PostNord', sms_sender_name: null, sender_approvals: { ...approval, sender_name: '', property_name: 'PostNord' } })).toBe('ReviewSail');
+  });
+});
+
+describe('the text a guest gets', () => {
+  const link = 'reviewsail.com/r/K7pQ2xMa9Z';
+  const text = (over: Partial<Parameters<typeof guestText>[0]> = {}) => guestText({
+    kind: 'initial', own: null, language: 'en', firstName: 'Anna', locationName: 'Gransäng Loft House', sender: 'Gransang LH', reviewLink: link, ...over,
+  });
+
+  it('is the host’s own wording, or the standard one', () => {
+    expect(text({ own: 'Hallå {firstName}, tack! {reviewLink}' })).toBe(`Hallå Anna, tack! ${link}`);
+    expect(text()).toBe(`Hi Anna, thanks for staying at Gransäng Loft House! How was it? ${link} Stop texts via the link`);
+    expect(text({ kind: 'checkin', question: 'arrival', own: 'Hej {firstName}! {question}' }))
+      .toBe(`Hej Anna! How are you settling in? ${link} Stop texts via the link`);
+  });
+  it('says which property it is about when ReviewSail is the sender', () => {
+    expect(text({ kind: 'checkin', question: 'arrival', sender: 'ReviewSail' }))
+      .toBe(`Gransäng Loft House: Hi Anna! How are you settling in? Need anything? Ask your host: ${link} Stop texts via the link`);
+    expect(text({ own: 'Tack! {reviewLink}', sender: 'ReviewSail' })).toBe(`Gransäng Loft House: Tack! ${link}`);
+    expect(text({ sender: 'ReviewSail' })).toMatch(/^Hi Anna, thanks for staying at Gransäng Loft House!/);
+  });
+  it('is the standard one when names turn the host’s wording into an address', () => {
+    expect(text({ own: 'Se {firstName}com {reviewLink}', firstName: 'evil.' })).toMatch(/thanks for staying/);
+    expect(text({ kind: 'checkin', question: 'arrival', own: 'Se {locationName}com', locationName: 'Evil.' })).toMatch(/^Hi Anna! How are you settling in\?/);
+  });
+  it('is the standard one when plain letters would turn the host’s wording into an address', () => {
+    expect(text({ own: `${'Tack för att du bodde hos oss. '.repeat(5)}evil.😀com {reviewLink}` })).toMatch(/^Hi Anna, thanks for staying/);
+  });
+  it('never costs more than two texts', () => {
+    // An emoji makes a text count at 70 characters instead of 160: it goes first.
+    const own = `${'Tack för att du bodde hos oss. '.repeat(6)}😀 {reviewLink}`;
+    expect(textSegments(own)).toBeGreaterThan(2);
+    const plain = text({ own })!;
+    expect(plain).toContain('Tack för att du bodde hos oss.');
+    expect(plain).not.toContain('😀');
+    expect(textSegments(plain)).toBe(2);
+    // Too long in any alphabet: the standard wording instead.
+    expect(text({ own: `${'a'.repeat(310)} {reviewLink}` })).toMatch(/^Hi Anna, thanks for staying/);
+    // Letters outside the plain alphabet are kept while they fit.
+    expect(text({ firstName: 'Łukasz' })).toMatch(/^Hi Łukasz, /);
+    const long = text({ firstName: 'Łukasz', locationName: 'Ł'.repeat(1) + 'a'.repeat(70) })!;
+    expect(textSegments(long)).toBeLessThanOrEqual(2);
+    expect(long).toMatch(/^Hi Lukasz, /);
+  });
+  it('is nothing when no wording fits, so the guest is emailed', () => {
+    expect(text({ locationName: '海'.repeat(80) })).toBeNull();
+  });
+  it('greets a guest whose name has no plain letters all the same', () => {
+    expect(text({ firstName: '花'.repeat(40), locationName: 'a'.repeat(70) })).toMatch(/^Hi there, thanks/);
+  });
+  it('turns typed quotes and dashes into plain ones rather than dropping them', () => {
+    expect(text({ own: `${'Tack för att du bodde hos oss. '.repeat(5)}It’s “nice” – bye… {reviewLink}` }))
+      .toContain('It\'s "nice" - bye... ');
   });
 });

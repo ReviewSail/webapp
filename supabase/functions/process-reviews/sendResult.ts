@@ -13,8 +13,9 @@ export type ChannelOutcome = {
 
 export type Channels = { email: ChannelOutcome; sms: ChannelOutcome };
 
-export const unsuccessfulStatus = (channels: Channels): string =>
-  Object.values(channels).some(channel => channel.recordingFailed) ? 'recording_failed'
+export const unsuccessfulStatus = (channels: Channels): string => {
+  const has = (...reasons: string[]) => Object.values(channels).some(channel => reasons.includes(channel.reason || ''));
+  return Object.values(channels).some(channel => channel.recordingFailed) ? 'recording_failed'
     : Object.values(channels).some(channel => ['claim_unavailable', 'previous_attempt_requires_review',
       'historical_send_requires_review'].includes(channel.reason || '')) ? 'send_held'
     : Object.values(channels).some(channel => channel.reason === 'not_eligible') ? 'eligibility_changed'
@@ -22,9 +23,15 @@ export const unsuccessfulStatus = (channels: Channels): string =>
     // The database refused an owner's 4th test email in 24 hours. Nothing was
     // sent, so this is not a provider problem.
     : Object.values(channels).some(channel => channel.reason === 'test_limit') ? 'test_limit'
+    : has('emails_today') ? 'email_limit'
     : Object.values(channels).some(channel => channel.status === 'failed') ? 'send_failed'
     : Object.values(channels).some(channel => channel.status === 'configuration_error') ? 'configuration_error'
+    // The text was not allowed and there was no email to send instead.
+    : has('texts_need_paid_plan') ? 'texts_need_plan'
+    : has('texts_today', 'texts_month') ? 'text_limit'
+    : has('text_too_long') ? 'text_too_long'
     : 'send_skipped';
+};
 
 /** The owner's message for a manual send that was not accepted, by status. */
 export const SINGLE_SEND_ERRORS: Record<string, string> = {
@@ -37,6 +44,10 @@ export const SINGLE_SEND_ERRORS: Record<string, string> = {
   duplicate_skipped: 'Nothing was sent: this guest got the same message for another stay in the last day.',
   // Same words as src/lib/sendOutcome.ts.
   test_limit: 'You’ve sent 3 test emails today. You can send another tomorrow.',
+  email_limit: 'Nothing was sent: your account has reached its email limit for 24 hours. Try again tomorrow.',
+  text_limit: 'Nothing was sent: your account has reached its text limit, and this guest has no email address to use instead.',
+  texts_need_plan: 'Nothing was sent: texts need a paid plan, and this guest has no email address to use instead.',
+  text_too_long: 'Nothing was sent: the text is too long, and this guest has no email address to use instead.',
   send_failed: 'Provider acceptance could not be confirmed. Check the provider logs before retrying.',
   billing_blocked: 'Nothing was sent: this account needs an active plan.',
   not_due: 'Nothing was sent: this stay has not checked out yet.',
