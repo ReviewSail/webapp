@@ -12,7 +12,7 @@
 --      ReviewSail per 24 hours. The edge functions ask take_daily_allowance()
 --      first, so this must be live before they are deployed.
 --
--- Needs public.has_contact_details (20261217044237).
+-- Needs public.has_contact_details (20261217054924).
 
 -- 1. Team records --------------------------------------------------------------
 
