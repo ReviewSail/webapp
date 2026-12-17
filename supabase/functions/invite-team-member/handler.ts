@@ -19,8 +19,8 @@ export type InviteDeps = {
   callerRow(authorization: string, userId: string): Promise<{ accountId: string; role: string } | null>
   account(accountId: string): Promise<{ name: string | null; subscriptionStatus: string | null } | null>
   isMember(accountId: string, email: string): Promise<boolean>
-  /** Counts one invite against the account's daily limit; not allowed once it is used up. */
-  takeAllowance(accountId: string): Promise<{ allowed: boolean; limit: number }>
+  /** Counts one invite against the account's daily limit; not allowed once it is used up, or once ReviewSail's own limit is (`everyone`). */
+  takeAllowance(accountId: string): Promise<{ allowed: boolean; limit: number; everyone?: boolean }>
   /** Revokes any live invite to this address, so the new link is the only one that works. */
   revokePending(accountId: string, email: string): Promise<void>
   insertInvitation(row: {
@@ -177,7 +177,9 @@ export function createInviteHandler(config: InviteConfig, deps: InviteDeps) {
       // gets a limited number a day. Refused here, an earlier link keeps working.
       const allowance = await deps.takeAllowance(accountId)
       if (!allowance.allowed) {
-        return json({ error: `That’s ${allowance.limit} invites in 24 hours, the most we allow. Try again tomorrow.`, code: 'daily_limit' }, 429)
+        return json({ error: allowance.everyone
+          ? 'ReviewSail can’t send more invites today. Try again tomorrow.'
+          : `That’s ${allowance.limit} invites in 24 hours, the most we allow. Try again tomorrow.`, code: 'daily_limit' }, 429)
       }
 
       // Resending supersedes any live invite, so the recipient always has exactly

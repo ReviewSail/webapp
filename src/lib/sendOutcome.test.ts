@@ -34,5 +34,7 @@ describe('provider acceptance contract', () => {
     expect(said('texts_need_paid_plan')).toContain('SMS: texts need a paid plan.');
     expect(said('texts_today')).toContain('SMS: text limit for 24 hours reached.');
     expect(said('texts_month')).toContain('SMS: text limit for 30 days reached.');
+    expect(said('all_texts_today')).toContain('SMS: texts are paused.');
+    expect(said('all_texts_month')).toContain('SMS: texts are paused.');
   });
 });

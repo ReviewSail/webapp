@@ -14,8 +14,8 @@ export type ReplyDeps = {
   getUserId(authorization: string): Promise<string | null>;
   /** The property as the signed-in user may see it, or null. */
   property(authorization: string, locationId: string): Promise<{ name: string; accountId: string } | null>;
-  /** Counts one draft against the account's daily limit; not allowed once it is used up. */
-  takeAllowance(accountId: string): Promise<{ allowed: boolean; limit: number }>;
+  /** Counts one draft against the account's daily limit; not allowed once it is used up, or once ReviewSail's own limit is (`everyone`). */
+  takeAllowance(accountId: string): Promise<{ allowed: boolean; limit: number; everyone?: boolean }>;
   draft(request: DraftRequest): Promise<DraftResult>;
 };
 
@@ -91,7 +91,9 @@ export function createReplyHandler(config: { apiKey?: string }, deps: ReplyDeps)
       // Every draft costs ReviewSail money, so each account gets a limited number a day.
       const allowance = await deps.takeAllowance(property.accountId);
       if (!allowance.allowed) {
-        return reply(429, { code: 'daily_limit', error: `That’s ${allowance.limit} drafts in 24 hours, the most we allow. Try again tomorrow.` });
+        return reply(429, { code: 'daily_limit', error: allowance.everyone
+          ? 'ReviewSail can’t write more drafts today. Try again tomorrow.'
+          : `That’s ${allowance.limit} drafts in 24 hours, the most we allow. Try again tomorrow.` });
       }
       result = await deps.draft(buildReplyPrompt({ property: property.name, review, tone, rating }));
     } catch (error) {

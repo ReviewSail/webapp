@@ -431,7 +431,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     enabled,
     queryFn: async (): Promise<Customer[]> => {
       const rows = await fetchAllPages<any>('customers', () =>
-        supabase.from('customers').select(COLUMNS.customers).order('id'),
+        supabase.from('customers').select(COLUMNS.customers).order('created_at', { ascending: false }).order('id'),
       );
       return rows.map(c => ({
         id: c.id,
@@ -450,7 +450,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     enabled,
     queryFn: async (): Promise<Order[]> => {
       const rows = await fetchAllPages<any>('orders', () =>
-        supabase.from('orders').select(COLUMNS.orders).order('id'),
+        supabase.from('orders').select(COLUMNS.orders).order('created_at', { ascending: false }).order('id'),
       );
       return rows.map(o => ({
         id: o.id,
@@ -501,7 +501,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     enabled,
     queryFn: async (): Promise<MessageEvent[]> => {
       const rows = await fetchAllPages<any>('message_events', () =>
-        supabase.from('message_events').select(COLUMNS.messageEvents).order('id'),
+        supabase.from('message_events').select(COLUMNS.messageEvents).order('created_at', { ascending: false }).order('id'),
       );
       return rows.map(e => ({
         id: e.id,
@@ -518,7 +518,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     enabled,
     queryFn: async (): Promise<GuestFeedback[]> => {
       const rows = await fetchAllPages<any>('guest_feedback', () =>
-        supabase.from('guest_feedback').select(COLUMNS.guestFeedback).order('id'),
+        supabase.from('guest_feedback').select(COLUMNS.guestFeedback).order('created_at', { ascending: false }).order('id'),
       );
       return rows.map((f: any) => ({
         id: f.id,

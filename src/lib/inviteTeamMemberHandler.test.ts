@@ -153,6 +153,15 @@ describe('the daily limit on invites', () => {
     expect(deps.revokePending).not.toHaveBeenCalled();
   });
 
+  it('says invites are paused when ReviewSail itself is at its limit', async () => {
+    deps.takeAllowance.mockResolvedValue({ allowed: false, limit: 10, everyone: true });
+    expect(await run()).toEqual({
+      status: 429,
+      body: { error: 'ReviewSail can’t send more invites today. Try again tomorrow.', code: 'daily_limit' },
+    });
+    expect(deps.revokePending).not.toHaveBeenCalled();
+  });
+
   it('isn’t used up by an invite that was never going to be sent', async () => {
     await run({ email: 'not an address' });
     deps.isMember.mockResolvedValue(true);

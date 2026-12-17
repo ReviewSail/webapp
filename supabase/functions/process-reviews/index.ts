@@ -358,7 +358,8 @@ serve(async (req) => {
             if (claim.reason === 'duplicate_recent') return { status: 'skipped', reason: 'duplicate_recent' };
             // The account can't text, or is at a limit (see the sending_limits migration).
             // A text then goes by email; an email waits until there is room.
-            if (typeof claim.detail === 'string' && claim.reason !== 'test_limit') {
+            // ReviewSail's own limits (all_…) say so for a test email too.
+            if (typeof claim.detail === 'string' && (claim.reason !== 'test_limit' || claim.detail.startsWith('all_'))) {
               return { status: 'skipped', reason: claim.detail };
             }
             if (claim.state === 'accepted' && typeof claim.providerId === 'string' && claim.providerId.trim()) {

@@ -199,6 +199,15 @@ describe('the daily limit on app feedback', () => {
     expect(deps.sendEmail).not.toHaveBeenCalled();
   });
 
+  it('says notes are paused when ReviewSail itself is at its limit', async () => {
+    deps.takeAllowance.mockResolvedValue({ allowed: false, limit: 20, everyone: true });
+    expect(await run()).toEqual({
+      status: 429,
+      body: { error: 'ReviewSail can’t take more notes today. Try again tomorrow.', code: 'daily_limit' },
+    });
+    expect(deps.insert).not.toHaveBeenCalled();
+  });
+
   it('isn’t used up by a note that was refused anyway', async () => {
     await run({ ...note, message: ' ' });
     await run({ ...note, photo: 'not a photo' });

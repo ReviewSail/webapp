@@ -1,7 +1,7 @@
 /**
- * Emails ReviewSail about three things only it can act on: a sender name to
- * approve, two accounts with the same Google link, and an account at its
- * sending limit. The database decides what is worth telling and how often
+ * Emails ReviewSail about things only it can act on: a sender name to approve,
+ * two accounts with the same Google link, and an account, or ReviewSail itself,
+ * at a limit. The database decides what is worth telling and how often
  * (claim_operator_notice_v1); this only words and sends it.
  */
 
@@ -27,6 +27,20 @@ const LIMITS: Record<string, { words: string; effect: string }> = {
   emails_today: { words: 'emails in 24 hours', effect: WAITING },
   texts_today: { words: 'texts in 24 hours', effect: BY_EMAIL },
   texts_month: { words: 'texts in 30 days', effect: BY_EMAIL },
+};
+
+const ALL_WAITING = 'Guests’ messages wait until there is room again. A check-in that can’t wait is not sent.';
+const ALL_BY_EMAIL = 'Guests get an email instead. A guest with only a phone number gets nothing.';
+const TOMORROW = 'Anyone who asks for one more is told to try again tomorrow.';
+/** ReviewSail's own limits, for all accounts together (private.overall_limits). */
+const OVERALL: Record<string, { words: string; effect: string }> = {
+  all_emails_today: { words: 'guest emails in 24 hours', effect: ALL_WAITING },
+  all_trial_emails_today: { words: 'emails for accounts without a paid plan in 24 hours', effect: 'Their messages wait until there is room again. Paying hosts are not affected.' },
+  all_texts_today: { words: 'texts in 24 hours', effect: ALL_BY_EMAIL },
+  all_texts_month: { words: 'texts in 30 days', effect: ALL_BY_EMAIL },
+  all_invites_today: { words: 'team invitations in 24 hours', effect: TOMORROW },
+  all_drafts_today: { words: 'reply drafts in 24 hours', effect: TOMORROW },
+  all_notes_today: { words: 'app feedback notes in 24 hours', effect: TOMORROW },
 };
 
 const named = (place: { property?: string; hostEmail?: string }): string =>
@@ -56,6 +70,18 @@ const wordsFor = (notice: OperatorNotice): { subject: string; lines: string[] } 
         'It may be one host with two accounts, or someone posing as the other.',
         'Neither host has been told, and their messages keep going.',
         `If it looks wrong, ask Claude to look into property ${notice.locationId}.`,
+      ],
+    };
+  }
+  const overall = OVERALL[notice.limit || ''];
+  if (notice.kind === 'limit_reached' && overall) {
+    return {
+      subject: 'ReviewSail has reached one of its own limits',
+      lines: [
+        `All accounts together have used the ${overall.words} that ReviewSail allows.`,
+        overall.effect,
+        'It may be a busy day, or someone misusing ReviewSail. Ask Claude to check which accounts used the most.',
+        'If it is real use, ask Claude to raise the overall limit. For emails, get a bigger email plan first.',
       ],
     };
   }

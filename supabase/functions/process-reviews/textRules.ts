@@ -313,7 +313,7 @@ type Attempt = { status: string; reason?: string; recordingFailed?: boolean };
 const FALLS_THROUGH = new Set(['cannot_text_number', 'missing_destination', 'channel_disabled',
   'missing_credentials', 'provider_rejected', 'delivery_failed',
   // The account may not text now, or nothing fits in two texts.
-  'texts_need_paid_plan', 'texts_today', 'texts_month', 'text_too_long']);
+  'texts_need_paid_plan', 'texts_today', 'texts_month', 'all_texts_today', 'all_texts_month', 'text_too_long']);
 
 const fallsThrough = (outcome: Attempt): boolean =>
   !outcome.recordingFailed && outcome.status !== 'accepted'

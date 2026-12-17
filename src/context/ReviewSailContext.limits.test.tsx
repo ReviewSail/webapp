@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { createTestQueryClient } from '../test/queryWrapper';
 import { ReviewSailProvider, useReviewSail } from './ReviewSailContext';
 
-const mock = vi.hoisted(() => ({ status: 'active', refusal: null as { message: string } | null, approval: null as unknown, rpc: vi.fn() }));
+const mock = vi.hoisted(() => ({ status: 'active', refusal: null as { message: string } | null, approval: null as unknown, rpc: vi.fn(), orders: {} as Record<string, unknown[][]> }));
 vi.mock('./AuthContext', () => ({ useAuth: () => ({ role: 'admin', session: { user: { id: 'user-a', email: 'owner@example.invalid' } } }) }));
 vi.mock('../integrations/supabase/client', () => ({ supabase: {
   rpc: mock.rpc, functions: { invoke: vi.fn(async () => ({ data: null, error: null })) },
@@ -18,7 +18,11 @@ vi.mock('../integrations/supabase/client', () => ({ supabase: {
           : table === 'digest_settings' ? null : [];
         return (done: (value: unknown) => unknown) => Promise.resolve({ data: writing ? null : data, error: writing ? mock.refusal : null }).then(done);
       }
-      return () => { if (key === 'update') writing = true; return builder; };
+      return (...args: unknown[]) => {
+        if (key === 'update') writing = true;
+        if (key === 'order') (mock.orders[table] ??= []).push(args);
+        return builder;
+      };
     } });
     return builder;
   },
@@ -26,7 +30,7 @@ vi.mock('../integrations/supabase/client', () => ({ supabase: {
 
 const limits = { emailsToday: 30, emailsPerDay: 100, textsToday: 2, textsPerDay: 20, textsThisMonth: 9, textsPerMonth: 150 };
 beforeEach(() => {
-  mock.status = 'active'; mock.refusal = null;
+  mock.status = 'active'; mock.refusal = null; mock.orders = {};
   mock.approval = { sender_name: 'Loft 22', property_name: 'Loft 22', state: 'approved' };
   mock.rpc.mockReset().mockResolvedValue({ data: limits, error: null });
 });
@@ -69,4 +73,9 @@ it('explains a save the database refuses', async () => {
   const result = await app();
   mock.refusal = { message: 'new row for relation "locations" violates check constraint "locations_name_no_contact_details"' };
   await expect(result.current.updateLocationSettings('loft', { name: 'evil.example' })).rejects.toThrow(/out of the property name/);
+});
+
+it.each(['customers', 'orders', 'review_requests', 'message_events', 'guest_feedback'])('reads %s newest first, so a very long list loses its oldest rows', async table => {
+  await app();
+  await waitFor(() => expect(mock.orders[table]?.slice(0, 2)).toEqual([['created_at', { ascending: false }], ['id']]));
 });
