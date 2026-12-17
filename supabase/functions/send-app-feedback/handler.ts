@@ -58,8 +58,8 @@ export type AppFeedbackDeps = {
   getUser(authorization: string): Promise<{ id: string; email: string | null } | null>
   /** The caller's account, read with their own token. */
   callerAccountId(authorization: string, userId: string): Promise<string | null>
-  /** Counts one note against the account's daily limit; not allowed once it is used up. */
-  takeAllowance(accountId: string): Promise<{ allowed: boolean; limit: number }>
+  /** Counts one note against the account's daily limit; not allowed once it is used up, or once ReviewSail's own limit is (`everyone`). */
+  takeAllowance(accountId: string): Promise<{ allowed: boolean; limit: number; everyone?: boolean }>
   /** The property's name, only when it belongs to this account. */
   propertyName(accountId: string, locationId: string): Promise<string | null>
   insert(row: FeedbackRow): Promise<{ id: string; created_at: string } | null>
@@ -196,7 +196,9 @@ export function createAppFeedbackHandler(config: AppFeedbackConfig, deps: AppFee
 
       const allowance = await deps.takeAllowance(accountId)
       if (!allowance.allowed) {
-        return json({ error: `That’s ${allowance.limit} notes in 24 hours, the most we can take. Try again tomorrow.`, code: 'daily_limit' }, 429)
+        return json({ error: allowance.everyone
+          ? 'ReviewSail can’t take more notes today. Try again tomorrow.'
+          : `That’s ${allowance.limit} notes in 24 hours, the most we can take. Try again tomorrow.`, code: 'daily_limit' }, 429)
       }
 
       const locationId = typeof body.locationId === 'string' && UUID_RE.test(body.locationId) ? body.locationId : null

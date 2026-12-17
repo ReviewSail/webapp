@@ -51,6 +51,8 @@ const SCHEMA = `
   CREATE TABLE public.review_requests (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
     status text DEFAULT 'pending', sent_at timestamptz);
   CREATE TABLE public.guest_feedback (id uuid PRIMARY KEY, request_id uuid);
+  CREATE TABLE public.invitations (id uuid PRIMARY KEY, account_id uuid, status text);
+  CREATE TABLE private.feedback_submission_receipts (submission_id uuid);
   CREATE TABLE public.message_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), request_id uuid NOT NULL REFERENCES public.review_requests(id) ON DELETE CASCADE,
     event_type text NOT NULL, created_at timestamptz DEFAULT now());
   CREATE TABLE public.opt_outs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text, phone text);
@@ -146,6 +148,8 @@ beforeAll(async () => {
   await db.query(`INSERT INTO public.message_send_attempts(order_id,request_id,phase,channel,claim_token,state,provider_id,started_at)
     VALUES ($1,$2,'initial','email',gen_random_uuid(),'accepted','id',now()-interval '2 days')`, [sent.order, sent.request]);
   await db.exec(file('_sending_limits_and_sender_approval.sql'));
+  await db.exec(file('_team_records_and_daily_limits.sql'));
+  await db.exec(file('_overall_limits_and_guest_ratings.sql'));
 }, 60_000);
 afterAll(async () => { await db?.close(); });
 
@@ -163,7 +167,9 @@ describe('on the day it is applied', () => {
 describe('the rules', () => {
   beforeEach(async () => {
     await db.exec(`RESET ROLE; TRUNCATE public.accounts, private.sending_health, public.opt_outs CASCADE;
-      INSERT INTO private.sending_health(alert_email) VALUES ('operator@example.com')`);
+      INSERT INTO private.sending_health(alert_email) VALUES ('operator@example.com');
+      UPDATE private.overall_limits SET guest_emails_per_day=10000, trial_emails_per_day=10000, texts_per_day=10000, texts_per_month=10000,
+        invites_per_day=10000, reply_drafts_per_day=10000, app_feedback_per_day=10000`);
     await db.query(`INSERT INTO public.accounts(id,name,subscription_status) VALUES ($1,'Host','active'),($2,'Rival','active')`, [HOST, RIVAL]);
     await db.query(`INSERT INTO public.users(id,account_id,email) VALUES ($1,$2,'host@example.com'),($3,$4,'rival@example.com')`,
       [HOST_ADMIN, HOST, RIVAL_ADMIN, RIVAL]);
@@ -522,6 +528,104 @@ describe('the rules', () => {
       await db.query('UPDATE private.sending_health SET alert_email=null');
       await choose('Loft');
       expect(await notice()).toBeNull();
+    });
+  });
+
+  describe('limits across all of ReviewSail', () => {
+    const overall = (column: string, limit: number) => db.query(`UPDATE private.overall_limits SET ${column}=$1`, [limit]);
+    const take = (account: string, kind: string) => as('service_role', '', () => value<any>('SELECT public.take_daily_allowance($1,$2)', [account, kind]));
+
+    it('makes every account’s emails wait once ReviewSail has sent what its email plan allows', async () => {
+      await overall('guest_emails_per_day', 60);
+      await used(RIVAL, 'email', 59);
+      expect(await claim(await stay(), 'email')).toEqual({ claimed: true });
+      const s = await stay();
+      expect(await claim(s, 'email')).toEqual({ claimed: false, reason: 'send_limit', detail: 'all_emails_today' });
+      expect(await due()).toContain(s.order);
+      expect(await due(false)).toEqual([]);
+      // Nothing recorded, so it goes by itself when there is room again.
+      expect(await value('SELECT count(*)::int FROM public.message_send_attempts WHERE order_id=$1', [s.order])).toBe(0);
+      await db.exec(`UPDATE private.guest_sends SET claimed_at=now()-interval '25 hours'`);
+      expect(await due(false)).toContain(s.order);
+      expect(await claim(s, 'email')).toEqual({ claimed: true });
+    });
+    it('keeps room for paying hosts when trials have used their share', async () => {
+      await overall('trial_emails_per_day', 30);
+      await plan(RIVAL, 'trialing');
+      await used(RIVAL, 'email', 29);
+      const trial = '00000000-0000-4000-8000-00000000000d';
+      await db.query(`INSERT INTO public.accounts(id,name,subscription_status) VALUES ($1,'Trial','trialing')`, [trial]);
+      const place = await value<string>(`INSERT INTO public.locations(account_id,name) VALUES ($1,'Trial Inn') RETURNING id`, [trial]);
+      expect(await claim(await stay(place), 'email')).toEqual({ claimed: true });
+      expect(await claim(await stay(place), 'email')).toMatchObject({ claimed: false, detail: 'all_trial_emails_today' });
+      expect(await claim(await stay(), 'email')).toEqual({ claimed: true });
+    });
+    it('counts an account with no plan as a trial, and says it is not the 3 tests', async () => {
+      await overall('trial_emails_per_day', 1);
+      await plan(HOST, 'inactive');
+      const test = () => stay(LOFT, { email: 'host@example.com', phone: null, source: 'reviewsail_test' });
+      expect(await claim(await test(), 'email')).toEqual({ claimed: true });
+      expect(await claim(await test(), 'email')).toMatchObject({ claimed: false, detail: 'all_trial_emails_today' });
+    });
+    it('sends an email instead of a text past the text limits for a day and for 30 days', async () => {
+      await overall('texts_per_day', 10);
+      await used(RIVAL, 'sms', 10);
+      const s = await stay();
+      expect(await claim(s, 'sms')).toEqual({ claimed: false, reason: 'channel_disabled', detail: 'all_texts_today' });
+      expect(await claim(s, 'email')).toEqual({ claimed: true });
+      await overall('texts_per_day', 10000);
+      await overall('texts_per_month', 40);
+      await used(RIVAL, 'sms', 30, '20 days');
+      expect(await claim(await stay(), 'sms')).toMatchObject({ detail: 'all_texts_month' });
+    });
+    it('gives the account’s own limit first, which the host can be told about', async () => {
+      await overall('guest_emails_per_day', 60);
+      await used(HOST, 'email', 100);
+      expect(await claim(await stay(), 'email')).toMatchObject({ detail: 'emails_today' });
+    });
+    it('tells ReviewSail when the last one is taken, once a day, whoever took it', async () => {
+      await overall('guest_emails_per_day', 2);
+      await claim(await stay(), 'email');
+      expect(await notice()).toBeNull();
+      await claim(await stay(INN), 'email');
+      const n = await notice();
+      expect(n).toMatchObject({ kind: 'limit_reached', limit: 'all_emails_today' });
+      await noticeSent(n.token);
+      await claim(await stay(), 'email'); await claim(await stay(INN), 'email');
+      expect(await notice()).toBeNull();
+      await db.exec(`UPDATE private.operator_notices SET last_sent_at=now()-interval '25 hours'`);
+      await claim(await stay(), 'email');
+      expect(await notice()).toMatchObject({ limit: 'all_emails_today' });
+    });
+    it('still gives each account its own daily allowance', async () => {
+      for (let n = 0; n < 10; n += 1) expect(await take(HOST, 'invite')).toEqual({ allowed: true, limit: 10 });
+      expect(await take(HOST, 'invite')).toEqual({ allowed: false, limit: 10 });
+      expect(await take(RIVAL, 'invite')).toEqual({ allowed: true, limit: 10 });
+      expect(await as('service_role', '', () => fails(`SELECT public.take_daily_allowance('${HOST}','anything')`))).toContain('Unknown allowance');
+    });
+    it.each([['invite', 'invites_per_day', 'all_invites_today'], ['reply_draft', 'reply_drafts_per_day', 'all_drafts_today'],
+      ['app_feedback', 'app_feedback_per_day', 'all_notes_today']])('stops %s for everyone at the overall limit, and tells ReviewSail', async (kind, column, limit) => {
+      await overall(column, 2);
+      expect(await take(HOST, kind)).toMatchObject({ allowed: true });
+      expect(await take(RIVAL, kind)).toMatchObject({ allowed: true });
+      expect(await take(HOST, kind)).toMatchObject({ allowed: false, everyone: true });
+      expect(await take(RIVAL, kind)).toMatchObject({ allowed: false, everyone: true });
+      expect(await value('SELECT count(*)::int FROM private.account_actions')).toBe(2);
+      expect(await notice()).toMatchObject({ kind: 'limit_reached', limit });
+    });
+    it('is out of everyone’s reach but the sender’s', async () => {
+      for (const role of ['anon', 'authenticated', 'service_role']) {
+        expect(await as(role, HOST_ADMIN, () => fails('SELECT * FROM private.overall_limits'))).toMatch(/permission denied/);
+        expect(await as(role, HOST_ADMIN, () => fails('UPDATE private.overall_limits SET texts_per_day=1'))).toMatch(/permission denied/);
+      }
+      expect(await as('authenticated', HOST_ADMIN, () => fails(`SELECT public.take_daily_allowance('${HOST}','invite')`))).toMatch(/permission denied/);
+    });
+    it('starts just under the 100 emails a day of the email plan', async () => {
+      const limits = await one<Record<string, number>>(`SELECT * FROM jsonb_to_record((SELECT jsonb_object_agg(column_name, trim(both '()' from column_default)::int)
+        FROM information_schema.columns WHERE table_name='overall_limits' AND data_type='integer')) AS x(guest_emails_per_day int, trial_emails_per_day int, invites_per_day int, app_feedback_per_day int, texts_per_day int, texts_per_month int)`);
+      expect(limits.guest_emails_per_day + limits.invites_per_day + limits.app_feedback_per_day).toBeLessThanOrEqual(90);
+      expect(limits.trial_emails_per_day).toBeLessThan(limits.guest_emails_per_day);
+      expect(limits).toMatchObject({ texts_per_day: 100, texts_per_month: 500 });
     });
   });
 

@@ -112,7 +112,7 @@ describe('who guests hear from', () => {
 });
 
 describe('what an account may send', () => {
-  it.each(['texts_need_paid_plan', 'texts_today', 'texts_month'])('emails the guest when the database says %s', async detail => {
+  it.each(['texts_need_paid_plan', 'texts_today', 'texts_month', 'all_texts_today', 'all_texts_month'])('emails the guest when the database says %s', async detail => {
     const { texts, emails, results } = await run({ claim: channel => channel === 'sms' ? { claimed: false, reason: 'channel_disabled', detail } : { claimed: true } });
     expect(texts).toEqual([]);
     expect(emails).toHaveLength(1);
@@ -122,6 +122,13 @@ describe('what an account may send', () => {
     const { texts, emails, results } = await run({ phase: 'reminder', claim: () => ({ claimed: false, reason: 'send_limit', detail: 'emails_today' }) });
     expect([texts, emails]).toEqual([[], []]);
     expect(results[0]).toMatchObject({ status: 'email_limit' });
+  });
+  it.each(['all_emails_today', 'all_trial_emails_today'])('waits when ReviewSail itself is at its limit, for a test email too: %s', async detail => {
+    for (const reason of ['send_limit', 'test_limit']) {
+      const { texts, emails, results } = await run({ phase: 'reminder', claim: () => ({ claimed: false, reason, detail }) });
+      expect([texts, emails]).toEqual([[], []]);
+      expect(results[0]).toMatchObject({ status: 'sending_paused' });
+    }
   });
   it('emails a guest whose text can’t be made to fit, without claiming the text', async () => {
     const { texts, emails, claims } = await run({ place: { name: '海'.repeat(80) } });

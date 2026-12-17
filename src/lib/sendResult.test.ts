@@ -48,6 +48,10 @@ describe('what a send that reached nobody is called', () => {
     expect(said('texts_month', null)).toMatch(/text limit.*no email address/);
     expect(said('texts_need_paid_plan', null)).toMatch(/paid plan.*no email address/);
     expect(said('text_too_long', null)).toMatch(/too long/);
+    for (const email of ['all_emails_today', 'all_trial_emails_today']) {
+      expect(said('all_texts_today', email)).toBe('Nothing was sent: ReviewSail has reached its own limit for today. Try again tomorrow.');
+    }
+    for (const text of ['all_texts_today', 'all_texts_month']) expect(said(text, null)).toMatch(/texts are paused.*no email address/);
   });
 
   it('puts a provider’s refusal before a limit that only moved the message to email', () => {

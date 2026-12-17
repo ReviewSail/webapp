@@ -24,11 +24,13 @@ export const unsuccessfulStatus = (channels: Channels): string => {
     // sent, so this is not a provider problem.
     : Object.values(channels).some(channel => channel.reason === 'test_limit') ? 'test_limit'
     : has('emails_today') ? 'email_limit'
+    : has('all_emails_today', 'all_trial_emails_today') ? 'sending_paused'
     : Object.values(channels).some(channel => channel.status === 'failed') ? 'send_failed'
     : Object.values(channels).some(channel => channel.status === 'configuration_error') ? 'configuration_error'
     // The text was not allowed and there was no email to send instead.
     : has('texts_need_paid_plan') ? 'texts_need_plan'
     : has('texts_today', 'texts_month') ? 'text_limit'
+    : has('all_texts_today', 'all_texts_month') ? 'texts_paused'
     : has('text_too_long') ? 'text_too_long'
     : 'send_skipped';
 };
@@ -47,6 +49,8 @@ export const SINGLE_SEND_ERRORS: Record<string, string> = {
   email_limit: 'Nothing was sent: your account has reached its email limit for 24 hours. Try again tomorrow.',
   text_limit: 'Nothing was sent: your account has reached its text limit, and this guest has no email address to use instead.',
   texts_need_plan: 'Nothing was sent: texts need a paid plan, and this guest has no email address to use instead.',
+  sending_paused: 'Nothing was sent: ReviewSail has reached its own limit for today. Try again tomorrow.',
+  texts_paused: 'Nothing was sent: texts are paused, and this guest has no email address to use instead.',
   text_too_long: 'Nothing was sent: the text is too long, and this guest has no email address to use instead.',
   send_failed: 'Provider acceptance could not be confirmed. Check the provider logs before retrying.',
   billing_blocked: 'Nothing was sent: this account needs an active plan.',

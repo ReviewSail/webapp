@@ -5,6 +5,8 @@ const PASSED_OVER: Record<string, string> = {
   texts_need_paid_plan: 'texts need a paid plan',
   texts_today: 'text limit for 24 hours reached',
   texts_month: 'text limit for 30 days reached',
+  all_texts_today: 'texts are paused',
+  all_texts_month: 'texts are paused',
   text_too_long: 'the text was too long',
 };
 

@@ -42,6 +42,22 @@ describe('what ReviewSail is emailed', () => {
     expect(email.text).toContain(effect);
     expect(email.text).toContain('account account-1');
   });
+  it.each([
+    ['all_emails_today', 'guest emails', 'messages wait until there is room'],
+    ['all_trial_emails_today', 'emails for accounts without a paid plan', 'messages wait until there is room'],
+    ['all_texts_today', 'texts in 24 hours', 'email instead'],
+    ['all_texts_month', 'texts in 30 days', 'email instead'],
+    ['all_invites_today', 'team invitations', 'try again tomorrow'],
+    ['all_drafts_today', 'reply drafts', 'try again tomorrow'],
+    ['all_notes_today', 'app feedback notes', 'try again tomorrow'],
+  ])('says when ReviewSail itself is at a limit, without blaming one host: %s', (limit, words, effect) => {
+    const email = composeOperatorNotice({ ...about, kind: 'limit_reached', limit })!;
+    expect(email.subject).toBe('ReviewSail has reached one of its own limits');
+    expect(email.text).toContain(words);
+    expect(email.text).toContain(effect);
+    expect(email.text).toContain('ask Claude to raise the overall limit');
+    expect(email.text).not.toContain('host@example.invalid');
+  });
   it('shows what a host typed as text, never as part of the page', () => {
     const email = composeOperatorNotice({ ...senderName, property: '<img src=x> & Co' })!;
     expect(email.html).toContain('&lt;img src=x&gt; &amp; Co');

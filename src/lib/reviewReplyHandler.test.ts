@@ -118,6 +118,15 @@ describe('the daily limit on reply drafts', () => {
     expect(deps.draft).not.toHaveBeenCalled();
   });
 
+  it('says drafts are paused when ReviewSail itself is at its limit', async () => {
+    deps.takeAllowance.mockResolvedValue({ allowed: false, limit: 50, everyone: true });
+    expect(await json(await run())).toEqual({
+      status: 429,
+      body: { code: 'daily_limit', error: 'ReviewSail can’t write more drafts today. Try again tomorrow.' },
+    });
+    expect(deps.draft).not.toHaveBeenCalled();
+  });
+
   it('isn’t used up by a request that was refused anyway', async () => {
     await run({ ...valid, reviewText: ' ' });
     await run(valid, '');
