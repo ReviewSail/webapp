@@ -5,7 +5,6 @@
 --   2. How many ratings and problems one property, and one network, can add
 --      through the property's poster.
 -- Apply before deploying the functions that word the new answers.
-begin;
 
 -- 1. All of ReviewSail ------------------------------------------------------------
 
@@ -346,4 +345,3 @@ $function$;
 revoke all on function private.overall_limit_reached(boolean, text), private.tell_overall_limit(text), private.caller_network(uuid)
   from public, anon, authenticated, service_role;
 
-commit;

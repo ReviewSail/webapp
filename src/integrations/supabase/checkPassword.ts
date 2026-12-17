@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseConfig } from './config';
+import { withRobotCheck } from './robotCheck';
 
 export type PasswordCheck = 'ok' | 'wrong' | 'failed';
 
@@ -13,7 +14,7 @@ export type PasswordCheck = 'ok' | 'wrong' | 'failed';
  */
 export async function checkPassword(email: string, password: string, userId: string): Promise<PasswordCheck> {
   const { url, key } = getSupabaseConfig(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
-  const checker = createClient(url, key, {
+  const checker = withRobotCheck(createClient(url, key, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
@@ -21,7 +22,7 @@ export async function checkPassword(email: string, password: string, userId: str
       // Its own key, so it never shares storage with the app's client.
       storageKey: 'reviewsail-password-check',
     },
-  });
+  }));
   try {
     // EGRESS-COST: low — one sign-in, only when someone submits the form.
     const { data, error } = await checker.auth.signInWithPassword({ email, password });
