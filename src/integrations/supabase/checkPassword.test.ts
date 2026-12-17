@@ -4,15 +4,18 @@ const mock = vi.hoisted(() => ({
   createClient: vi.fn(),
   signInWithPassword: vi.fn(),
   signOut: vi.fn(),
+  checked: [] as object[],
 }));
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: mock.createClient }));
+vi.mock('./robotCheck', () => ({ withRobotCheck: (client: object) => { mock.checked.push(client); return client; } }));
 vi.mock('./config', () => ({ getSupabaseConfig: () => ({ url: 'https://db.invalid', key: 'anon-key' }) }));
 
 import { checkPassword } from './checkPassword';
 
 beforeEach(() => {
   mock.signInWithPassword.mockReset().mockResolvedValue({ data: { user: { id: 'me' }, session: {} }, error: null });
+  mock.checked.length = 0;
   mock.signOut.mockReset().mockResolvedValue({ error: null });
   mock.createClient.mockReset().mockReturnValue({ auth: { signInWithPassword: mock.signInWithPassword, signOut: mock.signOut } });
 });
@@ -25,6 +28,11 @@ describe('checkPassword', () => {
     expect(options.auth).toMatchObject({ persistSession: false, autoRefreshToken: false, detectSessionInUrl: false });
     expect(options.auth.storageKey).not.toBe(undefined);
     expect(mock.signInWithPassword).toHaveBeenCalledWith({ email: 'host@example.com', password: 'right' });
+  });
+
+  it('passes the robot check like any other sign-in', async () => {
+    await checkPassword('host@example.com', 'right', 'me');
+    expect(mock.checked).toContain(mock.createClient.mock.results[0].value);
   });
 
   it('ends only the session it just made', async () => {
