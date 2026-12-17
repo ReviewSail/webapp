@@ -326,6 +326,23 @@ describe('the rules', () => {
       });
       expect(await as('authenticated', '', () => value('SELECT public.my_sending_limits()'))).toBeNull();
     });
+    it('shows a trial host no texts at all', async () => {
+      await plan(HOST, 'trialing');
+      expect(await as('authenticated', HOST_ADMIN, () => value('SELECT public.my_sending_limits()')))
+        .toMatchObject({ emailsPerDay: 30, textsPerDay: 0, textsPerMonth: 0 });
+    });
+    it('gives nobody but the sender and the host their own functions', async () => {
+      const open = await all<{ name: string; who: string }>(`
+        SELECT n.nspname || '.' || p.proname AS name, r.role AS who FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        CROSS JOIN (VALUES ('anon'), ('authenticated')) r(role)
+        WHERE p.proname = ANY($1) AND has_function_privilege(r.role, p.oid, 'EXECUTE') ORDER BY 1, 2`,
+      [['sending_limits', 'send_limit_reached', 'count_guest_send', 'uncount_refused_send', 'my_sending_limits', 'review_link_key', 'watch_property',
+        'decide_sender_name', 'host_email', 'claim_operator_notice_v1', 'finish_operator_notice_v1', 'has_contact_details', 'has_review_link']]);
+      expect(open).toEqual([
+        { name: 'public.has_contact_details', who: 'authenticated' }, { name: 'public.has_review_link', who: 'authenticated' },
+        { name: 'public.my_sending_limits', who: 'authenticated' },
+      ]);
+    });
     it('keeps its records out of a host’s reach', async () => {
       await as('authenticated', HOST_ADMIN, async () => {
         for (const table of ['guest_sends', 'account_limits', 'operator_notices']) {

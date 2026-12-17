@@ -11,9 +11,9 @@ const NAME_MAX = 80;
 const TEXT_MAX = 320;
 const EMAIL_MAX = 2000;
 
-const NAME_CONTACT = 'Leave web addresses, email addresses and phone numbers out of the property name.';
+const NAME_CONTACT = 'Leave web addresses, email addresses and phone numbers out of the property name. If it’s only a full stop, add a space after it.';
 const NAME_LENGTH = `Keep the property name to ${NAME_MAX} characters.`;
-const WORDING_CONTACT = 'Take out the web address, email address or phone number. ReviewSail adds the links guests need, and a way to reach you.';
+const WORDING_CONTACT = 'Take out the web address, email address or phone number. ReviewSail adds the links guests need, and a way to reach you. If it’s only a full stop, add a space after it.';
 
 /** Why this property name can't be used, or null. */
 export const propertyNameProblem = (name: string): string | null =>

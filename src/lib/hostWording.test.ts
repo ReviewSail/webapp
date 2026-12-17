@@ -7,6 +7,11 @@ describe('a property name', () => {
   it('is fine as hosts write them', () => {
     for (const name of ['Gransäng Loft House', 'St. Anna Hotel & Spa', 'Villa 22', 'a'.repeat(80)]) expect(propertyNameProblem(name)).toBeNull();
   });
+  it('says what to do about a full stop with no space after it', () => {
+    expect(propertyNameProblem('St.Anna')).toMatch(/space after it/);
+    expect(propertyNameProblem('St. Anna')).toBeNull();
+    expect(wordingProblem({ text: 'Hej {firstName}.Tack för besöket! {reviewLink}', channel: 'email' })).toMatch(/space after it/);
+  });
   it('can’t hold a way to reach anyone, or run on', () => {
     expect(propertyNameProblem('evil.example')).toMatch(/web addresses, email addresses and phone numbers/);
     expect(propertyNameProblem('a'.repeat(81))).toMatch(/80 characters/);
