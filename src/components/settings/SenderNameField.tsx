@@ -2,8 +2,9 @@ import { isValidSenderName, REVIEWSAIL_SENDER, senderNameFor } from '../../../su
 import type { Location } from '../../context/ReviewSailContext';
 
 /** On every plan but the paid one: what happens to the texts. */
-export const TEXTS_NEED_PLAN =
-  'Texts start with the paid plan. During the free trial, guests get an email instead, and guests with only a phone number get nothing.';
+export const textsNeedPlan = (emailOn: boolean): string => `Texts start with the paid plan. ${emailOn
+  ? 'During the free trial, guests get an email instead, and guests with only a phone number get nothing.'
+  : 'Turn on emails, or guests get nothing during the free trial.'}`;
 
 export const senderNameOk = (value: string): boolean => !value.trim() || isValidSenderName(value.trim());
 
@@ -27,13 +28,13 @@ function senderNote(typed: string, property: Location | null, paid: boolean): st
 }
 
 /** The name guests see as the sender of texts, and where ReviewSail's check of it stands. */
-export function SenderNameField({ value, onChange, property, paid }: {
-  value: string; onChange: (next: string) => void; property: Location | null; paid: boolean;
+export function SenderNameField({ value, onChange, property, paid, emailOn }: {
+  value: string; onChange: (next: string) => void; property: Location | null; paid: boolean; emailOn: boolean;
 }) {
   const ok = senderNameOk(value);
   return (
     <div>
-      {!paid && <p className="mb-4 rounded-xl bg-caution-soft px-3 py-2 text-xs text-caution">{TEXTS_NEED_PLAN}</p>}
+      {!paid && <p className="mb-4 rounded-xl bg-caution-soft px-3 py-2 text-xs text-caution">{textsNeedPlan(emailOn)}</p>}
       <label htmlFor="sms-sender-name" className="block text-xs font-bold text-ink mb-1">Text sender name</label>
       <input
         id="sms-sender-name"

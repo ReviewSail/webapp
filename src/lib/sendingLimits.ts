@@ -27,6 +27,6 @@ export const limitNotice = (limits: SendingLimits | null | undefined): { title: 
     : limits.textsPerMonth > 0 && limits.textsThisMonth >= limits.textsPerMonth ? `${limits.textsPerMonth} texts in 30 days` : null;
   return reached ? {
     title: 'You’ve reached your text limit',
-    description: `Your account can send ${reached}. Guests get an email instead until there’s room again. Guests with only a phone number get nothing.`,
+    description: `Your account can send ${reached}. Until there’s room again, guests get an email instead, if emails are on, and guests with only a phone number get nothing.`,
   } : null;
 };

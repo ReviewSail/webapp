@@ -578,7 +578,7 @@ export default function SettingsPage() {
                     <Switch checked={enableSms} onChange={setEnableSms} label="Text messages (SMS)" />
                   </div>
                 </div>
-                {enableSms && <SenderNameField value={senderName} onChange={setSenderName} property={activeLoc} paid={subscriptionStatus === 'active'} />}
+                {enableSms && <SenderNameField value={senderName} onChange={setSenderName} property={activeLoc} paid={subscriptionStatus === 'active'} emailOn={enableEmail} />}
                 <div>
                   <label htmlFor="host-contact-email" className="block text-xs font-bold text-ink mb-1">Your contact email</label>
                   <input

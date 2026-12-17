@@ -26,7 +26,7 @@ create function public.has_contact_details(p_text text) returns boolean
 language plpgsql immutable security invoker set search_path = '' as $$
 declare
   v_plain text := regexp_replace(normalize(coalesce(p_text, ''), NFKC),
-    '[­͏؜ᅟᅠ឴឵᠎​-‏‪-‮⁠-⁯︀-️﻿]', '', 'g');
+    '[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]', '', 'g');
   v_filled text;
   v_words text;
 begin
@@ -35,15 +35,15 @@ begin
   foreach v_filled in array array['', 'xx'] loop
     v_words := regexp_replace(v_plain, '\{(?:firstName|lastName|locationName|question|reviewLink|stopLink)\}', v_filled, 'g');
     v_words := regexp_replace(v_words, '(?<![a-z0-9])t\.ex(?![a-z0-9])', 'tex', 'gi');
-    if v_words ~* ('://|https?:|[^[:space:].]\.[a-zÀ-ɏͰ-῿぀-퟿]{2,}'
+    if v_words ~* ('://|https?:|[^[:space:].]\.[a-z\u00c0-\u024f\u0370-\u1fff\u3040-\ud7ff]{2,}'
         || '|[^[:space:]@]@[^[:space:]@]|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}') then
       return true;
     end if;
     -- Dates and times with dots are not phone numbers.
     v_words := regexp_replace(v_words, '(?<![0-9])20[0-9][0-9]-[01][0-9]-[0-3][0-9](?![0-9])', 'date', 'g');
     v_words := regexp_replace(v_words, '(?<![0-9])[0-3]?[0-9]([./-])[01]?[0-9]\1 ?20[0-9][0-9](?![0-9])', 'date', 'g');
-    v_words := regexp_replace(v_words, '(?<![0-9.])(?:[01]?[0-9]|2[0-3])\.[0-5][0-9] ?[-–] ?(?:[01]?[0-9]|2[0-3])\.[0-5][0-9](?![0-9]|\.[0-9])', 'time', 'g');
-    if v_words ~ '(?:[0-9][[:space:]().+/‐-―-]*){7,}' then
+    v_words := regexp_replace(v_words, '(?<![0-9.])(?:[01]?[0-9]|2[0-3])\.[0-5][0-9] ?[-\u2013] ?(?:[01]?[0-9]|2[0-3])\.[0-5][0-9](?![0-9]|\.[0-9])', 'time', 'g');
+    if v_words ~ '(?:[0-9][[:space:]().+/\u2010-\u2015-]*){7,}' then
       return true;
     end if;
   end loop;
@@ -59,7 +59,7 @@ language sql immutable security invoker set search_path = '' as $$
       || '|maps\.google\.(?:com|se|no|dk|fi|is|de|nl|be|fr|es|pt|it|at|ch|ie|pl|cz|ee|lv|lt|gr|hr|ca|co\.uk|co\.nz|com\.au)(?:/(?:maps(?:/(?!d(?:[/?#]|$)|%)[^?#]*)?)?)?'
       || '|(?:www\.)?google\.(?:com|se|no|dk|fi|is|de|nl|be|fr|es|pt|it|at|ch|ie|pl|cz|ee|lv|lt|gr|hr|ca|co\.uk|co\.nz|com\.au)/(?:maps(?:/(?!d(?:[/?#]|$)|%)[^?#]*)?|local/[^?#]+|search))(?:[?#].*)?$')
     -- Ways out to another site: a path that climbs, and "I'm feeling lucky".
-    and btrim(p_url) !~* '[[:space:]\\]|^[^?#]*(?:\.\.|%2e|%5c)|[?&](?:[^=&#]*%|btni)', false);
+    and btrim(p_url) !~* '[[:space:]\\\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]|^[^?#]*(?:\.\.|%2e|%5c)|[?&](?:[^=&#]*%|btni)', false);
 $$;
 
 -- The constraints below run these as whoever saves the row.
