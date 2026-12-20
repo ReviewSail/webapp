@@ -11,14 +11,11 @@ import { bookingSitesKey, takesSite, type BookingSite } from '../lib/bookingSite
 import { useSearchParams } from 'react-router-dom';
 import { useReviewSail, type Location } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
-import { supabase } from '../integrations/supabase/client';
 import {
   MapPin,
   Plus,
   Trash2,
   MessageSquare,
-  Clock,
-  Bell,
   BellOff,
   UserPlus,
   Shield,
@@ -27,19 +24,11 @@ import {
   CheckCircle2,
   ExternalLink,
   AlertCircle,
-  Sparkles,
   Zap,
   MessageCircle,
-  Key,
-  EyeOff,
-  Eye,
-  Settings2,
-  Info,
   Mail,
   Send,
 } from 'lucide-react';
-import { format, subDays } from 'date-fns';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { SenderNameField, senderNameOk } from '../components/settings/SenderNameField';
 import { propertyNameProblem } from '../lib/hostWording';
 import { TabNav } from '../components/ui/TabNav';
@@ -104,12 +93,10 @@ function SettingsGroup({ title, note, children }: { title: string; note: string;
 }
 
 export default function SettingsPage() {
-  const { session, role } = useAuth();
+  const { session } = useAuth();
   const {
     locations,
     orders,
-    customers,
-    reviewRequests,
     feedbacks,
     activeLocationId,
     setActiveLocationId,

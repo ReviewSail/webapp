@@ -132,7 +132,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         competing for attention with the things an operator actually opens each
         morning — while keeping it in the same place every time they need it.
       */}
-      {/* isAdmin, not !isStaff. Both read the same today because role is always
+      {/* isAdmin, not role !== 'staff'. Both read the same today because role is always
           resolved to 'admin' or 'staff' before an authed screen renders — but
           the two forms disagree on a null role, and this one errs toward hiding
           a door rather than showing one that might not open. Staff reach

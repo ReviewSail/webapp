@@ -75,8 +75,7 @@ src/
 │       ├── PrivateFeedbackInbox.tsx
 │       ├── GuestDetailPanel.tsx
 │       ├── TrialBanner.tsx
-│       ├── OnboardingWizard.tsx
-│       └── TeamRecognitionCard.tsx
+│       └── OnboardingWizard.tsx
 supabase/functions/
 ├── process-reviews/index.ts         # Hourly cron: send invites & reminders & mid-stay
 ├── create-checkout-session/index.ts # Stripe checkout (or mock)
