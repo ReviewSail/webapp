@@ -6,7 +6,6 @@ import { GuestDetailPanel } from './GuestDetailPanel';
 import { GuestStatusPill } from '../ui/GuestStatusPill';
 import { guestDisplayName, guestStatus } from '../../lib/guestStatus';
 import { EmptyState } from '../ui/EmptyState';
-import { format } from 'date-fns';
 import { useToast } from '../ui/Toast';
 
 interface RecentRequestsTableProps {

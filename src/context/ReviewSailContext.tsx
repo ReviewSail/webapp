@@ -100,18 +100,6 @@ export type ReviewRequest = {
 };
 
 /**
- * Was an invite actually delivered to this guest?
- *
- * QR submissions land as 'clicked' or 'private_feedback' with no send behind
- * them, so counting them in the funnel reported invites that were never sent
- * and drove the click rate toward 100% for any property that leans on posters.
- * The funnel measures outbound messaging; QR belongs in the feedback totals,
- * which key off guest_feedback rather than review_requests.
- */
-export const isOutboundRequest = (request: Pick<ReviewRequest, 'origin'>): boolean =>
-  request.origin !== 'qr';
-
-/**
  * Can this request be sent again?
  *
  * Only where the guest has not yet answered. Every other status is either the

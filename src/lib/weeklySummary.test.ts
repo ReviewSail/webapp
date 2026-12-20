@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { calculateMetrics, reportingKey, reportingPeriod, totalMetrics } from '../../supabase/functions/weekly-summary/summary';
 import { createSummaryHandler, fetchAllPages } from '../../supabase/functions/weekly-summary/handler';
 import type { SummaryDatabase } from '../../supabase/functions/weekly-summary/handler';
-import type { Feedback, Invitation, Midstay } from '../../supabase/functions/weekly-summary/summary';
+import type { Feedback, Invitation } from '../../supabase/functions/weekly-summary/summary';
 
 const now = new Date('2026-09-24T12:00:00Z');
 const property = { id: 'house', account_id: 'a', name: 'Gransäng Loft House', timezone: 'Europe/Stockholm' };

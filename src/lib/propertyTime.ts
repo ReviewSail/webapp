@@ -24,8 +24,6 @@ export const COUNTRIES: { code: string; name: string }[] = Object.keys(COUNTRY_Z
   .map(code => ({ code, name: regionNames?.of(code) || code }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-export const countryName = (code: string): string => regionNames?.of(code) || code;
-
 let zoneCountry: Map<string, string> | null = null;
 /** The country a zone belongs to, under any of its names; null for UTC and unknown zones. */
 export function countryOfZone(zone: string): string | null {

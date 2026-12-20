@@ -5,8 +5,7 @@ import type { ReactNode } from 'react';
  * Wrapper for tests that render real components rather than mocking
  * `useReviewSail`.
  *
- * Anything using `useQuery` — `ReviewSailProvider`, `TeamSettings`,
- * `TeamRecognitionCard` — throws "No QueryClient set" without a provider above
+ * Anything using `useQuery` — `ReviewSailProvider`, `TeamSettings` — throws "No QueryClient set" without a provider above
  * it. The existing suites mock the context instead and don't need this; it is
  * here so the next test that renders the real tree doesn't have to work that
  * out from the error message.

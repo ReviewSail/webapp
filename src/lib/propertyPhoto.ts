@@ -3,7 +3,6 @@ import { supabase } from '../integrations/supabase/client';
 /** One public photo per property; the database keeps only its path. */
 const BUCKET = 'property-photos';
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
-export const PHOTO_ACCEPT = ACCEPTED.join(',');
 
 const RATIO = 3 / 2;
 const MAX_WIDTH = 1600;

@@ -34,37 +34,8 @@ export const timezoneCity = (timezone: string): string => timezone.split('/').po
 
 export const friendlySendHour = (hour: number): string => `${hour % 12 || 12}${hour < 12 ? ' am' : ' pm'}`;
 
-/** The hour 0-23 in `timeZone` at the given instant. */
-export const hourInZone = (timeZone: string, at: Date = new Date()): number => {
-  try {
-    const hour = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hour: 'numeric',
-      hour12: false,
-    }).format(at);
-    return Number(hour) % 24;
-  } catch {
-    return at.getUTCHours();
-  }
-};
-
 /** "10:00" rendered for the picker label. */
 export const formatHourInZone = (hour: number): string => `${String(hour).padStart(2, '0')}:00`;
-
-/** What the local send time corresponds to right now in the viewer's own zone. */
-export const describeSendTime = (timeZone: string, hour: number): string => {
-  try {
-    const now = new Date();
-    const probe = new Date(Date.UTC(
-      now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12, 0, 0,
-    ));
-    const offsetAtNoon = hourInZone(timeZone, probe) - 12;
-    const utcHour = (((hour - offsetAtNoon) % 24) + 24) % 24;
-    return `${formatHourInZone(hour)} in ${timeZone.replace(/_/g, ' ')} (${formatHourInZone(utcHour)} UTC)`;
-  } catch {
-    return formatHourInZone(hour);
-  }
-};
 
 /** Keep malformed legacy timezone values from crashing overview date rendering. */
 export const safeTimezone = (timezone?: string): string => {
