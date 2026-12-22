@@ -85,11 +85,22 @@ The sibling project learned this the expensive way: it stripped a 4 kB column
 off two pollers, left the row limit and the interval untouched, and went on
 re-sending an identical payload on every tick.
 
-Nothing here polls on a timer today, and it should stay that way — the cache
-defaults below exist so screens re-read on navigation, not on a clock. If you
-ever do add a timer, make it answer "nothing changed" cheaply rather than
-resending the list, and measure the **compressed** size: responses are gzipped,
-so raw `octet_length` overstates egress by roughly 10x.
+Three checks run on a timer. They are the allowed exceptions, both to this and
+to the five-minute cache floor in rule 3. All stop while the tab is hidden.
+
+| Check | Where | How often | Cache |
+|---|---|---|---|
+| New feedback (`useInboxFeed`) | Inbox, first page only | 30 s | none |
+| Owner alert status (`OwnerFeedbackAlerts`) | Settings, emails to you | 30 s | none |
+| Planned messages (`ComingUp`) | Dashboard | 10 min | 1 min |
+
+Do not add a fourth without the same three things: it stops when the tab is
+hidden, it has a small fixed limit, and it is cheap when nothing has changed.
+Measure the **compressed** size: responses are gzipped, so raw `octet_length`
+overstates egress by roughly 10x.
+
+Known gap: none of the three stops for a tab that is visible but abandoned. Add
+an idle cut-off the next time one of them is being changed.
 
 ### 3. All remote data goes through TanStack Query
 No `fetch` inside a bare `useEffect`. The defaults in `src/lib/queryClient.ts`
