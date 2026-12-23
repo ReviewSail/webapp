@@ -609,7 +609,104 @@
   @media (max-height: 900px) {
     @container (min-width: 900px) {
       .guest-phone { zoom: 0.86; }
+      .signup-side { --phone: 282px; }
     }
+  }
+
+  /* Beside sign-up: a guest's answer to the check-in, and the alert it puts on the host's phone. */
+  .signup {
+    container-type: inline-size;
+  }
+  .signup-side {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 28px;
+    padding: 40px 20px 48px;
+    background: #00306b;
+    color: #fff;
+  }
+  .signup-promise {
+    max-width: 440px;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .signup-scene {
+    max-width: 380px;
+  }
+  .signup-talk {
+    display: grid;
+    gap: 10px;
+  }
+  .signup-says {
+    border-radius: 18px 18px 18px 5px;
+    background: #fff;
+    color: #0b1b33;
+    padding: 12px 16px 14px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .signup-guest {
+    justify-self: end;
+    border-radius: 18px 18px 5px 18px;
+    background: #cfe5fa;
+  }
+  .signup-who {
+    margin-bottom: 2px;
+    color: #44566f;
+    font-size: 13px;
+  }
+  .signup-you {
+    margin: 22px 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  @container (min-width: 900px) {
+    .signup-side {
+      align-items: center;
+      justify-content: center;
+      gap: 36px;
+      padding: 40px 24px;
+    }
+    .signup-promise {
+      width: 100%;
+      max-width: calc(96px + var(--phone, 328px));
+      font-size: 30px;
+      text-wrap: balance;
+    }
+    .signup-scene {
+      position: relative;
+      max-width: none;
+      padding-left: 96px;
+    }
+    .signup-talk {
+      position: absolute;
+      z-index: 5;
+      top: 35%;
+      left: 0;
+      width: 232px;
+    }
+    .signup-says {
+      padding: 11px 14px 13px;
+      font-size: 15px;
+      box-shadow: 0 12px 28px -10px rgb(2 14 34 / 0.55);
+    }
+    .signup-you {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  @container (min-width: 1240px) {
+    .signup-promise { max-width: calc(170px + var(--phone, 328px)); font-size: 36px; }
+    .signup-scene { padding-left: 170px; }
+    .signup-talk { width: 262px; }
+    .signup-says { font-size: 16px; }
   }
 
   /* Figures that change in place — metrics, counts, table columns — so digits

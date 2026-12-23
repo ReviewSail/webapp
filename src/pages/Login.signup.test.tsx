@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Login from './Login';
+import { composeOwnerAlert } from '../../supabase/functions/owner-feedback-alerts/alertEmail';
 
 const auth = vi.hoisted(() => ({ signUp: vi.fn(), resend: vi.fn() }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ session: null, loading: false }) }));
@@ -32,6 +33,11 @@ it('says what it costs and what is agreed to, before asking for anything', () =>
   expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', 'https://reviewsail.com/terms');
   expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', 'https://reviewsail.com/privacy');
   expect(screen.getByText('Hi Anna! How was your first night? Need anything? Ask your host.')).toBeVisible();
+  // What happens next: the guest answers, and the host's phone shows ReviewSail's own alert.
+  const example = screen.getByRole('figure', { name: 'Example of a guest asking for help' });
+  expect(within(example).getByText('The heating won’t turn on.')).toBeVisible();
+  const alert = composeOwnerAlert({ property: 'Lake House', inboxUrl: 'https://app.invalid/inbox', issueId: 'example' });
+  expect(within(example).getByText(alert.subject)).toBeVisible();
   expect(screen.queryByText('Sign-in form')).not.toBeInTheDocument();
 });
 it.each([['', redirect], ['?next=inbox', redirect + '?next=inbox'], ['?next=https://evil.invalid', redirect]])(

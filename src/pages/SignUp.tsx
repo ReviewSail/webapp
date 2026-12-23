@@ -3,11 +3,15 @@ import { Link } from 'react-router-dom';
 import { MailCheck } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { SailMark } from '../components/brand/SailMark';
+import { LockScreen } from '../components/dashboard/GuestPhone';
 import { Button } from '../components/ui/Button';
 import { PLAN_PRICE_MONTHLY, TRIAL_DAYS } from '../lib/plan';
 import { cn } from '../lib/utils';
+import { composeOwnerAlert } from '../../supabase/functions/owner-feedback-alerts/alertEmail';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The alert email's own words, so this example can't drift from the real one. */
+const ALERT = composeOwnerAlert({ property: '', inboxUrl: '', issueId: 'example' }).subject;
 type AuthProblem = { code?: string; message: string };
 
 /** Supabase's own words only where they tell the host what to do. */
@@ -82,12 +86,12 @@ export function SignUp({ emailRedirectTo, onSignIn }: { emailRedirectTo: string;
     ? <p id={`signup-${field}-error`} className={cn(alert, 'mt-1.5')}>{problems[field]}</p> : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-card text-ink lg:flex-row">
+    <div className="signup flex min-h-screen flex-col bg-card text-ink min-[900px]:flex-row">
       <main className="flex min-w-0 flex-1 flex-col gap-10 px-5 py-8 sm:px-8 sm:py-9">
         <p className="flex items-center gap-2.5 text-lg font-bold tracking-[-0.02em] text-brand-900 dark:text-ink">
           <SailMark variant="container" className="h-7 w-7 shrink-0" /><span>ReviewSail</span>
         </p>
-        <div className="mx-auto w-full max-w-[420px] lg:my-auto">
+        <div className="mx-auto w-full max-w-[420px] min-[900px]:my-auto">
           {sentTo ? <div className="space-y-5">
             <MailCheck className="h-10 w-10 text-brand-700" strokeWidth={1.6} aria-hidden="true" />
             <div>
@@ -131,13 +135,24 @@ export function SignUp({ emailRedirectTo, onSignIn }: { emailRedirectTo: string;
           </div>
         </div>
       </main>
-      <aside className="flex flex-1 flex-col justify-center gap-7 bg-[#00306b] px-5 py-10 text-white sm:px-10 sm:py-14 lg:px-14">
-        <p className="max-w-[440px] text-[26px] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[32px]">Hear about problems while guests are still there</p>
-        <div className="max-w-[380px] rounded-2xl bg-white p-[22px] text-[#0b1b33]">
-          <p className="text-sm text-[#4a5c77]">Example message to a guest</p>
-          {/* The check-in text's own words (process-reviews/textRules). */}
-          <p className="mt-2.5 text-[17px] leading-normal">Hi Anna! How was your first night? Need anything? Ask your host.</p>
-        </div>
+      <aside className="signup-side">
+        <p className="signup-promise">Hear about problems while guests are still there</p>
+        {/* A guest answers the check-in, and the host's phone shows it. */}
+        <figure className="signup-scene" aria-label="Example of a guest asking for help">
+          <div className="signup-talk">
+            <div className="signup-says">
+              <p className="signup-who">Your guest gets</p>
+              {/* The check-in text's own words (process-reviews/textRules). */}
+              <p>Hi Anna! How was your first night? Need anything? Ask your host.</p>
+            </div>
+            <div className="signup-says signup-guest">
+              <p className="signup-who">Anna writes</p>
+              <p>The heating won’t turn on.</p>
+            </div>
+          </div>
+          <p className="signup-you">You get</p>
+          <LockScreen place="ReviewSail" messages={[{ when: 'now', what: ALERT, detail: 'Open the report to see what’s wrong.' }]} />
+        </figure>
       </aside>
     </div>
   );
