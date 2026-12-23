@@ -11,10 +11,8 @@ export const BUTTON_LABEL = 'Tell us about your stay';
 export const EMAIL_WORDING =
   "Hi {firstName}, thanks for staying at {locationName}! If you have a moment, we'd love to hear how it went: {reviewLink}";
 const LINK_SLOT = '{reviewLink}';
-// The reviewsail.com button blues. Mail apps without gradients get the solid one.
-const BUTTON_COLOURS = 'background-color:#0071c2;'
-  + 'background-image:linear-gradient(105deg,#65baf2 0%,#0071c2 65%,#004aa4 100%);'
-  + 'text-shadow:0 1px 2px rgba(0,40,100,0.35)';
+// The app's flat main-button blue (brand-600), as on the pages these buttons open.
+const BUTTON_COLOUR = 'background-color:#0071c2';
 
 type InviteEmail = {
   template: string;
@@ -49,7 +47,7 @@ const photoBlock = (locationName: string, url?: string): string => url
   : '';
 
 const buttonBlock = (url: string, label: string): string =>
-  `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;${BUTTON_COLOURS};color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:10px">${label}</a></p>`;
+  `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;${BUTTON_COLOUR};color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:10px">${label}</a></p>`;
 
 const footerLink = (url: string, label: string): string =>
   `<a href="${escapeHtml(url)}" style="color:#6b7280;text-decoration:underline">${label}</a>`;

@@ -363,11 +363,10 @@
     align-self: flex-start;
     padding: 12px 20px;
     border-radius: 9px;
-    background: linear-gradient(105deg, #65baf2 0%, #0071c2 65%, #004aa4 100%);
+    background: #0071c2;
     color: #fff;
     font-size: 14px;
     font-weight: 600;
-    text-shadow: 0 1px 2px rgb(0 40 100 / 0.35);
   }
   .gp-page {
     text-align: center;
