@@ -16,12 +16,18 @@ import { GettingStarted } from '../components/dashboard/GettingStarted';
 import { gettingStarted } from '../lib/gettingStarted';
 import { limitNotice } from '../lib/sendingLimits';
 import { SUPPORT_EMAIL } from '../lib/support';
+import { isFirstSetup } from '../lib/setupFocus';
 import { billingView, trialEndingSoon, whenDaysLeft } from '../lib/billingView';
+
+// Stripe tells ReviewSail about a new plan separately, often a few seconds
+// after the host is back. Ask every 3 seconds for half a minute, then stop.
+const PLAN_CHECKS = 10;
+const PLAN_CHECK_MS = 3_000;
 
 export default function Dashboard() {
   const { role } = useAuth();
-  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, cardOnFile, sendingLimits, messageEvents, loading, dashboardLoading, dashboardError, refreshData } = useReviewSail();
-  const [searchParams] = useSearchParams();
+  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, cardOnFile, sendingLimits, messageEvents, loading, dashboardLoading, dashboardError, refreshData, refreshPlan } = useReviewSail();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -41,6 +47,17 @@ export default function Dashboard() {
     locationId: activeLoc.id, timezone: activeLoc.timezone || 'UTC', orders, requests: reviewRequests,
     events: messageEvents, feedbacks, customers, enableEmail: activeLoc.enableEmail, enableSms: activeLoc.enableSms, now,
   }) : null, [activeLoc, orders, reviewRequests, messageEvents, feedbacks, customers, now]);
+  const backFromCheckout = admin && searchParams.get('checkout_success') === 'true';
+  const [planChecks, setPlanChecks] = useState(0);
+  const confirmingPlan = backFromCheckout && !paid && planChecks < PLAN_CHECKS;
+  useEffect(() => {
+    if (!confirmingPlan || busy) return;
+    const timer = window.setTimeout(() => {
+      void refreshPlan().catch(() => { /* The next check tries again. */ }).finally(() => setPlanChecks(count => count + 1));
+    }, PLAN_CHECK_MS);
+    return () => window.clearTimeout(timer);
+  }, [confirmingPlan, busy, planChecks, refreshPlan]);
+  const dismissCheckout = () => setSearchParams(params => { params.delete('checkout_success'); return params; }, { replace: true });
   const retry = async () => {
     setRefreshing(true);
     try { await refreshData(); } finally { setRefreshing(false); }
@@ -75,14 +92,23 @@ export default function Dashboard() {
     ...(trialEnds ? [{ title: `Your free trial ends ${trialEnds}`, description: 'Add a card so guests keep getting their messages.', href: '/settings?tab=billing', action: 'Add a card' }] : []),
   ];
   // One short line: is sending on, and when do messages go.
-  const status = !ready ? 'Finish setup to get your property ready.'
-    : !channelsEnabled ? 'Sending paused · Email and text messages are off'
+  const status = !channelsEnabled ? 'Sending paused · Email and text messages are off'
+    : confirmingPlan ? 'Sending starts once your plan is confirmed'
     : admin && !paid ? 'Sending paused · Needs an active plan'
     : `${admin ? 'Sending on' : 'Sending set up'} · from ${friendlySendHour(activeLoc.preferredSendHour ?? 10)}, ${timezoneCity(activeLoc.timezone || 'UTC')} time`;
+  // Staff can't do setup, and a host adding a property has met ReviewSail already.
+  const title = ready || !admin ? 'Overview' : isFirstSetup(locations) ? 'Welcome to ReviewSail' : 'Set up your new property';
+  const description = ready ? status : admin ? 'Five short steps, about 5 minutes.' : undefined;
   return (
     <div className="space-y-6 sm:space-y-7">
-      <PageHeader title={ready ? 'Overview' : 'Welcome to ReviewSail'} description={ready ? status : 'Five short steps, about 5 minutes.'} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
+      <PageHeader title={title} description={description} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
       {searchParams.get('access_denied') === 'true' && <Notice tone="caution" title="Access restricted">Ask an administrator for access to that area.</Notice>}
+
+      {backFromCheckout && <div role="status">
+        {paid ? <Notice tone="positive" title={subscriptionStatus === 'trialing' ? 'Your free trial has started' : 'Your plan is on'} onDismiss={dismissCheckout}>You can see the details in Settings, under Billing.</Notice>
+          : confirmingPlan ? <Notice title="Confirming your plan…">This can take a minute.</Notice>
+          : <Notice tone="caution" title="We can’t see your plan yet" action={<Button size="sm" variant="secondary" onClick={() => setPlanChecks(0)}>Check again</Button>}>If it still isn’t here in a few minutes, email {SUPPORT_EMAIL}.</Notice>}
+      </div>}
 
       {attention.length > 0 ? <section className="rounded-xl border border-line bg-card px-5 sm:px-6" aria-labelledby="attention-heading">
         <h2 id="attention-heading" className="pt-5 text-lg font-semibold tracking-tight">Needs your attention</h2>

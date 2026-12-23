@@ -25,10 +25,14 @@ export const chosenChannelManager = ({ route, manager, otherName }: BookingsChoi
  * then gets. The finer points live where they matter: what a booking needs on
  * the add-booking screens, the Booking.com step in Getting started.
  */
-export function BookingsStep({ choice, onChange, checkin, googleReminder, inputClass, takesAirbnb = true }: {
+export function BookingsStep({ choice, onChange, checkin, googleReminder, inputClass, takesAirbnb = true, airbnbOnly = false, problemAlerts }: {
   choice: BookingsChoice;
   /** Whether the host takes Airbnb guests (lib/bookingSites); unanswered counts as yes. */
   takesAirbnb?: boolean;
+  /** Every guest books on Airbnb, so none of them is messaged. */
+  airbnbOnly?: boolean;
+  /** Whether this host gets an email about problems and 1–3 stars; nothing else is emailed. */
+  problemAlerts: boolean;
   onChange: (choice: BookingsChoice) => void;
   /** What the guest gets during the stay, as checkinSummary words it; null when check-ins are off. */
   checkin: string | null;
@@ -46,7 +50,8 @@ export function BookingsStep({ choice, onChange, checkin, googleReminder, inputC
     ...(checkin ? [['During the stay', checkin]] : []),
     ['After checkout', '“How was your stay?”'],
     googleReminder ? ['Next morning', 'One Google review reminder'] : ['3 days later', 'One reminder, if they haven’t replied'],
-    ['When they write', 'You get an email'],
+    ['When they write', 'You see it in Guest feedback'],
+    ...(problemAlerts ? [['If it’s a problem', 'You get an email too']] : []),
   ];
   return (
     <>
@@ -70,7 +75,8 @@ export function BookingsStep({ choice, onChange, checkin, googleReminder, inputC
         </div>}
         <p className="text-sm text-ink-muted">Connecting it is coming soon, and we’ll tell you when yours is ready. Until then, add bookings yourself.</p>
       </div>}
-      <section aria-labelledby="bookings-guest-gets" className="rounded-lg bg-canvas p-4 text-sm">
+      {airbnbOnly ? <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink">ReviewSail sends no messages to Airbnb guests, so none of yours get one. The help code you print for the property still works for them.</p>
+      : <section aria-labelledby="bookings-guest-gets" className="rounded-lg bg-canvas p-4 text-sm">
         <h3 id="bookings-guest-gets" className="font-semibold text-ink">What each guest gets</h3>
         <dl className="mt-3 grid grid-cols-[8.5rem_1fr] gap-x-4 gap-y-2">
           {timeline.map(([when, what]) => <div key={when} className="contents">
@@ -78,7 +84,7 @@ export function BookingsStep({ choice, onChange, checkin, googleReminder, inputC
           </div>)}
         </dl>
         {takesAirbnb && <p className="mt-3 text-xs text-ink-muted">{AIRBNB_KEPT}</p>}
-      </section>
+      </section>}
     </>
   );
 }

@@ -12,7 +12,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ role: mock.role,
 const property: Location = { id: 'a', name: 'Main Location', timezone: 'America/Los_Angeles', googlePlaceUrl: '', onboardingComplete: false, preferredSendHour: 10, enableEmail: true, enableSms: false, midstayEnabled: false, midstayDay: 2, recoveryEmail: '' };
 function Path() { return <output>{useLocation().pathname}</output>; }
 const content = () => <MemoryRouter initialEntries={['/dashboard']}><OnboardingWizard /><Path /></MemoryRouter>;
-beforeEach(() => { localStorage.clear(); mock.role = 'admin'; mock.state = { activeLocationId: 'a', locations: [{ ...property }], subscriptionStatus: 'active' }; mock.subscribe.mockReset().mockResolvedValue({ success: true, url: 'https://checkout.example/session' }); mock.leave.mockReset(); mock.update.mockReset().mockResolvedValue(undefined); mock.complete.mockReset().mockResolvedValue(undefined); mock.sendTest.mockReset().mockResolvedValue({ success: true }); mock.rpc.mockReset().mockImplementation(async (_name: string, args: { p_enabled: boolean; p_account_id: string }) => ({ data: { enabled: args.p_enabled, accountId: args.p_account_id }, error: null })); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); mock.role = 'admin'; mock.state = { activeLocationId: 'a', locations: [{ ...property }], subscriptionStatus: 'active' }; mock.subscribe.mockReset().mockResolvedValue({ success: true, url: 'https://checkout.example/session' }); mock.leave.mockReset(); mock.update.mockReset().mockResolvedValue(undefined); mock.complete.mockReset().mockResolvedValue(undefined); mock.sendTest.mockReset().mockResolvedValue({ success: true }); mock.rpc.mockReset().mockImplementation(async (_name: string, args: { p_enabled: boolean; p_account_id: string }) => ({ data: { enabled: args.p_enabled, accountId: args.p_account_id }, error: null })); });
 const atStep = (step: string) => { mock.state.locations[0] = { ...property, name: 'Harbour Inn', googlePlaceUrl: 'https://g.page/r/example/review' }; localStorage.setItem('reviewsail:setup:v1:a', step); };
 const atTryIt = () => atStep('4');
 const atBookings = () => atStep('5');
@@ -42,14 +42,14 @@ describe('property setup', () => {
     mock.state.locations[0].name = 'Harbour Inn'; render(content());
     fireEvent.change(screen.getByLabelText('Google review link (optional)'), { target: { value: 'not a link' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('valid Google review link');
+    expect(await screen.findByRole('alert')).toHaveTextContent('That doesn\'t look like a link. Paste the full URL, starting with https://');
     expect(mock.update).not.toHaveBeenCalled();
   });
   it('refuses another site’s link, and says what to paste', async () => {
     mock.state.locations[0].name = 'Harbour Inn'; render(content());
     fireEvent.change(screen.getByLabelText('Google review link (optional)'), { target: { value: 'https://evil.example/google.com/maps' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('valid Google review link');
+    expect(await screen.findByRole('alert')).toHaveTextContent('That isn\'t a Google link. Paste your Google review link or Place ID.');
     expect(mock.update).not.toHaveBeenCalled();
   });
   it('refuses a property name with a web address in it, beside the name', async () => {
@@ -130,7 +130,8 @@ describe('property setup', () => {
     const gets = screen.getByRole('region', { name: 'What each guest gets' });
     expect(gets).toHaveTextContent('After checkout“How was your stay?”');
     expect(gets).toHaveTextContent('3 days laterOne reminder, if they haven’t replied');
-    expect(gets).toHaveTextContent('When they writeYou get an email');
+    expect(gets).toHaveTextContent('When they writeYou see it in Guest feedback');
+    expect(gets).toHaveTextContent('If it’s a problemYou get an email too');
     // Check-ins are off for this property, so they aren't promised.
     expect(gets).not.toHaveTextContent('During the stay');
     expect(gets).toHaveTextContent('Airbnb stays are kept for your records, not messaged.');
@@ -215,7 +216,7 @@ describe('property setup', () => {
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
     fireEvent.change(screen.getByLabelText('Country'), { target: { value: 'ES' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    await waitFor(() => expect(document.getElementById('setup-error')).toHaveTextContent('Choose the time zone the property is in.'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Choose the time zone the property is in.'));
     expect(mock.update).not.toHaveBeenCalled();
   });
   it('asks only what step 1 needs: no arrival time, and the contact email filled in', async () => {
@@ -399,6 +400,183 @@ describe('problem alerts for a new host', () => {
     expect(box()).not.toBeInTheDocument();
     saveFirstStep();
     await screen.findByRole('heading', { name: 'Your guest links' });
-    expect(mock.rpc).not.toHaveBeenCalled();
+    expect(mock.rpc).not.toHaveBeenCalledWith('set_owner_alert_preference_v1', expect.anything());
+  });
+
+  // A saved contact email means step 1 was saved, and the choice with it.
+  const comesBack = (enabled: boolean) => {
+    mock.state.locations[0] = { ...property, name: 'Harbour Inn', recoveryEmail: 'host@example.com' };
+    localStorage.setItem('reviewsail:setup:v1:a', '1');
+    const save = mock.rpc.getMockImplementation()!;
+    mock.rpc.mockImplementation(async (name: string, args: any) => name === 'get_owner_alert_status_v1'
+      ? { data: { version: 'v1', data: { accountId: 'acct-1', email: 'owner@example.com', enabled, worker: null, attentionCount: 0, recent: [] } }, error: null }
+      : save(name, args));
+  };
+
+  it('stay off for a host who turned them off and comes back to step 1', async () => {
+    comesBack(false); render(content());
+    await waitFor(() => expect(box()).toBeInTheDocument());
+    expect(box()).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await screen.findByRole('heading', { name: 'Your guest links' });
+    expect(mock.rpc).not.toHaveBeenCalledWith('set_owner_alert_preference_v1', expect.objectContaining({ p_enabled: true }));
+  });
+
+  it('show as on for a returning host who left them on', async () => {
+    comesBack(true); render(content());
+    await waitFor(() => expect(box()).toBeChecked());
+  });
+
+  it('are left alone when the saved choice can’t be read', async () => {
+    comesBack(false); mock.rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    render(content());
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await screen.findByRole('heading', { name: 'Your guest links' });
+    expect(box()).not.toBeInTheDocument();
+    expect(mock.rpc).not.toHaveBeenCalledWith('set_owner_alert_preference_v1', expect.anything());
+  });
+
+  it('aren’t promised on the last step when the host turned them off', async () => {
+    comesBack(false); localStorage.setItem('reviewsail:setup:v1:a', '5'); render(content());
+    await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith('get_owner_alert_status_v1', expect.anything()));
+    const gets = screen.getByRole('region', { name: 'What each guest gets' });
+    expect(gets).toHaveTextContent('When they writeYou see it in Guest feedback');
+    expect(gets).not.toHaveTextContent('You get an email');
+  });
+});
+
+describe('leaving setup and coming back', () => {
+  it('keeps what was typed but not saved', () => {
+    const view = render(content());
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    fireEvent.change(screen.getByLabelText('Your contact email'), { target: { value: 'host@example.com' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Direct/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Email me when a guest/ }));
+    view.unmount(); render(content());
+    expect(screen.getByLabelText('Property name')).toHaveValue('Harbour Inn');
+    expect(screen.getByLabelText('Your contact email')).toHaveValue('host@example.com');
+    expect(screen.getByRole('checkbox', { name: /Direct/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Email me when a guest/ })).not.toBeChecked();
+  });
+  it('keeps a booking site unticked when the host cleared it', () => {
+    mock.state.locations[0].bookingSites = ['direct'];
+    const view = render(content());
+    fireEvent.click(screen.getByRole('checkbox', { name: /Direct/ }));
+    view.unmount(); render(content());
+    expect(screen.getByRole('checkbox', { name: /Direct/ })).not.toBeChecked();
+  });
+  it('keeps the alerts choice when saving it failed', async () => {
+    mock.rpc.mockResolvedValueOnce({ data: null, error: { message: 'offline' } });
+    const view = render(content());
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await screen.findByRole('alert');
+    // The property itself was saved before the alerts call failed.
+    Object.assign(mock.state.locations[0], { name: 'Harbour Inn', recoveryEmail: 'owner@example.com' });
+    view.rerender(content()); view.unmount(); localStorage.setItem('reviewsail:setup:v1:a', '1'); render(content());
+    expect(screen.getByRole('checkbox', { name: /Email me when a guest/ })).toBeChecked();
+  });
+  it('drops the unsaved copy when the property was changed somewhere else', () => {
+    const view = render(content());
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Old idea' } });
+    view.unmount();
+    mock.state.locations[0].name = 'Renamed in Settings'; localStorage.setItem('reviewsail:setup:v1:a', '1');
+    render(content());
+    expect(screen.getByLabelText('Property name')).toHaveValue('Renamed in Settings');
+  });
+  it('doesn’t hide a change made somewhere else while setup was open', () => {
+    const view = render(content());
+    mock.state.locations = [{ ...property, name: 'Harbour Inn', recoveryEmail: 'host@example.com', bookingSites: ['airbnb'] }];
+    view.rerender(content()); view.unmount();
+    localStorage.setItem('reviewsail:setup:v1:a', '1'); render(content());
+    expect(screen.getByRole('checkbox', { name: /Airbnb/ })).toBeChecked();
+    expect(screen.getByLabelText('Your contact email')).toHaveValue('host@example.com');
+  });
+  it('keeps typing on a later step after its own saves', async () => {
+    mock.update.mockImplementation(async (_id: string, changes: Partial<Location>) => { mock.state.locations = [{ ...mock.state.locations[0], ...changes }]; });
+    const view = render(content());
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    fireEvent.change(await screen.findByLabelText('Google review link (optional)'), { target: { value: 'https://g.page/r/half' } });
+    view.unmount(); render(content());
+    expect(screen.getByLabelText('Google review link (optional)')).toHaveValue('https://g.page/r/half');
+  });
+  it('never shows one property’s unsaved text on another', () => {
+    const view = render(content());
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    view.unmount();
+    mock.state = { ...mock.state, activeLocationId: 'b', locations: [{ ...property, id: 'b' }] };
+    render(content());
+    expect(screen.getByLabelText('Property name')).toHaveValue('');
+  });
+  it('leaves no copy behind once setup is finished', async () => {
+    atBookings(); render(content());
+    fireEvent.click(screen.getByLabelText('I use a channel manager'));
+    fireEvent.click(screen.getByRole('button', { name: 'I’ll do it later' }));
+    await waitFor(() => expect(mock.complete).toHaveBeenCalled());
+    await waitFor(() => expect(sessionStorage).toHaveLength(0));
+  });
+});
+
+describe('what a refused step says', () => {
+  const next = () => fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+
+  it('points out everything missing at once, starting at the first', async () => {
+    mock.state.locations[0].timezone = 'UTC'; render(content());
+    fireEvent.change(screen.getByLabelText('Your contact email'), { target: { value: '' } });
+    next();
+    expect(await screen.findAllByRole('alert')).toHaveLength(3);
+    expect(screen.getByLabelText('Property name')).toHaveFocus();
+    expect(screen.getByLabelText('Property name')).toHaveAccessibleDescription('Enter the property name your guests will recognise.');
+    expect(screen.getByLabelText('Country')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Your contact email')).toHaveAccessibleDescription(/Enter the email address guests can reach you at\./);
+    // Answering one leaves the others.
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(mock.update).not.toHaveBeenCalled();
+  });
+  it('refuses a contact email guests’ replies couldn’t reach', async () => {
+    render(content());
+    fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
+    const email = screen.getByLabelText('Your contact email');
+    fireEvent.change(email, { target: { value: 'host@home' } });
+    next();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check this email address. It should look like you@example.com.');
+    expect(email).toHaveFocus();
+    expect(mock.update).not.toHaveBeenCalled();
+  });
+  it('says what is wrong with a Google link once', async () => {
+    mock.state.locations[0].name = 'Harbour Inn'; render(content());
+    fireEvent.change(screen.getByLabelText('Google review link (optional)'), { target: { value: 'hello' } });
+    next();
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getAllByText(/doesn't look like a link|valid Google review link/)).toHaveLength(1);
+  });
+});
+
+describe('the Google review link', () => {
+  it('is removed when the host clears a saved one', async () => {
+    atStep('2'); render(content());
+    fireEvent.change(screen.getByLabelText('Google review link (optional)'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await screen.findByRole('heading', { name: 'Check in with guests during their stay' });
+    expect(mock.update).toHaveBeenCalledWith('a', { googlePlaceUrl: '' });
+  });
+});
+
+describe('a host whose guests all book on Airbnb', () => {
+  it('is promised no messages and offered no trial for them', () => {
+    atBookings(); mock.state.subscriptionStatus = 'inactive'; mock.state.locations[0].bookingSites = ['airbnb'];
+    render(content());
+    expect(screen.queryByRole('region', { name: 'What each guest gets' })).not.toBeInTheDocument();
+    expect(screen.queryByText('“How was your stay?”')).not.toBeInTheDocument();
+    expect(screen.getByText('ReviewSail sends no messages to Airbnb guests, so none of yours get one. The help code you print for the property still works for them.')).toBeVisible();
+    expect(screen.queryByText(/free trial/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ReviewSail does the rest/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add my first booking' })).toBeVisible();
+  });
+  it.each(['3', '4'])('is told on step %s that Airbnb guests don’t get it', step => {
+    atStep(step); mock.state.locations[0].bookingSites = ['airbnb']; render(content());
+    expect(screen.getByText(/^Airbnb guests don’t get th/)).toBeVisible();
   });
 });
