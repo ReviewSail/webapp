@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ExternalLink, Info, X } from 'lucide-react';
+import { ChoiceCard } from '../dashboard/ChoiceCard';
 
 /**
  * How an owner gets the link that opens Google's review box. Two routes: one
@@ -59,16 +60,36 @@ const ReviewLinkSteps = () => (
   </>
 );
 
-/** The same two routes in setup's narrow column, the less common one folded away. */
-export const FindReviewLink = () => (
-  <section aria-label="How to find it" className="rounded-xl border border-line bg-card p-4 text-[15px] leading-relaxed">
-    <ManagedRoute />
-    <details className="mt-3 border-t border-line pt-3">
-      <summary className="cursor-pointer font-semibold text-brand-700 pointer-coarse:py-2.5">I don’t manage it on Google</summary>
-      <div className="mt-3"><PlaceIdRoute /></div>
-    </details>
-  </section>
-);
+export type LinkRoute = 'managed' | 'place';
+
+/** Setup's version: one question, then only that answer's steps, ending at the box below. */
+export function FindReviewLink({ route, onChoose }: { route: LinkRoute | null; onChoose: (route: LinkRoute) => void }) {
+  const open = 'my-1 inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-brand-700 bg-card px-4 text-[15px] font-semibold text-brand-700 hover:bg-brand-50';
+  const opener = (href: string, words: string) => <a href={href} target="_blank" rel="noopener noreferrer" className={open}>{words}<ExternalLink className="h-4 w-4" aria-hidden="true" /></a>;
+  return (
+    <div>
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-semibold text-ink">Do you manage this property on Google?</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ChoiceCard group="google-route" title="Yes" hint="I can sign in to its Google profile." checked={route === 'managed'} onChoose={() => onChoose('managed')} />
+          <ChoiceCard group="google-route" title="No, or not sure" hint="No Google sign-in needed." checked={route === 'place'} onChoose={() => onChoose('place')} />
+        </div>
+      </fieldset>
+      {route && <ol className="mt-4 list-decimal space-y-2 pl-5 [&>li]:pl-1.5 text-[15px] leading-relaxed text-ink marker:font-semibold">
+        {route === 'managed' ? <>
+          <li>{opener(BUSINESS_PROFILE_URL, 'Open Google Business Profile')}<span className="block text-ink-muted">Use a computer; this doesn’t work on a phone.</span></li>
+          <li>Choose “Read reviews”, “Get more reviews”, then “Copy”.</li>
+          <li>Paste the link below.</li>
+        </> : <>
+          <li>{opener(PLACE_ID_FINDER_URL, 'Open Google’s place finder')}</li>
+          <li>Search the map for your property and choose it.</li>
+          <li>Copy the code that starts with ChIJ and paste it below. We turn it into your link.</li>
+        </>}
+      </ol>}
+      {route === 'place' && <p className="mt-3 text-sm text-ink-muted">Can’t find it there? It isn’t on Google yet. Choose “Add it later”.</p>}
+    </div>
+  );
+}
 
 /**
  * The field's label with an (i) button. The steps open under the box (the

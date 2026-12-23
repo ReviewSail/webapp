@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import { ToastProvider } from '../components/ui/Toast';
@@ -50,10 +50,15 @@ describe('overview account states', () => {
   it('guides an administrator through getting started once setup is done', () => {
     fixture.state.locations[0].onboardingComplete = true;
     fixture.state.locations[0].googlePlaceUrl = 'https://g.page/r/example/review'; show();
-    expect(screen.getByRole('heading', { name: 'Getting started' })).toBeVisible();
-    expect(screen.getByText('2 of 7 done')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Email me a test' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Add guests' })).toHaveAttribute('href', '/import');
+    // Only what a first message needs is counted; the rest can wait.
+    const next = screen.getByRole('region', { name: 'Two steps until guests hear from you' });
+    expect(within(next).getByRole('link', { name: 'Add a booking' })).toHaveAttribute('href', '/import');
+    expect(within(next).getByRole('link', { name: 'Start trial' })).toBeVisible();
+    expect(within(next).queryByRole('button', { name: 'Email me a test' })).not.toBeInTheDocument();
+    const later = screen.getByRole('region', { name: 'When you have a minute' });
+    expect(within(later).getByRole('button', { name: 'Email me a test' })).toBeVisible();
+    // The panel says what is missing, so the line above doesn't.
+    expect(screen.queryByText(/Needs an active plan/)).not.toBeInTheDocument();
     // One place to subscribe: the list's last step, not a second prompt below it.
     expect(screen.getAllByText('Start your free trial')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Start trial' })).toHaveAttribute('href', '/settings?tab=billing');
@@ -64,6 +69,31 @@ describe('overview account states', () => {
     expect(screen.queryByRole('heading', { name: 'Needs your attention' })).not.toBeInTheDocument();
     expect(screen.queryByText('Start with your first guests')).not.toBeInTheDocument();
     expect(screen.queryByText('Your results')).not.toBeInTheDocument();
+  });
+  it('ticks off a step, and puts the panel away once guests hear from the host', () => {
+    fixture.state.locations[0].onboardingComplete = true; fixture.state.subscriptionStatus = 'trialing';
+    const view = show();
+    const next = screen.getByRole('region', { name: 'One step until guests hear from you' });
+    expect(within(next).getByText('Start your free trial')).toHaveTextContent('(done)');
+    expect(within(next).queryByRole('link', { name: 'Start trial' })).not.toBeInTheDocument();
+    view.unmount();
+    fixture.state.orders = [{ id: 'stay', locationId: 'a', customerId: 'guest', status: 'pending', checkoutDate: '2027-01-02' }];
+    show();
+    expect(screen.queryByRole('region', { name: /until guests hear from you/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'When you have a minute' })).toBeVisible();
+  });
+  it('promises a host with only Airbnb guests no messages, and sells them no plan', () => {
+    Object.assign(fixture.state.locations[0], { onboardingComplete: true, bookingSites: ['airbnb'] }); show();
+    const next = screen.getByRole('region', { name: 'One step left' });
+    expect(within(next).getByRole('link', { name: 'Add a booking' })).toBeVisible();
+    expect(screen.queryByText(/free trial|Start trial|Needs an active plan/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('figure', { name: 'What each guest gets, and when' })).not.toBeInTheDocument();
+  });
+  it('shows a new host what each guest will get', () => {
+    fixture.state.locations[0].onboardingComplete = true; show();
+    const messages = screen.getByRole('figure', { name: 'What each guest gets, and when' });
+    expect(within(messages).getByText('Checkout day')).toBeVisible();
+    expect(within(messages).getAllByText('Main Location').length).toBeGreaterThan(1);
   });
   it('says when the account has reached a sending limit, and nothing before that', () => {
     fixture.state.locations[0].onboardingComplete = true;
@@ -85,7 +115,7 @@ describe('overview account states', () => {
   });
   it('keeps the getting-started list from staff', () => {
     fixture.role = 'staff'; fixture.state.locations[0].onboardingComplete = true; show();
-    expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /until guests hear from you|When you have a minute/ })).not.toBeInTheDocument();
   });
   it('keeps unread guest feedback visible during unfinished setup', () => {
     fixture.state.feedbacks = [{ id: 'f', locationId: 'a', kind: 'recovery', isRead: false, createdAt: new Date().toISOString() }]; show();
@@ -274,7 +304,7 @@ describe('getting started, once everything is done', () => {
     fixture.state.subscriptionStatus = 'active';
     fixture.state.orders = [{ id: 'test', locationId: 'a', customerId: 'guest', status: 'completed', source: 'reviewsail_test' }, { id: 'stay', locationId: 'a', customerId: 'guest', status: 'completed', source: 'csv' }];
     show();
-    expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /until guests hear from you|When you have a minute/ })).not.toBeInTheDocument();
   });
 });
 
@@ -302,7 +332,7 @@ describe('the ready screen', () => {
     expect(screen.getByText('Your free trial has started. Add your next booking, and ReviewSail writes to that guest at the right time.')).toBeVisible();
     // Said once, and nothing else competes with the next step.
     expect(screen.queryByText('You can see the details in Settings, under Billing.')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /until guests hear from you/ })).not.toBeInTheDocument();
   });
   it('waits for the plan after checkout instead of saying there is none', () => {
     finished(); show('/dashboard?checkout_success=true');
@@ -342,7 +372,7 @@ describe('the ready screen', () => {
     finished('trialing'); const view = show();
     fireEvent.click(screen.getByRole('link', { name: 'Add my first booking' }));
     view.unmount(); show();
-    expect(screen.getByRole('heading', { name: 'Getting started' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'One step until guests hear from you' })).toBeVisible();
   });
 });
 
@@ -381,7 +411,8 @@ describe('coming back from checkout', () => {
     for (let i = 0; i < 40; i += 1) await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
     expect(fixture.refreshPlan).toHaveBeenCalledTimes(10);
     expect(screen.getByText('We can’t see your plan yet')).toBeVisible();
-    expect(screen.getByText(/Needs an active plan/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Start trial' })).toBeVisible();
+    expect(screen.queryByText(/Sending on/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(screen.getByText('Confirming your plan…')).toBeVisible();
   });

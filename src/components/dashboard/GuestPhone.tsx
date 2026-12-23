@@ -67,7 +67,7 @@ export function MailScreen({ mail, place, photoUrl }: { mail: MailPreview; place
       <div className="gp-from">
         <span className="gp-avatar" aria-hidden="true">{[...place][0]?.toUpperCase()}</span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2"><span className="gp-sender">{place} via ReviewSail</span><span className="gp-quiet" aria-hidden="true">09:41</span></span>
+          <span className="flex items-baseline gap-2"><span className="gp-sender">{place}</span><span className="gp-quiet" aria-hidden="true">09:41</span></span>
           <span className="gp-quiet block">To: {EXAMPLE_GUEST}</span>
         </span>
       </div>
@@ -118,8 +118,10 @@ export function ReviewScreen({ place, google }: { place: string; google: boolean
   );
 }
 
+type Message = { when: string; what: string; detail?: string };
+
 /** The lock screen, with one notification for each message; none of them means a quiet phone. */
-export function LockScreen({ place, messages }: { place: string; messages: { when: string; what: string; detail?: string }[] }) {
+export function LockScreen({ place, messages }: { place: string; messages: Message[] }) {
   return (
     <GuestPhone dark>
       <Lake />
@@ -127,26 +129,44 @@ export function LockScreen({ place, messages }: { place: string; messages: { whe
         <span className="block text-[15px] font-semibold">{new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</span>
         <span className="block text-[74px] font-semibold leading-[1.05] tracking-[-0.03em]">9:41</span>
       </div>
-      {messages.length > 0 && <ol className="gp-notes">
-        {messages.map(({ when, what, detail }) => (
-          <li key={when} className="gp-note">
-            <svg width="34" height="34" viewBox="0 0 34 34" className="shrink-0" aria-hidden="true">
-              <rect width="34" height="34" rx="8" fill="#1a7fe8" /><rect x="6.5" y="9.5" width="21" height="15" rx="2.5" fill="#fff" />
-              <path d="M7.5 11l9.5 7.5 9.5-7.5" fill="none" stroke="#1a7fe8" strokeWidth="1.6" />
-            </svg>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-baseline gap-2"><span className="gp-sender text-[13px]">{place}</span><span className="shrink-0 text-[11.5px] text-[#4c4f58]">{when}</span></span>
-              <span className={`block text-[13px] leading-[1.3] ${detail ? 'font-semibold' : ''}`}>{what}</span>
-              {detail && <span className="block text-[13px] leading-[1.3]">{detail}</span>}
-            </span>
-          </li>
-        ))}
-      </ol>}
+      <Notes place={place} messages={messages} />
       <div className="gp-lock-keys" aria-hidden="true">
         <span><Glyph size={18} d="M7 3h6v3l-1.5 2.5V17h-3V8.5L7 6zM7 6h6" /></span>
         <span><Glyph size={18} d="M3 6.5h3L7.5 4.5h5L14 6.5h3v9H3zM10 8.2a2.7 2.7 0 1 0 .01 0" /></span>
       </div>
     </GuestPhone>
+  );
+}
+
+function Notes({ place, messages }: { place: string; messages: Message[] }) {
+  if (!messages.length) return null;
+  return (
+    <ol className="gp-notes">
+      {messages.map(({ when, what, detail }) => (
+        <li key={when} className="gp-note">
+          <svg width="34" height="34" viewBox="0 0 34 34" className="shrink-0" aria-hidden="true">
+            <rect width="34" height="34" rx="8" fill="#1a7fe8" /><rect x="6.5" y="9.5" width="21" height="15" rx="2.5" fill="#fff" />
+            <path d="M7.5 11l9.5 7.5 9.5-7.5" fill="none" stroke="#1a7fe8" strokeWidth="1.6" />
+          </svg>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-baseline gap-2"><span className="gp-sender text-[13px]">{place}</span><span className="shrink-0 text-[11.5px] text-[#4c4f58]">{when}</span></span>
+            <span className={`block text-[13px] leading-[1.3] ${detail ? 'font-semibold' : ''}`}>{what}</span>
+            {detail && <span className="block text-[13px] leading-[1.3]">{detail}</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The lock screen's picture and messages without the phone, for the Overview. */
+export function MessageScene({ place, messages, label }: { place: string; messages: Message[]; label: string }) {
+  return (
+    <figure className="guest-scene" aria-label={label}>
+      <Lake />
+      <figcaption className="guest-scene-title">{label}</figcaption>
+      <Notes place={place} messages={messages} />
+    </figure>
   );
 }
 

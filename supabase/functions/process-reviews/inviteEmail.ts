@@ -161,11 +161,11 @@ export const composeCheckinEmail = (email: {
   };
 };
 
-/** `"Property via ReviewSail" <address>`: whose stay it is, and who really sent it. */
+/** `"Property" <address>`: whose stay it is. Nothing more, as a phone cuts a long name off. */
 export const inviteSender = (locationName: string, fromEmail: string): string => {
   const address = fromEmail.match(/<([^>]+)>/)?.[1] ?? fromEmail;
   const name = (locationName || '').replace(/["\\<>]/g, '').replace(/\s+/g, ' ').trim();
-  return name ? `"${name} via ReviewSail" <${address}>` : address;
+  return name ? `"${name}" <${address}>` : address;
 };
 
 // One plain address: no display name, list, line break or doubled dot.

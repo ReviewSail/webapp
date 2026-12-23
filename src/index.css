@@ -613,6 +613,73 @@
     }
   }
 
+  /* The Overview after setup: what is left to do, beside what guests will get. */
+  .starter {
+    container-type: inline-size;
+  }
+  .starter-panel {
+    display: grid;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #00306b;
+    color: #fff;
+  }
+  .starter-steps {
+    padding: 28px 22px 30px;
+  }
+  .starter-later {
+    display: grid;
+    gap: 14px;
+  }
+  .guest-scene {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    justify-content: flex-end;
+    /* The picture grows with the width; the messages stay below the house. */
+    min-height: calc(66cqw + 250px);
+    overflow: hidden;
+    padding: 14px;
+    color: #0b0b0d;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", system-ui, sans-serif;
+  }
+  .guest-scene-title {
+    position: absolute;
+    top: 16px;
+    left: 20px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .guest-scene .gp-wallpaper {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    height: auto;
+    transform: translateY(-29%);
+  }
+  .guest-scene .gp-notes {
+    position: relative;
+    margin: 0;
+    padding: 0;
+  }
+  .guest-scene .gp-sender {
+    overflow: visible;
+    white-space: normal;
+  }
+  @container (min-width: 640px) {
+    .starter-later { grid-template-columns: 1fr 1fr; }
+  }
+  @container (min-width: 680px) {
+    .starter-panel { grid-template-columns: minmax(0, 1fr) clamp(340px, 43cqw, 420px); }
+    .starter-steps {
+      align-self: center;
+      padding: 28px;
+    }
+    .guest-scene { min-height: 520px; }
+  }
+
   /* Beside sign-up: a guest's answer to the check-in, and the alert it puts on the host's phone. */
   .signup {
     container-type: inline-size;

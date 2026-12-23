@@ -7,10 +7,10 @@ const stay = (id: string, locationId = 'a', source: string | null = 'csv'): Orde
   ({ id, locationId, customerId: 'guest', checkoutDate: '2026-12-07', status: 'completed', source });
 
 describe('the getting-started list', () => {
-  it('lists the seven steps in order, none done for a new property', () => {
+  it('lists what a guest’s first message needs, then what can wait', () => {
     const list = gettingStarted({ location, orders: [], paid: false });
     expect(list.map(item => [item.key, item.done])).toEqual([
-      ['setup', false], ['google', false], ['photo', false], ['test', false], ['guests', false], ['booking', false], ['plan', false],
+      ['plan', false], ['guests', false], ['google', false], ['photo', false], ['test', false], ['booking', false],
     ]);
     expect(list.find(item => item.key === 'booking')!.label).toBe('Let Booking.com deliver your messages');
   });
@@ -31,11 +31,11 @@ describe('the getting-started list', () => {
     expect(keys(null)).toContain('booking');
     expect(keys(['booking_com', 'airbnb'])).toContain('booking');
     expect(keys(['direct', 'airbnb'])).not.toContain('booking');
-    expect(keys(['direct'])).toEqual(['setup', 'google', 'photo', 'test', 'guests', 'plan']);
+    expect(keys(['direct'])).toEqual(['plan', 'guests', 'google', 'photo', 'test']);
   });
-  it('counts the setup the host just finished', () => {
-    const list = gettingStarted({ location: { ...location, onboardingComplete: true }, orders: [], paid: false });
-    expect(list[0]).toEqual({ key: 'setup', label: 'Set up your property', done: true });
+  it('asks a host with only Airbnb guests for no plan: they get no messages', () => {
+    const list = gettingStarted({ location: { ...location, bookingSites: ['airbnb'] }, orders: [], paid: false });
+    expect(list.map(item => item.key)).not.toContain('plan');
   });
   it('does not tick a Google link that would not open the review page', () => {
     const list = gettingStarted({ location: { ...location, googlePlaceUrl: 'not a link' }, orders: [], paid: false });

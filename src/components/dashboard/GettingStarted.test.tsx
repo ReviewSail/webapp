@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { GettingStarted } from './GettingStarted';
+import type { Location } from '../../context/ReviewSailContext';
 
 const mock = vi.hoisted(() => ({ update: vi.fn() }));
 vi.mock('../../context/ReviewSailContext', () => ({
@@ -14,7 +15,7 @@ const items = [
   { key: 'guests' as const, label: 'Add your first guests', done: false },
   { key: 'booking' as const, label: 'Let Booking.com deliver your messages', done: false },
 ];
-const show = () => render(<MemoryRouter><GettingStarted items={items} /></MemoryRouter>);
+const show = () => render(<MemoryRouter><GettingStarted items={items} location={{ id: 'a', name: 'Harbour Inn', timezone: 'UTC' } as Location} /></MemoryRouter>);
 beforeEach(() => mock.update.mockReset().mockResolvedValue(undefined));
 
 it('shows how to let Booking.com deliver the messages', () => {

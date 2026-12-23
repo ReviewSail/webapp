@@ -29,7 +29,7 @@ describe('property setup', () => {
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
     fireEvent.change(screen.getByLabelText('Email guests can reply to'), {target:{value:'host@example.com'}});
     next();
-    await screen.findByRole('heading', { name: 'Where can guests review you?' });
+    await screen.findByRole('heading', { name: 'Add your Google review link' });
     expect(mock.update).toHaveBeenCalledWith('a', { name: 'Harbour Inn', timezone: 'America/Los_Angeles', recoveryEmail:'host@example.com' });
     view.unmount(); atStep('2'); mock.state.locations[0].googlePlaceUrl = ''; render(content());
     expect(screen.getByLabelText('Google review link')).toBeVisible();
@@ -230,7 +230,7 @@ describe('what the host sees their guest get', () => {
     expect(preview()).toHaveTextContent('Hi Anna, thanks for staying at Your property!');
     fireEvent.change(screen.getByLabelText('Property name'), { target: { value: 'Harbour Inn' } });
     expect(preview()).toHaveTextContent('Hi Anna, thanks for staying at Harbour Inn!');
-    expect(preview()).toHaveTextContent('Harbour Inn via ReviewSail');
+    expect(preview()).not.toHaveTextContent('via ReviewSail');
   });
   it('puts the Google button on the guest’s page once there is a link', () => {
     atStep('2'); mock.state.locations[0].googlePlaceUrl = ''; render(content());
@@ -657,6 +657,25 @@ describe('what a refused step says', () => {
 });
 
 describe('the Google review link', () => {
+  const choose = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
+  it('asks one question, then shows only the steps for that answer', () => {
+    atStep('2'); mock.state.locations[0].googlePlaceUrl = ''; render(content());
+    expect(screen.getByRole('group', { name: 'Do you manage this property on Google?' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Open/ })).not.toBeInTheDocument();
+    choose('Yes');
+    expect(screen.getByRole('link', { name: 'Open Google Business Profile' })).toHaveAttribute('href', 'https://business.google.com/reviews');
+    expect(screen.queryByRole('link', { name: 'Open Google’s place finder' })).not.toBeInTheDocument();
+    choose('No, or not sure');
+    expect(screen.getByRole('link', { name: 'Open Google’s place finder' })).toHaveAttribute('href', expect.stringContaining('places-placeid-finder'));
+    expect(screen.queryByRole('link', { name: 'Open Google Business Profile' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Google review link')).toHaveAttribute('placeholder', 'ChIJ…');
+  });
+  it('puts the question away once the link is right', () => {
+    atStep('2'); mock.state.locations[0].googlePlaceUrl = ''; render(content());
+    fireEvent.change(screen.getByLabelText('Google review link'), { target: { value: 'ChIJN1t_tDeuEmsRUsoyG83frY4' } });
+    expect(screen.queryByRole('group', { name: 'Do you manage this property on Google?' })).not.toBeInTheDocument();
+    expect(screen.getByText('Link added. The button is now on the guest’s page.')).toBeVisible();
+  });
   it('is removed when the host clears a saved one', async () => {
     atStep('2'); render(content());
     fireEvent.change(screen.getByLabelText('Google review link'), { target: { value: '' } });
