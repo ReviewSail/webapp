@@ -151,7 +151,7 @@ export function SignUp({ emailRedirectTo, onSignIn }: { emailRedirectTo: string;
             </div>
           </div>
           <p className="signup-you">You get</p>
-          <LockScreen place="ReviewSail" messages={[{ when: 'now', what: ALERT, detail: 'Open the report to see what’s wrong.' }]} />
+          <LockScreen place="ReviewSail" messages={[{ when: 'now', what: ALERT, detail: 'Lake House. Open the report to see what’s wrong.' }]} />
         </figure>
       </aside>
     </div>

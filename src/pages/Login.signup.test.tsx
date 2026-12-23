@@ -38,6 +38,7 @@ it('says what it costs and what is agreed to, before asking for anything', () =>
   expect(within(example).getByText('The heating won’t turn on.')).toBeVisible();
   const alert = composeOwnerAlert({ property: 'Lake House', inboxUrl: 'https://app.invalid/inbox', issueId: 'example' });
   expect(within(example).getByText(alert.subject)).toBeVisible();
+  expect(within(example).getByText(/^Lake House\. Open the report/)).toBeVisible();
   expect(screen.queryByText('Sign-in form')).not.toBeInTheDocument();
 });
 it.each([['', redirect], ['?next=inbox', redirect + '?next=inbox'], ['?next=https://evil.invalid', redirect]])(
