@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import { createOwnerAlertHandler } from './handler.ts';
 import { sendSendingHealthAlert } from './healthAlert.ts';
 import { sendOperatorNotice } from './operatorNotices.ts';
+import { sendTrialReminder } from './trialReminder.ts';
 
 const config = {
   cronSecret: Deno.env.get('CRON_SECRET'), enabled: Deno.env.get('OWNER_ALERTS_ENABLED'),
@@ -19,8 +20,9 @@ const ownerAlerts = createOwnerAlertHandler(config, rpc);
 
 serve(async (request: Request) => {
   const response = await ownerAlerts(request);
-  // Same cron caller, checked again here: the health check and the
-  // notices to ReviewSail must never run for anyone else. They never change the owner-alert response.
+  // Same cron caller, checked again here: the health check, the notices to
+  // ReviewSail and the trial reminders must never run for anyone else. They
+  // never change the owner-alert response.
   if (request.method === 'POST' && !!config.cronSecret
     && request.headers.get('authorization') === `Bearer ${config.cronSecret}`) {
     try {
@@ -34,6 +36,12 @@ serve(async (request: Request) => {
       if (outcome !== 'nothing_to_send') console.log(`[owner-feedback-alerts] Operator notice: ${outcome}`);
     } catch {
       console.error('[owner-feedback-alerts] Operator notice failed.');
+    }
+    try {
+      const outcome = await sendTrialReminder(config, rpc);
+      if (outcome !== 'nothing_to_send') console.log(`[owner-feedback-alerts] Trial reminder: ${outcome}`);
+    } catch {
+      console.error('[owner-feedback-alerts] Trial reminder failed.');
     }
   }
   return response;

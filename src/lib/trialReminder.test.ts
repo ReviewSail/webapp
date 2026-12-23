@@ -1,0 +1,107 @@
+// @vitest-environment node
+import { existsSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { composeTrialReminder, sendTrialReminder } from '../../supabase/functions/owner-feedback-alerts/trialReminder';
+import { PLAN_PRICE_MONTHLY } from './plan';
+
+const config = { resendKey: 'test-key', from: 'alerts@example.invalid', appUrl: 'https://app.example.invalid' };
+const billing = 'https://app.example.invalid/settings?tab=billing';
+const claim = { token: 'token-a', key: 'key-a', email: 'host@example.invalid', endsOn: '2027-01-06', property: 'Sea Inn' };
+const rpc = vi.fn();
+const send = vi.fn();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  rpc.mockImplementation(async (name: string) => ({ data: name === 'claim_trial_reminder_v1' ? claim : true, error: null }));
+  send.mockResolvedValue(new Response(JSON.stringify({ id: 'provider-1' }), { status: 200 }));
+});
+
+const origin = 'https://app.example.invalid';
+const read = (html: string) => html.replace(/<head>.*<\/head>/s, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+
+describe('what the reminder says', () => {
+  it('says when the trial ends, what it costs, and what happens without a card', () => {
+    const email = composeTrialReminder({ endsOn: '2027-01-06', property: 'Sea Inn', appUrl: origin })!;
+    expect(email.subject).toBe('Your free trial ends on Wednesday 6 January');
+    for (const body of [email.text, read(email.html)]) {
+      expect(body).toContain('Your free trial ends on Wednesday 6 January');
+      expect(body).toContain('Add a card and ReviewSail keeps writing to your guests at Sea Inn.');
+      expect(body).toContain(`${PLAN_PRICE_MONTHLY} after the trial, for all your properties. Cancel anytime.`);
+      expect(body).toContain('Messages to guests stop on 6 January. Your account and bookings stay.');
+    }
+    expect(email.text).toContain(billing);
+    expect(email.html).toContain(`href="${billing}"`);
+  });
+  it('keeps the date on one line in the headline', () => {
+    expect(composeTrialReminder({ endsOn: '2027-01-06', appUrl: origin })!.html).toContain('Wednesday&nbsp;6&nbsp;January');
+  });
+  it('says everything without its picture, which has the name in its place', () => {
+    const { html } = composeTrialReminder({ endsOn: '2027-01-06', appUrl: origin })!;
+    const pictures = html.match(/<img [^>]+>/g)!;
+    expect(pictures).toHaveLength(1);
+    expect(pictures[0]).toContain('alt="ReviewSail"');
+    const [, path] = pictures[0].match(/src="https:\/\/app\.example\.invalid(\/[^"]+)"/)!;
+    expect(existsSync(new URL(`../../public${path}`, import.meta.url))).toBe(true);
+  });
+  it('leaves the property out when there are several', () => {
+    const email = composeTrialReminder({ endsOn: '2027-01-06', appUrl: origin })!;
+    for (const body of [email.text, read(email.html)]) {
+      expect(body).toContain('keeps writing to your guests.');
+      expect(body).not.toMatch(/undefined|null/);
+    }
+  });
+  it('shows what a host typed as text, never as part of the page', () => {
+    const email = composeTrialReminder({ endsOn: '2027-01-06', property: '<b>x</b> & "Co"', appUrl: origin })!;
+    expect(email.html).toContain('&lt;b&gt;x&lt;/b&gt; &amp; &quot;Co&quot;');
+    expect(email.html).not.toContain('<b>');
+  });
+  it.each(['', 'soon', '2027-13-45', undefined])('says nothing without a real date: %s', endsOn => {
+    expect(composeTrialReminder({ endsOn, appUrl: origin })).toBeNull();
+  });
+});
+
+describe('sending it', () => {
+  it('does nothing when nobody is due', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    expect(await sendTrialReminder(config, rpc, send)).toBe('nothing_to_send');
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('sends one email and records it', async () => {
+    expect(await sendTrialReminder(config, rpc, send)).toBe('sent');
+    const [url, init] = send.mock.calls[0];
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(init.headers['Idempotency-Key']).toBe('trial-reminder/key-a');
+    expect(JSON.parse(init.body)).toMatchObject({ from: 'alerts@example.invalid', to: ['host@example.invalid'], subject: 'Your free trial ends on Wednesday 6 January' });
+    expect(rpc).toHaveBeenLastCalledWith('finish_trial_reminder_v1', { p_token: 'token-a', p_sent: true });
+  });
+  it.each([
+    ['refused', () => send.mockResolvedValueOnce(new Response('{}', { status: 422 }))],
+    ['timed out', () => send.mockRejectedValueOnce(new Error('timeout'))],
+    ['answered without an id', () => send.mockResolvedValueOnce(new Response('{}', { status: 200 }))],
+  ])('records an email that was %s as not sent', async (_, arrange) => {
+    arrange();
+    expect(await sendTrialReminder(config, rpc, send)).toBe('not_sent');
+    expect(rpc).toHaveBeenLastCalledWith('finish_trial_reminder_v1', { p_token: 'token-a', p_sent: false });
+  });
+  it('claims nothing without the email settings or a safe app address', async () => {
+    for (const missing of [{ resendKey: undefined }, { from: undefined }, { appUrl: undefined }, { appUrl: 'http://app.example.invalid' }, { appUrl: 'https://app.example.invalid/x' }]) {
+      expect(await sendTrialReminder({ ...config, ...missing }, rpc, send)).toBe('not_configured');
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it('sends nothing for an unreadable claim, and gives it back', async () => {
+    for (const bad of [{ ...claim, email: 'nobody' }, { ...claim, endsOn: 'soon' }, { ...claim, key: undefined }]) {
+      rpc.mockResolvedValueOnce({ data: bad, error: null });
+      expect(await sendTrialReminder(config, rpc, send)).toBe('invalid_claim');
+      expect(rpc).toHaveBeenLastCalledWith('finish_trial_reminder_v1', { p_token: 'token-a', p_sent: false });
+    }
+    rpc.mockResolvedValueOnce({ data: {}, error: null });
+    expect(await sendTrialReminder(config, rpc, send)).toBe('invalid_claim');
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('reports a database error without sending', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'boom' } });
+    expect(await sendTrialReminder(config, rpc, send)).toBe('claim_failed');
+    expect(send).not.toHaveBeenCalled();
+  });
+});
