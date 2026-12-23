@@ -3,7 +3,7 @@ import type { SubscriptionStatus } from '../context/ReviewSailContext';
 export const PLAN_PRICE = '$15/mo';
 /** The same price, in words, for sentences. */
 export const PLAN_PRICE_MONTHLY = '$15 a month';
-/** A first checkout's free trial (create-checkout-session). Nobody gets a second one. */
+/** The free trial that starts when setup is finished (private.begin_free_trial). Nobody gets a second one. */
 export const TRIAL_DAYS = 14;
 
 /**
@@ -13,9 +13,9 @@ export const TRIAL_DAYS = 14;
 export const hasPlan = (status: SubscriptionStatus) => status === 'active' || status === 'trialing';
 
 /**
- * What starting the plan is called. Checkout gives the free trial only to an
- * account that never had a plan, so one that ended restarts and pays. One
- * whose payment failed still has its plan: it needs the billing portal.
+ * What starting the plan is called. After a plan (`hadPlan`) it restarts; after
+ * only the free trial it starts, and pays from the first day. One whose payment
+ * failed still has its plan: it needs the billing portal.
  */
-export const startPlanLabel = (status: SubscriptionStatus) =>
-  status === 'past_due' ? 'Update payment' : status === 'canceled' ? 'Restart plan' : 'Start your free trial';
+export const startPlanLabel = (status: SubscriptionStatus, hadPlan: boolean) =>
+  status === 'past_due' ? 'Update payment' : status !== 'canceled' ? 'Start your free trial' : hadPlan ? 'Restart plan' : 'Start plan';

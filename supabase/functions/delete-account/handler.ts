@@ -99,7 +99,9 @@ export async function billingAtStripe(
   stripeConfigured: boolean,
   stripeGet: (path: string) => Promise<any | null>,
 ): Promise<Billing> {
-  if (LIVE_PLAN.includes(account.subscriptionStatus ?? '')) return 'live'
+  // The free trial that setup starts has no subscription, so it bills nothing.
+  const freeTrial = account.subscriptionStatus === 'trialing' && !account.stripeSubscriptionId
+  if (!freeTrial && LIVE_PLAN.includes(account.subscriptionStatus ?? '')) return 'live'
   if (!account.stripeCustomerId && !account.stripeSubscriptionId) return 'clear'
   if (!stripeConfigured) return 'unknown'
   try {

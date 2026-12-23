@@ -1,19 +1,26 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderUi, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BillingSettings } from './BillingSettings';
 
 const mock = vi.hoisted(() => ({
   state: {} as Record<string, unknown>,
   subscribe: vi.fn(),
+  startTrial: vi.fn(),
   openBillingPortal: vi.fn(),
   toastError: vi.fn(),
   toastInfo: vi.fn(),
+  toastSuccess: vi.fn(),
 }));
 
 vi.mock('../../context/ReviewSailContext', () => ({
-  useReviewSail: () => ({ ...mock.state, subscribe: mock.subscribe, openBillingPortal: mock.openBillingPortal }),
+  useReviewSail: () => ({ ...mock.state, subscribe: mock.subscribe, startTrial: mock.startTrial, openBillingPortal: mock.openBillingPortal }),
 }));
-vi.mock('../ui/Toast', () => ({ useToast: () => ({ toast: { error: mock.toastError, info: mock.toastInfo, success: vi.fn() } }) }));
+vi.mock('../ui/Toast', () => ({ useToast: () => ({ toast: { error: mock.toastError, info: mock.toastInfo, success: mock.toastSuccess } }) }));
+
+const Where = () => <p>At {useLocation().pathname}</p>;
+const render = (ui: ReactElement) => renderUi(<MemoryRouter>{ui}<Where /></MemoryRouter>);
 
 // Local times, so day counts hold in any time zone the suite runs in.
 const at = (month: number, day: number, year = 2026) => new Date(year, month - 1, day, 12).toISOString();
@@ -31,9 +38,10 @@ beforeEach(() => {
     subscriptionStatus: 'inactive',
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
+    hasStripePlan: true,
     cardOnFile: null,
     loading: false,
-    locations: [{ id: 'g', name: 'Gransäng' }],
+    locations: [{ id: 'g', name: 'Gransäng', onboardingComplete: true }],
     orders: [
       stay('past', '2026-12-10'),
       stay('soon', '2026-12-20'),
@@ -45,6 +53,8 @@ beforeEach(() => {
   };
   mock.subscribe.mockReset().mockResolvedValue({ success: false, error: 'Checkout is busy. Try again.' });
   mock.openBillingPortal.mockReset().mockResolvedValue({ success: false, error: 'Portal is busy. Try again.' });
+  mock.startTrial.mockReset().mockResolvedValue({ success: false, error: 'That didn’t work. Try again.' });
+  mock.toastSuccess.mockReset();
   mock.toastError.mockReset();
   mock.toastInfo.mockReset();
 });
@@ -66,9 +76,23 @@ describe('Billing before a plan', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Start your 14-day free trial' }));
-    await waitFor(() => expect(mock.subscribe).toHaveBeenCalledOnce());
-    expect(mock.toastError).toHaveBeenCalledWith('Checkout is busy. Try again.');
+    await waitFor(() => expect(mock.toastError).toHaveBeenCalledWith('That didn’t work. Try again.'));
+    mock.startTrial.mockResolvedValue({ success: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Start your 14-day free trial' }));
+    await waitFor(() => expect(mock.toastSuccess).toHaveBeenCalledWith('Your free trial has started.'));
+    // The trial never goes through a payment page.
+    expect(mock.subscribe).not.toHaveBeenCalled();
     expect(mock.openBillingPortal).not.toHaveBeenCalled();
+  });
+
+  it('sends a host who hasn’t finished setting up there: that starts the trial', () => {
+    mock.state.locations = [{ id: 'g', name: 'Gransäng', onboardingComplete: false }];
+    render(<BillingSettings />);
+    expect(screen.getByText('Your 14-day free trial starts by itself then. No card needed.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setting up' }));
+    expect(screen.getByText('At /dashboard')).toBeInTheDocument();
+    expect(mock.startTrial).not.toHaveBeenCalled();
   });
 
   it("says what's waiting for the host's own upcoming stays, leaving out cancelled ones and tests", () => {
@@ -78,7 +102,7 @@ describe('Billing before a plan', () => {
   });
 
   it('counts properties instead of naming one, and says nothing without upcoming stays', () => {
-    mock.state.locations = [{ id: 'g', name: 'Gransäng' }, { id: 'h', name: 'Harbour Inn' }];
+    mock.state.locations = [{ id: 'g', name: 'Gransäng', onboardingComplete: true }, { id: 'h', name: 'Harbour Inn' }];
     (mock.state.orders as unknown[]).push(stay('harbour', '2026-12-22', { locationId: 'h' }));
     const view = render(<BillingSettings />);
     expect(screen.getByText('4 upcoming stays across 2 properties.')).toBeInTheDocument();
@@ -116,6 +140,15 @@ describe('Billing during the free trial', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a card' }));
     await waitFor(() => expect(mock.openBillingPortal).toHaveBeenCalledWith({ addCard: true }));
     expect(mock.toastError).toHaveBeenCalledWith('Portal is busy. Try again.');
+  });
+
+  it('takes the card at checkout while the trial has nothing at Stripe', async () => {
+    Object.assign(mock.state, { hasStripePlan: false, cardOnFile: false });
+    render(<BillingSettings />);
+    expect(heading()).toHaveTextContent('Free trial · 9 days left');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a card' }));
+    await waitFor(() => expect(mock.subscribe).toHaveBeenCalledOnce());
+    expect(mock.openBillingPortal).not.toHaveBeenCalled();
   });
 
   it("asks for a card when it can't tell whether one is saved", () => {
@@ -197,6 +230,16 @@ describe('Billing on the paid plan', () => {
     await waitFor(() => expect(mock.subscribe).toHaveBeenCalledOnce());
     fireEvent.click(screen.getByRole('button', { name: 'Past invoices' }));
     await waitFor(() => expect(mock.openBillingPortal).toHaveBeenCalledOnce());
+  });
+
+  it('calls an ended free trial that, with no invoices to look at', async () => {
+    Object.assign(mock.state, { subscriptionStatus: 'canceled', hasStripePlan: false, currentPeriodEnd: at(12, 1) });
+    render(<BillingSettings />);
+    expect(heading()).toHaveTextContent('Your free trial ended Dec 1');
+    expect(screen.getByText('Sending is paused. 3 upcoming stays at Gransäng won’t get their messages.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Past invoices' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start for $15 a month' }));
+    await waitFor(() => expect(mock.subscribe).toHaveBeenCalledOnce());
   });
 
   it('leads a failed payment with what to do', async () => {

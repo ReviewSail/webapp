@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ const mock = vi.hoisted(() => ({
   admins: 1,
   business: 'Gransäng Loft' as string | null,
   deletion: null as null | { state: string; scheduled_for: string; held_reason: string | null },
-  billing: { subscriptionStatus: 'canceled' as string, cancelAtPeriodEnd: false, currentPeriodEnd: null as string | null },
+  billing: { subscriptionStatus: 'canceled' as string, hasStripePlan: true, cancelAtPeriodEnd: false, currentPeriodEnd: null as string | null },
   rpc: vi.fn(),
   invoke: vi.fn(),
   signOut: vi.fn(),
@@ -71,7 +71,7 @@ beforeEach(() => {
   mock.admins = 1;
   mock.business = 'Gransäng Loft';
   mock.deletion = null;
-  mock.billing = { subscriptionStatus: 'canceled', cancelAtPeriodEnd: false, currentPeriodEnd: null };
+  mock.billing = { subscriptionStatus: 'canceled', hasStripePlan: true, cancelAtPeriodEnd: false, currentPeriodEnd: null };
   mock.rpc.mockReset().mockImplementation(async (name: string) =>
     name === 'my_account_deletion' ? { data: mock.deletion, error: null } : { data: true, error: null });
   mock.invoke.mockReset().mockResolvedValue({ data: { success: true, scheduled_for: '2026-12-26T09:00:00Z' }, error: null });
@@ -123,7 +123,7 @@ describe('Leave this team', () => {
 
 describe('Delete account', () => {
   it('sends a plan that still bills to Billing first', async () => {
-    mock.billing = { subscriptionStatus: 'active', cancelAtPeriodEnd: false, currentPeriodEnd: null };
+    mock.billing = { subscriptionStatus: 'active', hasStripePlan: true, cancelAtPeriodEnd: false, currentPeriodEnd: null };
     show();
     expect(within(zone()).getByText('Cancel your plan in Billing first. You can delete the account once it has ended.')).toBeInTheDocument();
     expect(within(zone()).queryByRole('button', { name: 'Delete account' })).not.toBeInTheDocument();
@@ -131,8 +131,18 @@ describe('Delete account', () => {
     expect(screen.getByText('At /settings?tab=billing')).toBeInTheDocument();
   });
 
+  it('lets a host on the free trial delete the account, and one with a card cancel first', async () => {
+    mock.billing = { subscriptionStatus: 'trialing', hasStripePlan: false, cancelAtPeriodEnd: false, currentPeriodEnd: null };
+    show();
+    expect(await within(zone()).findByRole('button', { name: 'Delete account' })).toBeInTheDocument();
+    cleanup();
+    mock.billing = { ...mock.billing, hasStripePlan: true };
+    show();
+    expect(within(zone()).getByText('Cancel your plan in Billing first. You can delete the account once it has ended.')).toBeInTheDocument();
+  });
+
   it('says when a cancelled plan ends, with nothing to press', () => {
-    mock.billing = { subscriptionStatus: 'active', cancelAtPeriodEnd: true, currentPeriodEnd: '2027-01-15T12:00:00Z' };
+    mock.billing = { subscriptionStatus: 'active', hasStripePlan: true, cancelAtPeriodEnd: true, currentPeriodEnd: '2027-01-15T12:00:00Z' };
     show();
     expect(within(zone()).getByText('Your plan ends on Friday 15 January. You can delete the account after that.')).toBeInTheDocument();
     expect(within(zone()).queryAllByRole('button')).toHaveLength(0);

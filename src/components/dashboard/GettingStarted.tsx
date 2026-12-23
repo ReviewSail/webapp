@@ -33,16 +33,16 @@ export function GettingStarted({ items, location }: { items: GettingStartedItem[
 }
 
 function NextSteps({ items, left, location }: { items: GettingStartedItem[]; left: number; location: Location }) {
-  const { subscriptionStatus } = useReviewSail();
+  const { subscriptionStatus, hasStripePlan } = useReviewSail();
   const restarting = subscriptionStatus === 'canceled' || subscriptionStatus === 'past_due';
   // Nobody to message, so no promise about messages either.
   const airbnbOnly = onlyAirbnb(location.bookingSites);
   const details = {
     plan: {
       why: subscriptionStatus === 'past_due' ? 'Nothing goes to guests until your payment is fixed.'
-        : subscriptionStatus === 'canceled' ? `${PLAN_PRICE_MONTHLY}, all your properties included.`
+        : subscriptionStatus === 'canceled' ? `${hasStripePlan ? '' : 'Your free trial has ended. '}${PLAN_PRICE_MONTHLY}, all your properties included.`
         : `${TRIAL_DAYS} days free, then ${PLAN_PRICE_MONTHLY}. No card needed.`,
-      action: restarting ? startPlanLabel(subscriptionStatus) : 'Start trial', href: '/settings?tab=billing',
+      action: restarting ? startPlanLabel(subscriptionStatus, hasStripePlan) : 'Start trial', href: '/settings?tab=billing',
     },
     guests: {
       why: airbnbOnly ? 'It’s kept here for your records.' : 'ReviewSail writes to that guest at the right time.',

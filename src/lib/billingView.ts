@@ -3,7 +3,7 @@ import { localToday, stayDateInput } from './stayDates';
 import type { Location, Order, SubscriptionStatus } from '../context/ReviewSailContext';
 
 /**
- * Which Billing card to show. During a free trial Stripe's period end is the
+ * Which Billing card to show. During a free trial the period end is the
  * trial's end, so `currentPeriodEnd` is the date the trial stops.
  */
 export type BillingView =
@@ -62,6 +62,10 @@ export const trialEndingSoon = (view: BillingView, cardOnFile: boolean | null): 
 /** "today", "tomorrow" or "in 3 days". */
 export const whenDaysLeft = (daysLeft: number): string =>
   daysLeft <= 0 ? 'today' : daysLeft === 1 ? 'tomorrow' : `in ${daysLeft} days`;
+
+/** "last day", "1 day left" or "14 days left". */
+export const trialDaysWords = (daysLeft: number): string =>
+  daysLeft <= 0 ? 'last day' : daysLeft === 1 ? '1 day left' : `${daysLeft} days left`;
 
 export type StayCount = { count: number; properties: string[] };
 

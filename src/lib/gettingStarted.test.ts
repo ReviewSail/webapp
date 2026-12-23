@@ -20,6 +20,8 @@ describe('the getting-started list', () => {
       orders: [stay('t', 'a', 'reviewsail_test'), stay('g')], paid: true,
     });
     expect(list.every(item => item.done)).toBe(true);
+    // The trial starts by itself, so there is nothing to tick off for it.
+    expect(list.map(item => item.key)).not.toContain('plan');
   });
   it('does not count a test as a first guest, or another property’s stays', () => {
     const list = gettingStarted({ location, orders: [stay('t', 'a', 'reviewsail_test'), stay('other', 'b')], paid: false });
@@ -42,9 +44,10 @@ describe('the getting-started list', () => {
     expect(list.find(item => item.key === 'google')!.done).toBe(false);
   });
   it('offers the free trial only to an account that never had a plan', () => {
-    const plan = (status: SubscriptionStatus) => gettingStarted({ location, orders: [], paid: false, status }).find(item => item.key === 'plan')!.label;
+    const plan = (status: SubscriptionStatus, hadPlan = true) => gettingStarted({ location, orders: [], paid: false, status, hadPlan }).find(item => item.key === 'plan')!.label;
     expect(plan('inactive')).toBe('Start your free trial');
     expect(plan('canceled')).toBe('Restart your plan');
+    expect(plan('canceled', false)).toBe('Start your plan');
     expect(plan('past_due')).toBe('Update your payment');
   });
 });

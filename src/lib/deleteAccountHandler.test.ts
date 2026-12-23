@@ -148,6 +148,16 @@ describe('billingAtStripe', () => {
     ]);
   });
 
+  it('lets a free trial without a card go: nothing bills', async () => {
+    const trial = { name: null, subscriptionStatus: 'trialing', stripeCustomerId: null, stripeSubscriptionId: null };
+    expect(await billingAtStripe(trial, false, stripe({}))).toBe('clear');
+    expect(await billingAtStripe({ ...trial, stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1' }, true, stripe({}))).toBe('live');
+    // A card added a moment ago shows at Stripe before it does here.
+    expect(await billingAtStripe({ ...trial, stripeCustomerId: 'cus_1' }, true, stripe({
+      'subscriptions?customer=cus_1': { data: [{ status: 'trialing' }], has_more: false },
+    }))).toBe('live');
+  });
+
   it('finds another live subscription on the same customer', async () => {
     const get = stripe({
       'subscriptions/sub_1': { status: 'canceled' },

@@ -9,7 +9,9 @@ export const GRACE_DAYS = 14;
 
 /** Plan states that still bill, or could. Deleting waits until none applies. */
 const LIVE_PLAN = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'];
-export const planBlocksDeletion = (status: string | null | undefined) => LIVE_PLAN.includes(status ?? '');
+/** The free trial that setup starts has no plan at Stripe behind it, so it bills nothing. */
+export const planBlocksDeletion = (status: string | null | undefined, hasStripePlan = true) =>
+  LIVE_PLAN.includes(status ?? '') && !(status === 'trialing' && !hasStripePlan);
 
 /** What an administrator types to confirm: the business name they chose, or DELETE. */
 export const confirmationWord = (name: string | null | undefined) => businessName(name) ?? 'DELETE';

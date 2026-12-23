@@ -17,10 +17,12 @@ const NEW_URL = 'https://checkout.stripe.com/c/pay/cs_new';
 type Stripe = Record<string, any>;
 
 /** One press of the plan button, for an account whose last checkout was `cs_old`. */
-async function press({ session = {}, subscription = 'canceled', others = [], blocked = false }: {
+async function press({ session = {}, subscription = 'canceled', others = [], blocked = false, first }: {
   session?: Stripe; subscription?: string; others?: Stripe[]; blocked?: boolean;
+  /** An account with nothing at Stripe yet, and what the database says about its free trial. */
+  first?: { trial_used?: boolean; trial_days?: number };
 } = {}) {
-  let attempt = { operation_id: 'op-1', created_at: '2026-10-01T10:00:00Z', customer_id: 'cus_1', session_id: 'cs_old' as string | null, subscription_id: 'sub_old', snapshot: { name: 'Host', email: 'host@example.invalid', app_url: 'https://app.invalid' } };
+  let attempt: Stripe = first ? { operation_id: 'op-1', created_at: new Date().toISOString(), customer_id: null, session_id: null, subscription_id: null, snapshot: { name: 'Host', email: 'host@example.invalid', app_url: 'https://app.invalid' }, ...first } : { operation_id: 'op-1', created_at: '2026-10-01T10:00:00Z', customer_id: 'cus_1', session_id: 'cs_old' as string | null, subscription_id: 'sub_old', snapshot: { name: 'Host', email: 'host@example.invalid', app_url: 'https://app.invalid' } };
   const replaced: string[] = [];
   const rpc = async (name: string, args: any) => {
     if (name === 'record_billing_checkout') return { data: true, error: null };
@@ -44,7 +46,8 @@ async function press({ session = {}, subscription = 'canceled', others = [], blo
       created.push({ body: Object.fromEntries(new URLSearchParams(init.body)), key: init.headers['Idempotency-Key'] });
       return Response.json({ id: 'cs_new', mode: 'subscription', status: 'open', client_reference_id: 'acct-1', customer: 'cus_1', url: NEW_URL });
     }
-    if (path.startsWith('subscriptions?')) return Response.json({ data: [old, ...others], has_more: false });
+    if (init.method === 'POST' && path === 'customers') return Response.json({ id: 'cus_1' });
+    if (path.startsWith('subscriptions?')) return Response.json({ data: [...(first ? [] : [old]), ...others], has_more: false });
     return stripe[path] ? Response.json(stripe[path]) : new Response('{}', { status: 404 });
   };
   const member = { select: () => member, eq: () => member, single: async () => ({ data: { account_id: 'acct-1', role: 'admin' }, error: null }) } as any;
@@ -95,5 +98,31 @@ describe('starting a plan again', () => {
     const { status, created } = await press({ session: { status: 'expired', subscription: null } });
     expect(status).toBe(200);
     expect(created).toHaveLength(1);
+  });
+});
+
+describe('adding a card to the free trial that setup started', () => {
+  const trialDays = 'subscription_data[trial_period_days]';
+  it('carries on the days that are left, and asks for the card', async () => {
+    const { status, body, created } = await press({ first: { trial_used: true, trial_days: 9 } });
+    expect({ status, body }).toEqual({ status: 200, body: { url: NEW_URL } });
+    expect(created[0].body[trialDays]).toBe('9');
+    // Without this Stripe only asks when something is due today.
+    expect(created[0].body.payment_method_collection).toBe('always');
+  });
+  it('charges from the first day once the trial has ended', async () => {
+    const { created } = await press({ first: { trial_used: true, trial_days: 0 } });
+    expect(created).toHaveLength(1);
+    expect(created[0].body).not.toHaveProperty([trialDays]);
+  });
+  it('gives no days back to a host who cancelled at Stripe during the trial', async () => {
+    const { created } = await press({ first: { trial_used: true, trial_days: 9 }, others: [{ id: 'sub_1', customer: 'cus_1', status: 'canceled' }] });
+    expect(created).toHaveLength(1);
+    expect(created[0].body).not.toHaveProperty([trialDays]);
+  });
+  it('still gives the whole trial to an account that never had one', async () => {
+    const { created } = await press({ first: { trial_used: false, trial_days: 0 } });
+    expect(created[0].body[trialDays]).toBe('14');
+    expect(created[0].body.payment_method_collection).toBe('if_required');
   });
 });

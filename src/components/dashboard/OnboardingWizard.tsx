@@ -69,7 +69,7 @@ export function OnboardingWizard() {
 }
 
 function PropertySetup({ location }: { location: Location }) {
-  const { locations, updateLocationSettings, completeOnboarding, sendTestReviewRequest, subscriptionStatus, subscribe, openBillingPortal } = useReviewSail();
+  const { locations, updateLocationSettings, completeOnboarding, sendTestReviewRequest, subscriptionStatus, hasStripePlan, subscribe, openBillingPortal } = useReviewSail();
   const [searchParams] = useSearchParams();
   const paid = hasPlan(subscriptionStatus);
   const { session, accountId } = useAuth();
@@ -277,7 +277,8 @@ function PropertySetup({ location }: { location: Location }) {
   };
   // A failed payment is fixed in the billing portal; checkout would refuse it.
   const pastDue = subscriptionStatus === 'past_due';
-  // The ready screen (SetupReady) takes over as soon as setup is complete.
+  // The ready screen (SetupReady) takes over as soon as setup is complete. The
+  // database starts a new account's free trial in the same step.
   const finish = () => attempt(async () => {
     await saveBookings();
     markSetupReady(location.id);
@@ -313,20 +314,18 @@ function PropertySetup({ location }: { location: Location }) {
   // Nobody to message: no promises about messages, and no trial to pay for them.
   const airbnbOnly = onlyAirbnb(sites);
   const google = hasLink(googleUrl);
-  const needsPlan = !paid && !airbnbOnly;
+  const newTrial = !airbnbOnly && !paid && subscriptionStatus !== 'canceled' && !pastDue;
+  const needsPlan = !airbnbOnly && !paid && !newTrial;
   const [title, intro] = [
     ['What do guests call your place?', 'Watch the message fill in as you type.'],
     ['Add your Google review link', 'Every guest gets a button to review you on Google, whatever they rate you.'],
     ['Check in while guests are still there?', 'One short message, so you hear about a problem in time to fix it.'],
     ['How will bookings get here?', airbnbOnly ? 'Your Airbnb stays are kept here for your records.' : 'Add each booking before the guest arrives. ReviewSail does the rest.'],
   ][step - 1];
-  const planBox = {
-    past_due: ['Your payment needs attention', 'Nothing goes to guests until your payment is fixed.'],
-    canceled: [`${PLAN_PRICE_MONTHLY}, all your properties included`, 'Nothing goes to guests until you restart your plan.'],
-  }[subscriptionStatus as 'past_due' | 'canceled'] ?? [
-    `${TRIAL_DAYS} days free, then ${PLAN_PRICE_MONTHLY}`,
-    'All your properties included. No card needed to start. Nothing goes to guests until your trial starts.',
-  ];
+  const planBox = newTrial ? ['Your free trial starts when you finish', `${TRIAL_DAYS} days free, then ${PLAN_PRICE_MONTHLY}. All your properties included. No card needed.`]
+    : pastDue ? ['Your payment needs attention', 'Nothing goes to guests until your payment is fixed.']
+    : [`${PLAN_PRICE_MONTHLY}, all your properties included`, hasStripePlan ? 'Nothing goes to guests until you restart your plan.'
+      : 'Your free trial has ended. Nothing goes to guests until you start your plan.'];
   const alertClass = 'rounded-lg bg-critical-soft p-3 text-sm text-critical';
   const problemId = (field: Field) => problems[field] ? `setup-error-${field}` : undefined;
   const problemNote = (field: Field) => problems[field] ? <p id={problemId(field)} role="alert" className={cn(alertClass, 'mt-1.5')}>{problems[field]}</p> : null;
@@ -394,7 +393,7 @@ function PropertySetup({ location }: { location: Location }) {
             {step === LAST && <>
               <BookingsStep choice={bookings} onChange={setBookings} labelClass={labelClass} inputClass={inputClass} />
               <BookingSitesField sites={sites} onChange={setSites} />
-              {needsPlan && <div className="rounded-xl bg-[#00306b] p-[18px] text-white">
+              {(newTrial || needsPlan) && <div className="rounded-xl bg-[#00306b] p-[18px] text-white">
                 <p className="text-lg font-bold leading-snug">{planBox[0]}</p>
                 <p className="mt-1 text-[15px] leading-normal text-[#d5e6f5]">{planBox[1]}</p>
               </div>}
@@ -413,7 +412,7 @@ function PropertySetup({ location }: { location: Location }) {
           <div role="group" aria-label={step === LAST ? 'Finish setup' : 'Next step'} className="flex flex-wrap items-center gap-2">
             {step < LAST ? <Button type="submit" loading={saving && !test} className={cn(primaryClass, 'max-sm:w-full')}>Continue</Button>
               : <Button type="button" onClick={needsPlan ? startPlan : finish} loading={saving} className={cn(primaryClass, 'max-sm:w-full')}>
-                {!needsPlan ? 'Finish setup' : subscriptionStatus === 'canceled' || pastDue ? startPlanLabel(subscriptionStatus) : 'Start my free trial'}
+                {needsPlan ? startPlanLabel(subscriptionStatus, hasStripePlan) : 'Finish setup'}
               </Button>}
             {back}
             {step === 2 && !google && <Button type={googleUrl.trim() ? 'button' : 'submit'} variant="ghost" className={quietClass} onClick={googleUrl.trim() ? () => moveTo(3) : undefined}>Add it later</Button>}
