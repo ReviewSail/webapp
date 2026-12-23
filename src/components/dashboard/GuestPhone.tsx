@@ -1,0 +1,167 @@
+import type { ReactNode } from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { EXAMPLE_GUEST, type MailPreview } from '../../lib/guestPreview';
+
+/**
+ * The iPhone in setup, and what a guest sees on it. Where there is room it is
+ * drawn as a phone; in a narrow column only the message is left, as a card
+ * (.guest-phone in index.css). Nothing on it can be pressed.
+ */
+export function GuestPhone({ dark = false, children }: {
+  /** White status bar, for the lock screen's wallpaper. */
+  dark?: boolean; children: ReactNode;
+}) {
+  return (
+    <div className="guest-phone" data-dark={dark || undefined}>
+      {(['action', 'up', 'down', 'side'] as const).map(key => <span key={key} className={`gp-key gp-key-${key}`} aria-hidden="true" />)}
+      <div className="gp-metal">
+        <div className="gp-bezel">
+          <div className="gp-screen">
+            <span className="gp-island" aria-hidden="true" />
+            <StatusBar />
+            {children}
+            <span className="gp-home" aria-hidden="true" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatusBar() {
+  return (
+    <div className="gp-status" aria-hidden="true">
+      <span>9:41</span>
+      <span className="flex items-center gap-[4.6px]">
+        <svg width="13.8" height="9.2" viewBox="0 0 18 12" fill="currentColor">
+          <rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="5.5" width="3" height="6.5" rx="1" /><rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" />
+        </svg>
+        <svg width="13" height="9.2" viewBox="0 0 16 11.5" fill="currentColor">
+          <path d="M8 2.6c2.2 0 4.2.9 5.7 2.3l1.1-1.2A9.9 9.9 0 0 0 8 1a9.9 9.9 0 0 0-6.8 2.7l1.1 1.2A8.2 8.2 0 0 1 8 2.6zM8 6.1c1.2 0 2.3.5 3.2 1.3l1.1-1.2A6.3 6.3 0 0 0 8 4.5a6.3 6.3 0 0 0-4.3 1.7l1.1 1.2c.9-.8 2-1.3 3.2-1.3zM8 8c-.8 0-1.5.3-2 .8l2 2.2 2-2.2c-.5-.5-1.2-.8-2-.8z" />
+        </svg>
+        <svg width="20.7" height="10" viewBox="0 0 27 13">
+          <rect x="0.5" y="0.5" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" strokeOpacity="0.45" />
+          <rect x="2" y="2" width="20" height="9" rx="2.5" fill="currentColor" />
+          <path d="M25 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2z" fill="currentColor" fillOpacity="0.5" />
+        </svg>
+      </span>
+    </div>
+  );
+}
+
+/** One line icon of a phone app's own buttons. */
+const Glyph = ({ d, size = 17 }: { d: string; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+);
+const BACK = 'M12 4l-6 6 6 6';
+
+/** An open email in Mail. */
+export function MailScreen({ mail, place, photoUrl }: { mail: MailPreview; place: string; photoUrl?: string }) {
+  const lines = (blocks: string[]) => blocks.map((block, index) => <p key={index} className="whitespace-pre-line">{block}</p>);
+  return (
+    <GuestPhone>
+      <div className="gp-bar gp-bar-top" aria-hidden="true">
+        <span className="gp-glass w-[34px]"><Glyph d={BACK} /></span>
+        <span className="gp-glass gap-3.5 px-3"><Glyph d="M4 12.5l6-6 6 6" size={16} /><Glyph d="M4 7.5l6 6 6-6" size={16} /></span>
+      </div>
+      <div className="gp-from">
+        <span className="gp-avatar" aria-hidden="true">{[...place][0]?.toUpperCase()}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2"><span className="gp-sender">{place} via ReviewSail</span><span className="gp-quiet" aria-hidden="true">09:41</span></span>
+          <span className="gp-quiet block">To: {EXAMPLE_GUEST}</span>
+        </span>
+      </div>
+      <div className="gp-mail">
+        <p className="gp-subject">{mail.subject}</p>
+        {photoUrl && <img src={photoUrl} alt="" className="gp-photo" />}
+        {lines(mail.before)}
+        {mail.question && <p className="gp-question">{mail.question}</p>}
+        {lines(mail.offer)}
+        <span className="gp-button">{mail.button}</span>
+        <div className="gp-extra">{lines(mail.after)}</div>
+        {mail.unsubscribe && <p className="gp-extra gp-unsubscribe">Unsubscribe</p>}
+      </div>
+      <div className="gp-bar gp-bar-bottom" aria-hidden="true">
+        <span className="gp-glass h-9 gap-6 px-4">
+          <Glyph size={18} d="M4 5.5h12M8 5.5V3.5h4v2M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5M11.5 8.5v5" />
+          <Glyph size={18} d="M2.5 15.5v-11h5l1.5 2h8.5v9z" />
+          <Glyph size={18} d="M8 4L3 9l5 5M3 9h7c4 0 6.5 2 7 6" />
+        </span>
+        <span className="gp-glass h-9 w-9"><Glyph size={18} d="M15.5 10.5v6h-12v-12h6M8 12l.6-2.6L15.5 2.5l2 2-6.9 6.9z" /></span>
+      </div>
+    </GuestPhone>
+  );
+}
+
+/** ReviewSail's guest page once a rating is sent (pages/FeedbackGate), in Safari. */
+export function ReviewScreen({ place, google }: { place: string; google: boolean }) {
+  return (
+    <GuestPhone>
+      <div className="gp-page">
+        <p className="gp-place">{place}</p>
+        <p className="gp-sent"><CheckCircle2 className="h-[18px] w-[18px]" aria-hidden="true" />Sent to your host</p>
+        <p className="gp-quiet">It’s in your host’s private inbox.</p>
+        <p className="gp-headline">Help the next guest</p>
+        <p className="-mt-2">Tell them honestly how your stay was.</p>
+        {google
+          ? <span className="gp-google">Review us on Google Maps</span>
+          : <span className="gp-google-missing">Your Google button goes here</span>}
+      </div>
+      <div className="gp-bar gp-bar-bottom gap-2" aria-hidden="true">
+        <span className="gp-glass w-[34px] shrink-0"><Glyph d={BACK} size={16} /></span>
+        <span className="gp-glass min-w-0 flex-1 text-[12.5px] font-medium">app.reviewsail.com</span>
+        <span className="gp-glass w-[34px] shrink-0">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" /></svg>
+        </span>
+      </div>
+    </GuestPhone>
+  );
+}
+
+/** The lock screen, with one notification for each message; none of them means a quiet phone. */
+export function LockScreen({ place, messages }: { place: string; messages: { when: string; what: string }[] }) {
+  return (
+    <GuestPhone dark>
+      <Lake />
+      <div className="gp-clock" aria-hidden="true">
+        <span className="block text-[15px] font-semibold">{new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</span>
+        <span className="block text-[74px] font-semibold leading-[1.05] tracking-[-0.03em]">9:41</span>
+      </div>
+      {messages.length > 0 && <ol className="gp-notes">
+        {messages.map(({ when, what }) => (
+          <li key={when} className="gp-note">
+            <svg width="34" height="34" viewBox="0 0 34 34" className="shrink-0" aria-hidden="true">
+              <rect width="34" height="34" rx="8" fill="#1a7fe8" /><rect x="6.5" y="9.5" width="21" height="15" rx="2.5" fill="#fff" />
+              <path d="M7.5 11l9.5 7.5 9.5-7.5" fill="none" stroke="#1a7fe8" strokeWidth="1.6" />
+            </svg>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-baseline gap-2"><span className="gp-sender text-[13px]">{place}</span><span className="shrink-0 text-[11.5px] text-[#4c4f58]">{when}</span></span>
+              <span className="block text-[13px] leading-[1.3]">{what}</span>
+            </span>
+          </li>
+        ))}
+      </ol>}
+      <div className="gp-lock-keys" aria-hidden="true">
+        <span><Glyph size={18} d="M7 3h6v3l-1.5 2.5V17h-3V8.5L7 6zM7 6h6" /></span>
+        <span><Glyph size={18} d="M3 6.5h3L7.5 4.5h5L14 6.5h3v9H3zM10 8.2a2.7 2.7 0 1 0 .01 0" /></span>
+      </div>
+    </GuestPhone>
+  );
+}
+
+/** A lake at dusk: the wallpaper. */
+function Lake() {
+  return (
+    <svg className="gp-wallpaper" viewBox="0 0 308 670" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="gp-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0c2447" /><stop offset="0.55" stopColor="#2f5f8f" /><stop offset="1" stopColor="#e3a77c" /></linearGradient>
+        <linearGradient id="gp-lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#b98a75" /><stop offset="0.35" stopColor="#3d6388" /><stop offset="1" stopColor="#0a1d39" /></linearGradient>
+      </defs>
+      <rect width="308" height="400" fill="url(#gp-sky)" />
+      <path d="M0 372c40-26 72-40 108-22s60 6 92-14 72-22 108 4v62H0z" fill="#3b5677" />
+      <path d="M0 390l14-16 10 10 12-20 12 18 12-12 16 18 20-8 22 12 34-4 40 4 28-10 14-16 10 14 14-22 12 20 12-14 12 18 14-8v32H0z" fill="#132a45" />
+      <rect y="398" width="308" height="272" fill="url(#gp-lake)" />
+      <path d="M96 424h70M120 440h96M70 458h54M150 478h84" stroke="#f1c3a0" strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}

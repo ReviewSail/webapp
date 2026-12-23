@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import { ToastProvider } from '../components/ui/Toast';
+import { clearSetupReady, markSetupReady } from '../lib/setupFocus';
 const fixture = vi.hoisted(() => ({ state: {} as any, role: 'admin', sendTest: vi.fn(), refreshPlan: vi.fn() }));
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ ...fixture.state, sendTestReviewRequest: fixture.sendTest, refreshPlan: fixture.refreshPlan }) }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: fixture.role, session: { user: { email: 'owner@example.com' } } }) }));
@@ -11,7 +12,7 @@ vi.mock('../components/dashboard/ComingUp', () => ({ ComingUp: ({ locationId }: 
 vi.mock('../integrations/supabase/client', () => ({ supabase: { rpc: vi.fn() } }));
 const show = (path = '/dashboard') => render(<MemoryRouter initialEntries={[path]}><ToastProvider><Dashboard /></ToastProvider></MemoryRouter>);
 beforeEach(() => {
-  fixture.role = 'admin'; localStorage.clear(); fixture.sendTest.mockReset().mockResolvedValue({ success: true }); fixture.refreshPlan.mockReset().mockResolvedValue(undefined);
+  fixture.role = 'admin'; localStorage.clear(); clearSetupReady(); fixture.sendTest.mockReset().mockResolvedValue({ success: true }); fixture.refreshPlan.mockReset().mockResolvedValue(undefined);
   fixture.state = { activeLocationId: 'a', locations: [{ id: 'a', name: 'Main Location', timezone: 'UTC', googlePlaceUrl: '', onboardingComplete: false, preferredSendHour: 10, enableEmail: true, enableSms: false }], reviewRequests: [], orders: [], customers: [], feedbacks: [], messageEvents: [], subscriptionStatus: 'inactive', loading: false, dashboardLoading: false, dashboardError: false };
 });
 describe('overview account states', () => {
@@ -29,11 +30,11 @@ describe('overview account states', () => {
     } finally { view.unmount(); vi.useRealTimers(); }
   });
   it('focuses first use on setup without empty reporting or checkout prompts', () => {
-    show(); expect(screen.getByRole('heading', { name: 'Welcome to ReviewSail' })).toBeVisible();
+    show(); expect(screen.getByRole('heading', { level: 1, name: 'What do guests call your place?' })).toBeVisible();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByLabelText('Property name')).toBeVisible();
     expect(screen.queryByText('Your results')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument();
-    expect(screen.getByText('Five short steps, about 5 minutes.')).toBeVisible();
     // The last setup step says when a plan is needed.
     expect(screen.queryByText(/Automatic sending requires/)).not.toBeInTheDocument();
   });
@@ -278,16 +279,70 @@ describe('getting started, once everything is done', () => {
 });
 
 describe('setup headings', () => {
-  it('names the property being added when another one is already set up', () => {
+  it('goes straight to the first question for a property being added too', () => {
     fixture.state.locations.push({ ...fixture.state.locations[0], id: 'b', name: 'Sea View', onboardingComplete: true }); show();
-    expect(screen.getByRole('heading', { name: 'Set up your new property' })).toBeVisible();
-    expect(screen.queryByText('Welcome to ReviewSail')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 }).map(heading => heading.textContent)).toEqual(['What do guests call your place?']);
   });
   it('doesn’t give staff steps they can’t take', () => {
     fixture.role = 'staff'; show();
     expect(screen.getByRole('heading', { name: 'Overview' })).toBeVisible();
-    expect(screen.queryByText('Welcome to ReviewSail')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Five short steps/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Property name')).not.toBeInTheDocument();
+  });
+});
+
+describe('the ready screen', () => {
+  const finished = (status = 'inactive', changes = {}) => {
+    fixture.state.subscriptionStatus = status;
+    fixture.state.locations[0] = { ...fixture.state.locations[0], name: 'Harbour Inn', onboardingComplete: true, ...changes };
+    markSetupReady('a');
+  };
+  it('says the trial has started, only once it has', () => {
+    finished('trialing'); show('/dashboard?checkout_success=true');
+    expect(screen.getByRole('heading', { level: 1, name: 'Harbour Inn is ready' })).toBeVisible();
+    expect(screen.getByText('Your free trial has started. Add your next booking, and ReviewSail writes to that guest at the right time.')).toBeVisible();
+    // Said once, and nothing else competes with the next step.
+    expect(screen.queryByText('You can see the details in Settings, under Billing.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
+  });
+  it('waits for the plan after checkout instead of saying there is none', () => {
+    finished(); show('/dashboard?checkout_success=true');
+    expect(screen.getByRole('heading', { level: 1, name: 'Harbour Inn is saved' })).toBeVisible();
+    expect(screen.getByText('Confirming your plan. This can take a minute. You can add bookings meanwhile.')).toBeVisible();
+    expect(screen.queryByText(/until you start your free trial/)).not.toBeInTheDocument();
+  });
+  it.each([
+    ['inactive', 'Nothing goes to guests until you start your free trial. You can add bookings now and start it when you’re ready.'],
+    ['canceled', 'Nothing goes to guests until you restart your plan. You can add bookings now.'],
+    ['past_due', 'Nothing goes to guests until your payment is fixed. You can add bookings now.'],
+  ])('doesn’t promise messages without a plan (%s)', (status, words) => {
+    finished(status); show();
+    expect(screen.getByRole('heading', { level: 1, name: 'Harbour Inn is saved' })).toBeVisible();
+    expect(screen.getByText(words)).toBeVisible();
+  });
+  it('doesn’t call a paid plan a trial', () => {
+    finished('active'); show();
+    expect(screen.getByText('Add your next booking, and ReviewSail writes to that guest at the right time.')).toBeVisible();
+    expect(screen.queryByText(/trial/)).not.toBeInTheDocument();
+  });
+  it('promises no messages to a host whose guests all book on Airbnb', () => {
+    finished('inactive', { bookingSites: ['airbnb'] }); show();
+    expect(screen.getByText('Your Airbnb stays are kept here for your records. ReviewSail sends no messages to Airbnb guests.')).toBeVisible();
+  });
+  it('offers the things that can wait, and inviting someone only with a plan', () => {
+    finished('trialing'); const view = show();
+    expect(screen.getByRole('link', { name: /Add a photo/ })).toHaveAttribute('href', '/settings?tab=locations');
+    expect(screen.getByRole('link', { name: /Print your QR code/ })).toHaveAttribute('href', '/settings?tab=locations');
+    expect(screen.getByRole('link', { name: /Invite someone/ })).toHaveAttribute('href', '/settings?tab=team');
+    view.unmount();
+    finished('inactive', { photoPath: 'a/house.jpg' }); show();
+    expect(screen.queryByRole('link', { name: /Invite someone/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Add a photo/ })).not.toBeInTheDocument();
+  });
+  it('is over once the host goes on to add a booking', () => {
+    finished('trialing'); const view = show();
+    fireEvent.click(screen.getByRole('link', { name: 'Add my first booking' }));
+    view.unmount(); show();
+    expect(screen.getByRole('heading', { name: 'Getting started' })).toBeVisible();
   });
 });
 

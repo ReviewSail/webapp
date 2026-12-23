@@ -14,7 +14,7 @@ export function gettingStarted({ location, orders, paid, status = null }: {
 }): GettingStartedItem[] {
   const stays = orders.filter(order => order.locationId === location.id);
   return [
-    // The five setup steps the host just went through count, so the list
+    // The setup steps the host just went through count, so the list
     // doesn't open at "1 of 6" right after them.
     { key: 'setup', label: 'Set up your property', done: !!location.onboardingComplete },
     { key: 'google', label: 'Add your Google review link', done: isUsableReviewUrl(location.googlePlaceUrl ?? '') },

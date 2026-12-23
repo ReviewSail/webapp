@@ -18,7 +18,7 @@ type Props = {
   invalid?: boolean;
   /** The refusal's message, read out with the question it is about. */
   errorId?: string;
-  /** Asks in plain grey rather than as a warning: in setup nothing is wrong yet. */
+  /** Says why in plain grey rather than as a warning: in setup nothing is wrong yet. */
   quietPrompt?: boolean;
 };
 
@@ -49,8 +49,11 @@ export function PropertyLocationPicker({ timezone, onChange, onPendingChange, de
   useEffect(() => { onPendingChange?.(pending); }, [pending, onPendingChange]);
 
   const difference = chosen ? differenceFromYou(timezone, deviceZone, now) : null;
+  const why = 'So messages arrive at a sensible local time.';
+  const there = `It’s ${localTime(timezone, now)} there${difference ? `, ${difference}` : ''}.`;
   const status = chosen
-    ? `It’s ${localTime(timezone, now)} there${difference ? `, ${difference}` : ''}.`
+    ? (quietPrompt ? `${why} ${there}` : there)
+    : quietPrompt && !country ? why
     : country ? 'Choose the time zone the property is in.'
     : 'Choose the country, so messages go out on the property’s local time.';
 
@@ -79,7 +82,7 @@ export function PropertyLocationPicker({ timezone, onChange, onPendingChange, de
           </select>
         </div>
       )}
-      <p id={`${id}-status`} aria-live="polite" className={chosen || quietPrompt ? 'text-xs text-ink-muted' : 'text-xs font-medium text-caution'}>{status}</p>
+      <p id={`${id}-status`} aria-live="polite" className={quietPrompt ? 'text-sm text-ink-muted' : chosen ? 'text-xs text-ink-muted' : 'text-xs font-medium text-caution'}>{status}</p>
     </div>
   );
 }

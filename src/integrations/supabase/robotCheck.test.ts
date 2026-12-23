@@ -81,6 +81,7 @@ describe('withRobotCheck', () => {
     ['/signup', c => c.auth.signUp({ email: 'a@example.com', password: 'password-1', options: { emailRedirectTo: 'https://app.invalid/login' } })],
     ['/token?grant_type=password', c => c.auth.signInWithPassword({ email: 'a@example.com', password: 'password-1' })],
     ['/recover', c => c.auth.resetPasswordForEmail('a@example.com', { redirectTo: 'https://app.invalid/reset-password' })],
+    ['/resend', c => c.auth.resend({ type: 'signup', email: 'a@example.com', options: { emailRedirectTo: 'https://app.invalid/login' } })],
   ];
   it.each(calls)('sends a token with %s', async (path, call) => {
     cloudflare(options => options.callback('token'));

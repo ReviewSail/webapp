@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ArrowRight, FileUp, MessageSquare } from 'lucide-react';
 import { useReviewSail } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
@@ -11,12 +11,15 @@ import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { OnboardingWizard } from '../components/dashboard/OnboardingWizard';
+import { SetupReady } from '../components/dashboard/SetupReady';
+import type { PageFrame } from '../components/Layout';
 import { ComingUp } from '../components/dashboard/ComingUp';
 import { GettingStarted } from '../components/dashboard/GettingStarted';
 import { gettingStarted } from '../lib/gettingStarted';
 import { limitNotice } from '../lib/sendingLimits';
 import { SUPPORT_EMAIL } from '../lib/support';
-import { isFirstSetup } from '../lib/setupFocus';
+import { useSetupReady } from '../lib/setupFocus';
+import { cn } from '../lib/utils';
 import { billingView, trialEndingSoon, whenDaysLeft } from '../lib/billingView';
 
 // Stripe tells ReviewSail about a new plan separately, often a few seconds
@@ -40,6 +43,8 @@ export default function Dashboard() {
   const activeLoc = locations.find(location => location.id === activeLocationId);
   const admin = isAdmin(role);
   const ready = !!activeLoc?.onboardingComplete;
+  const wholeScreen = !!useOutletContext<PageFrame | undefined>()?.wholeScreen;
+  const justSetUp = useSetupReady(activeLocationId) && ready && admin;
   const paid = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
   const channelsEnabled = !!activeLoc && (activeLoc.enableEmail || activeLoc.enableSms);
   const busy = loading || dashboardLoading;
@@ -96,27 +101,35 @@ export default function Dashboard() {
     : confirmingPlan ? 'Sending starts once your plan is confirmed'
     : admin && !paid ? 'Sending paused · Needs an active plan'
     : `${admin ? 'Sending on' : 'Sending set up'} · from ${friendlySendHour(activeLoc.preferredSendHour ?? 10)}, ${timezoneCity(activeLoc.timezone || 'UTC')} time`;
-  // Staff can't do setup, and a host adding a property has met ReviewSail already.
-  const title = ready || !admin ? 'Overview' : isFirstSetup(locations) ? 'Welcome to ReviewSail' : 'Set up your new property';
-  const description = ready ? status : admin ? 'Five short steps, about 5 minutes.' : undefined;
-  return (
-    <div className="space-y-6 sm:space-y-7">
-      <PageHeader title={title} description={description} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
-      {searchParams.get('access_denied') === 'true' && <Notice tone="caution" title="Access restricted">Ask an administrator for access to that area.</Notice>}
-
-      {backFromCheckout && <div role="status">
-        {paid ? <Notice tone="positive" title={subscriptionStatus === 'trialing' ? 'Your free trial has started' : 'Your plan is on'} onDismiss={dismissCheckout}>You can see the details in Settings, under Billing.</Notice>
-          : confirmingPlan ? <Notice title="Confirming your plan…">This can take a minute.</Notice>
-          : <Notice tone="caution" title="We can’t see your plan yet" action={<Button size="sm" variant="secondary" onClick={() => setPlanChecks(0)}>Check again</Button>}>If it still isn’t here in a few minutes, email {SUPPORT_EMAIL}.</Notice>}
-      </div>}
-
-      {attention.length > 0 ? <section className="rounded-xl border border-line bg-card px-5 sm:px-6" aria-labelledby="attention-heading">
+  const accessDenied = searchParams.get('access_denied') === 'true' && <Notice tone="caution" title="Access restricted">Ask an administrator for access to that area.</Notice>;
+  const checkout = backFromCheckout && <div role="status">
+    {paid ? <Notice tone="positive" title={subscriptionStatus === 'trialing' ? 'Your free trial has started' : 'Your plan is on'} onDismiss={dismissCheckout}>You can see the details in Settings, under Billing.</Notice>
+      : confirmingPlan ? <Notice title="Confirming your plan…">This can take a minute.</Notice>
+      : <Notice tone="caution" title="We can’t see your plan yet" action={<Button size="sm" variant="secondary" onClick={() => setPlanChecks(0)}>Check again</Button>}>If it still isn’t here in a few minutes, email {SUPPORT_EMAIL}.</Notice>}
+  </div>;
+  // Its own words cover the plan, except one that never shows up.
+  if (justSetUp) return <>{!paid && !confirmingPlan && checkout}<SetupReady location={activeLoc} status={subscriptionStatus} confirmingPlan={confirmingPlan} /></>;
+  const needsAttention = attention.length > 0 ? <section className="rounded-xl border border-line bg-card px-5 sm:px-6" aria-labelledby="attention-heading">
         <h2 id="attention-heading" className="pt-5 text-lg font-semibold tracking-tight">Needs your attention</h2>
         <div className="divide-y divide-line">{attention.map(item => <div key={item.title} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4"><div><h3 className="text-sm font-medium text-ink">{item.title}</h3><p className="mt-1 text-sm text-ink-muted">{item.description}</p></div>{item.adminOnlyAction ? <span className="text-sm text-ink-muted">{item.action}</span> : item.href.startsWith('mailto:')
           ? <a href={item.href} className="inline-flex min-h-9 items-center text-sm font-medium text-brand-700 hover:underline">{item.action}</a>
           : <Link to={item.href} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">{item.action}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>}</div>)}</div>
-      </section> : null}
+      </section> : null;
+  // Setup asks its own questions as the page's heading, so there is no other.
+  if (!ready && admin) return (
+    <div className={wholeScreen ? 'flex flex-1 flex-col' : 'space-y-6'}>
+      {(accessDenied || checkout || needsAttention) && <div className={cn('space-y-4', wholeScreen && 'px-5 pt-5 md:px-8')}>{accessDenied}{checkout}{needsAttention}</div>}
+      <div className={wholeScreen ? 'flex flex-1 flex-col' : 'setup-framed overflow-hidden rounded-2xl border border-line'}><OnboardingWizard /></div>
+    </div>
+  );
+  return (
+    <div className="space-y-6 sm:space-y-7">
+      <PageHeader title="Overview" description={ready ? status : undefined} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
+      {accessDenied}
+      {checkout}
+      {needsAttention}
 
+      {/* Staff: says that an administrator is setting the property up. */}
       <OnboardingWizard />
       {showSteps && <GettingStarted items={steps} />}
 
