@@ -1,3 +1,4 @@
+import { channelOrder } from '../../../supabase/functions/process-reviews/textRules';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -254,13 +255,14 @@ describe('what the host sees their guest get', () => {
     expect(preview()).toHaveTextContent('What each guest gets, and when');
     for (const each of ['Arrival day', 'How’s your stay?', 'Checkout day', 'How was your stay?', 'Next morning', 'Help the next guest']) expect(preview()).toHaveTextContent(each);
   });
-  it('says the messages go by text or email, and that the reminder tries email first', () => {
+  it('says the messages go by text or email, and that the last one tries email first', () => {
     atBookings(); mock.state.locations[0].enableSms = true; const view = render(content());
-    expect(preview()).toHaveTextContent('Sent by text if we can text their number, otherwise by email.');
-    expect(preview()).not.toHaveTextContent('The reminder tries email first.');
+    // The sender treats "Help the next guest" and the reminder alike: both are its 'reminder' phase.
+    expect(channelOrder('reminder')).toEqual(['email', 'sms']);
+    expect(preview()).toHaveTextContent('Sent by text if we can text their number, otherwise by email. The last one tries email first.');
     view.unmount();
     mock.state.locations[0].googlePlaceUrl = ''; const noLink = render(content());
-    expect(preview()).toHaveTextContent('otherwise by email. The reminder tries email first.');
+    expect(preview()).toHaveTextContent('otherwise by email. The last one tries email first.');
     noLink.unmount();
     // No texts for a property that has them switched off, or with nobody to message.
     mock.state.locations[0].enableSms = false; const noTexts = render(content());

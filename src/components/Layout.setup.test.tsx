@@ -63,6 +63,7 @@ it('keeps the whole screen for "ready", until the host goes on to the Overview',
   markSetupReady('a'); show();
   expect(screen.queryByText('Side menu')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save and finish later' })).not.toBeInTheDocument();
+  expect(screen.getByText('Overview', { exact: true })).toHaveClass('sm:hidden'); // One line on a phone.
   fireEvent.click(screen.getByRole('button', { name: 'Go to your overview' }));
   expect(screen.getAllByText('Side menu').length).toBeGreaterThan(0);
   act(() => clearSetupReady());

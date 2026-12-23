@@ -273,6 +273,16 @@
   .setup-fields {
     padding: 20px;
   }
+  /* A question the cursor is sent to stops clear of the stuck buttons, with its message in view. */
+  .setup-fields :is(input, select, summary, a) {
+    scroll-margin-block: 48px 230px;
+  }
+  /* A phone on its side: stuck buttons would leave a strip to read in. */
+  @media (max-height: 500px) {
+    .setup-actions {
+      position: static;
+    }
+  }
 
   /* What a guest's phone shows. Always light, like the phone it stands for. */
   .guest-phone {
