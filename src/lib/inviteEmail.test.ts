@@ -110,14 +110,14 @@ describe('the review invite email', () => {
 });
 
 describe('the sender name', () => {
-  it('is the property, via ReviewSail, on the configured address', () => {
+  it('is the property alone, so a phone has room for its name, on the configured address', () => {
     expect(inviteSender('Gransäng Loft House', 'hello@example.com'))
-      .toBe('"Gransäng Loft House via ReviewSail" <hello@example.com>');
+      .toBe('"Gransäng Loft House" <hello@example.com>');
   });
 
   it('cannot be used to change the address', () => {
     expect(inviteSender('Inn" <other@example.com>,\r\nBcc: x', 'ReviewSail <hello@example.com>'))
-      .toBe('"Inn other@example.com, Bcc: x via ReviewSail" <hello@example.com>');
+      .toBe('"Inn other@example.com, Bcc: x" <hello@example.com>');
   });
 
   it('falls back to the bare address without a property name', () => {
@@ -143,7 +143,7 @@ describe('where a guest reply goes', () => {
 
   it('is on the message handed to the email provider', () => {
     expect(JSON.parse(JSON.stringify(guestEmail({ ...message, contactEmail: 'host@example.com', html: '<p>Hi</p>' })))).toEqual({
-      from: '"Gransäng Loft House via ReviewSail" <hello@example.com>',
+      from: '"Gransäng Loft House" <hello@example.com>',
       to: 'guest@example.com', subject: 'Hello', text: 'Hi', html: '<p>Hi</p>', reply_to: 'host@example.com',
     });
   });

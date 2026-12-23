@@ -7,7 +7,7 @@ import { supabase } from '../../integrations/supabase/client';
 import { isAdmin } from '../../lib/roles';
 import { assessGoogleReviewUrl } from '../../lib/googleReviewUrl';
 import { propertyNameProblem } from '../../lib/hostWording';
-import { FindReviewLink } from '../settings/ReviewLinkHelp';
+import { FindReviewLink, type LinkRoute } from '../settings/ReviewLinkHelp';
 import { PropertyLocationPicker } from '../settings/PropertyLocationPicker';
 import { countryOfZone } from '../../lib/propertyTime';
 import { leaveForCheckout } from '../../lib/redirect';
@@ -144,6 +144,7 @@ function PropertySetup({ location }: { location: Location }) {
     previousStep.current = step;
   }, [step]);
   const assessment = assessGoogleReviewUrl(googleUrl);
+  const [linkRoute, setLinkRoute] = useState<LinkRoute | null>(null);
   const moveTo = (next: number) => {
     if (!mounted.current) return;
     setTest(null);
@@ -315,7 +316,7 @@ function PropertySetup({ location }: { location: Location }) {
   const needsPlan = !paid && !airbnbOnly;
   const [title, intro] = [
     ['What do guests call your place?', 'Watch the message fill in as you type.'],
-    ['Where can guests review you?', 'Every guest gets the same Google button, whatever they rate you.'],
+    ['Add your Google review link', 'Every guest gets a button to review you on Google, whatever they rate you.'],
     ['Check in while guests are still there?', 'One short message, so you hear about a problem in time to fix it.'],
     ['How will bookings get here?', airbnbOnly ? 'Your Airbnb stays are kept here for your records.' : 'Add each booking before the guest arrives. ReviewSail does the rest.'],
   ][step - 1];
@@ -366,9 +367,10 @@ function PropertySetup({ location }: { location: Location }) {
               </div>
             </>}
             {step === 2 && <>
+              {!assessment.opensReviewComposer && <FindReviewLink route={linkRoute} onChoose={setLinkRoute} />}
               <div>
                 <label htmlFor="onboarding-google" className={labelClass}>Google review link</label>
-                <input ref={googleInput} id="onboarding-google" value={googleUrl} onChange={event => { setGoogleUrl(event.target.value); answered('google'); }} placeholder="https://g.page/r/…/review" className={inputClass}
+                <input ref={googleInput} id="onboarding-google" value={googleUrl} onChange={event => { setGoogleUrl(event.target.value); answered('google'); }} placeholder={linkRoute === 'place' ? 'ChIJ…' : 'https://g.page/r/…/review'} className={inputClass}
                   aria-invalid={assessment.kind === 'invalid' || undefined} aria-describedby={['onboarding-google-note', problemId('google')].filter(Boolean).join(' ')} />
                 {problemNote('google')}
                 <p id="onboarding-google-note" aria-live="polite" className={cn('text-sm', assessment.opensReviewComposer ? 'font-semibold text-positive' : assessment.kind === 'invalid' ? 'text-critical' : 'text-ink-muted', googleUrl.trim() && !problems.google && 'mt-2')}>
@@ -376,7 +378,6 @@ function PropertySetup({ location }: { location: Location }) {
                 </p>
                 {google && <a href={assessment.normalized} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">Check that it opens your place <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>}
               </div>
-              <FindReviewLink />
             </>}
             {step === 3 && <>
               <CheckinStep choice={checkin} options={checkinCards} onChange={setCheckin} arrival={arrival} timezone={timezone}

@@ -72,9 +72,9 @@ export default function Dashboard() {
   if (dashboardError) return <div className="space-y-6"><PageHeader title="Overview" /><Notice tone="critical" title="We couldn’t load your overview" action={<Button onClick={retry} loading={refreshing}>Try again</Button>}>Your saved information hasn’t changed. Refresh to try loading it again.</Notice></div>;
   if (!activeLoc || !summary) return <div className="space-y-6"><PageHeader title="Overview" /><Notice title="Choose a property to get started" action={admin ? <Button onClick={() => navigate('/settings?tab=locations')}>Manage properties</Button> : undefined}>Select a property from the header{admin ? ' or add one in Settings.' : ', or ask your administrator for access.'}</Notice></div>;
 
-  // Until every step is done, one list guides an administrator; it stands in
-  // for the separate photo prompt and the first-guests card.
-  // Its last step is the one place to subscribe, so nothing below repeats it.
+  // Until every step is done, this guides an administrator; it stands in for
+  // the separate photo prompt and the first-guests card. It has the one place
+  // to subscribe, so nothing below repeats it.
   const steps = ready && admin ? gettingStarted({ location: activeLoc, orders, paid, status: subscriptionStatus }) : [];
   const plural = (count: number) => count === 1 ? 'message' : 'messages';
   const { helpPageNotes: help, earlierNotes: earlier } = summary;
@@ -97,9 +97,10 @@ export default function Dashboard() {
     ...(trialEnds ? [{ title: `Your free trial ends ${trialEnds}`, description: 'Add a card so guests keep getting their messages.', href: '/settings?tab=billing', action: 'Add a card' }] : []),
   ];
   // One short line: is sending on, and when do messages go.
+  // Without a plan, the getting-started panel says what is missing.
   const status = !channelsEnabled ? 'Sending paused · Email and text messages are off'
     : confirmingPlan ? 'Sending starts once your plan is confirmed'
-    : admin && !paid ? 'Sending paused · Needs an active plan'
+    : admin && !paid ? undefined
     : `${admin ? 'Sending on' : 'Sending set up'} · from ${friendlySendHour(activeLoc.preferredSendHour ?? 10)}, ${timezoneCity(activeLoc.timezone || 'UTC')} time`;
   const accessDenied = searchParams.get('access_denied') === 'true' && <Notice tone="caution" title="Access restricted">Ask an administrator for access to that area.</Notice>;
   const checkout = backFromCheckout && <div role="status">
@@ -131,7 +132,7 @@ export default function Dashboard() {
 
       {/* Staff: says that an administrator is setting the property up. */}
       <OnboardingWizard />
-      {showSteps && <GettingStarted items={steps} />}
+      {showSteps && <GettingStarted items={steps} location={activeLoc} />}
 
       {ready && !summary.hasActivity && !showSteps && <section className="max-w-[660px] rounded-xl border border-line bg-card p-6 sm:p-8">
         <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><MessageSquare className="h-5 w-5" aria-hidden="true" /></div>
