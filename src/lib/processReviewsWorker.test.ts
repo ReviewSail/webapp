@@ -69,8 +69,10 @@ async function run({ phase = 'initial', place = {}, person = {}, claim = () => (
   });
   const texts: Record<string, string>[] = [];
   const emails: { from: string; subject: string; text: string; html: string }[] = [];
-  const fetch = async (url: string, init: { body: string }) => {
+  const keys: string[] = [];
+  const fetch = async (url: string, init: { body: string; headers: Record<string, string> }) => {
     if (url.includes('twilio')) { texts.push(Object.fromEntries(new URLSearchParams(init.body))); return Response.json({ sid: 'SM1', status: 'queued' }); }
+    keys.push(init.headers['Idempotency-Key']);
     emails.push(JSON.parse(init.body)); return Response.json({ id: 'email-1' });
   };
   let handler!: (request: Request) => Promise<Response>;
@@ -87,7 +89,7 @@ async function run({ phase = 'initial', place = {}, person = {}, claim = () => (
   });
   const response = await handler(new Request('https://f.invalid', { method: 'POST', headers: { Authorization: 'Bearer cron' }, body: '{}' }));
   expect(response.status).toBe(200);
-  return { texts, emails, claims, selects, results: (await response.json()).results };
+  return { texts, emails, keys, claims, selects, results: (await response.json()).results };
 }
 
 beforeEach(() => vi.restoreAllMocks());
@@ -108,6 +110,14 @@ describe('who guests hear from', () => {
   it('texts the reminder from the approved name too, when there is no email to use', async () => {
     const { texts } = await run({ phase: 'reminder', person: { email: null } });
     expect(texts).toEqual([expect.objectContaining({ From: 'Gransang LH', Body: expect.stringContaining('Google Maps') })]);
+  });
+});
+
+describe('an invite resent to a corrected email', () => {
+  it('gets its own key, since Resend refuses a used one with a new address', async () => {
+    const person = { phone: null };
+    expect((await run({ person })).keys).toEqual(['reviewsail/stay/initial/email']);
+    expect((await run({ person, claim: () => ({ claimed: true, resend: 1 }) })).keys).toEqual(['reviewsail/stay/initial/email/1']);
   });
 });
 

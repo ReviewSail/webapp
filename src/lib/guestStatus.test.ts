@@ -59,6 +59,12 @@ describe('an email that bounced', () => {
     expect(guestStatus(request('sent'), [bounce, tap], []).key).toBe('tapped_google');
     expect(guestStatus(request('opted_out'), [bounce], []).key).toBe('unsubscribed');
   });
+  it('is put behind by an invite sent since, until that one bounces too', () => {
+    const sent = { ...bounce, id: 's', eventType: 'sent', createdAt: '2026-12-08T10:00:00Z' };
+    expect(guestStatus(request('sent'), [bounce, sent], []).key).toBe('asked');
+    expect(guestStatus(request('sent'), [{ ...sent, createdAt: '2026-12-08T09:00:00Z' }, bounce], []).key).toBe('bounced');
+    expect(guestStatus(request('sent'), [bounce, sent, { ...bounce, id: 'b2', createdAt: '2026-12-08T10:01:00Z' }], []).key).toBe('bounced');
+  });
   it('only counts this guest’s own bounce', () => {
     expect(guestStatus(request('sent'), [{ ...bounce, requestId: 'other' }], []).key).toBe('asked');
   });

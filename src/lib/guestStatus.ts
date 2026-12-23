@@ -58,6 +58,9 @@ export function guestStatus(
   const mine = events.filter(event => event.requestId === request.id);
   const replies = feedbacks.filter(feedback => feedback.requestId === request.id);
   const tapped = mine.some(event => event.eventType === 'clicked');
+  // An invite sent since, to a corrected address, puts a bounce behind it.
+  const last = (type: string) => Math.max(...mine.filter(event => event.eventType === type).map(event => Date.parse(event.createdAt)));
+  const bounced = mine.some(event => event.eventType === 'bounced') && !(last('sent') > last('bounced'));
   // 1 to 3 stars is stored as a 'complaint'. The owner needs to know about it
   // whatever the guest did next, so it outranks a Google tap.
   const unhappy = replies.some(feedback => feedback.kind === 'complaint' || (feedback.starRating != null && feedback.starRating <= 3));
@@ -69,7 +72,7 @@ export function guestStatus(
     : request.status === 'already_reviewed' ? 'already_reviewed'
     : replies.length && replies.every(feedback => feedback.kind === 'recovery') ? 'help'
     : replies.length || request.status === 'private_feedback' || request.status === 'clicked' ? 'replied'
-    : mine.some(event => event.eventType === 'bounced') ? 'bounced'
+    : bounced ? 'bounced'
     : request.status === 'pending' ? (isAirbnbStay(source) ? 'airbnb' : 'waiting')
     : 'asked';
   const moments = [request.sentAt, ...mine.map(event => event.createdAt), ...replies.map(feedback => feedback.createdAt)]

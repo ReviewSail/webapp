@@ -172,7 +172,9 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
           </select>
           {isAirbnbStay(values.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_KEPT}</p>}
         </div>
-        {alreadyMessaged && <p className="text-sm text-ink-muted">Messages already sent aren’t sent again to a new email or phone.</p>}
+        {alreadyMessaged && <p className="text-sm text-ink-muted">{request.status === 'sent' && canResendRequest(request.status, order.source)
+          ? 'To send the invite to a new email or phone, save it, then choose Resend Invite.'
+          : 'Messages already sent aren’t sent again to a new email or phone.'}</p>}
         {errorLine}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" loading={busy}>Save changes</Button>

@@ -81,8 +81,14 @@ describe('fixing a guest', () => {
     expect(screen.getByText('Airbnb stays are kept for your records, not messaged.')).toBeInTheDocument();
   });
 
-  it('says a new address doesn’t bring back messages already sent', () => {
+  it('says how to send the invite to a new address', () => {
     show({ request: { status: 'sent', sentAt: '2026-12-14T13:00:00Z' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByText('To send the invite to a new email or phone, save it, then choose Resend Invite.')).toBeInTheDocument();
+  });
+
+  it('says a new address doesn’t bring back messages already sent, once the invite can’t be resent', () => {
+    show({ request: { status: 'clicked', sentAt: '2026-12-14T13:00:00Z' } });
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByText('Messages already sent aren’t sent again to a new email or phone.')).toBeInTheDocument();
   });

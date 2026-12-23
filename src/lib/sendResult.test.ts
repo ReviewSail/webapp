@@ -54,6 +54,11 @@ describe('what a send that reached nobody is called', () => {
     for (const text of ['all_texts_today', 'all_texts_month']) expect(said(text, null)).toMatch(/texts are paused.*no email address/);
   });
 
+  it('says the invite already went another way, not to check provider logs', () => {
+    const status = unsuccessfulStatus({ sms: { status: 'failed', reason: 'another_channel_attempted' }, email: notNeeded });
+    expect(SINGLE_SEND_ERRORS[status]).toMatch(/already sent.*other contact/);
+  });
+
   it('puts a provider’s refusal before a limit that only moved the message to email', () => {
     expect(unsuccessfulStatus({
       sms: { status: 'skipped', reason: 'texts_today' }, email: { status: 'failed', reason: 'provider_rejected' },
