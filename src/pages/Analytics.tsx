@@ -317,10 +317,10 @@ export default function Analytics() {
                   type="monotone"
                   dataKey="requested"
                   name="Invites sent"
-                  stroke="#6366f1"
+                  stroke="hsl(var(--brand-500))"
                   strokeWidth={2}
                   dot={false}
-                  activeDot={{ r: 4, fill: '#6366f1' }}
+                  activeDot={{ r: 4, fill: 'hsl(var(--brand-500))' }}
                 />
                 <Line
                   type="monotone"
