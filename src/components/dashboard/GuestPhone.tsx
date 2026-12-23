@@ -150,7 +150,7 @@ export function LockScreen({ place, messages }: { place: string; messages: { whe
   );
 }
 
-/** A lake at dusk: the wallpaper. */
+/** A holiday home by a lake at dusk: the wallpaper. */
 function Lake() {
   return (
     <svg className="gp-wallpaper" viewBox="0 0 308 670" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -162,7 +162,36 @@ function Lake() {
       <path d="M0 372c40-26 72-40 108-22s60 6 92-14 72-22 108 4v62H0z" fill="#3b5677" />
       <path d="M0 390l14-16 10 10 12-20 12 18 12-12 16 18 20-8 22 12 34-4 40 4 28-10 14-16 10 14 14-22 12 20 12-14 12 18 14-8v32H0z" fill="#132a45" />
       <rect y="398" width="308" height="272" fill="url(#gp-lake)" />
-      <path d="M96 424h70M120 440h96M70 458h54M150 478h84" stroke="#f1c3a0" strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M20 424h70M30 444h50M44 466h54" stroke="#f1c3a0" strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round" />
+      <g opacity="0.3" transform="matrix(1 0 0 -0.55 0 625)"><House /></g>
+      <path d="M308 392c-60-4-130-2-206 12 60 6 140 6 206 4z" fill="#0d2036" />
+      <House />
+      <path d="M160 402h22l10 40h-42z" fill="#5a4a48" /><path d="M158.500 410h25M156.500 418h29M154.500 426h33M152.500 434h37" stroke="#2c2a33" strokeWidth="1.2" />
     </svg>
+  );
+}
+
+/** Red with white corners and its lights on, standing on the shore. */
+function House() {
+  const window = (x: number, y: number, width = 17) => (
+    <g key={`${x}-${y}`}>
+      <rect x={x} y={y} width={width} height="20" fill="#ffd68a" stroke="#f6efe6" strokeWidth="2.4" />
+      <path d={`M${x + width / 2} ${y}v20M${x} ${y + 9}h${width}`} stroke="#f6efe6" strokeWidth="1.4" />
+    </g>
+  );
+  return (
+    <g>
+      <rect x="250" y="256" width="13" height="30" fill="#4a3a40" />
+      <rect x="192" y="320" width="100" height="83" fill="#8c352f" />
+      <path d="M182 324l18-48h80l20 48z" fill="#26303f" />
+      <rect x="140" y="318" width="62" height="85" fill="#a03d35" />
+      <path d="M140 320l31-48 31 48z" fill="#a03d35" />
+      <path d="M133 324l38-58 38 58" fill="none" stroke="#f6efe6" strokeWidth="5" strokeLinejoin="round" />
+      <path d="M141.500 322v81M200.500 322v81M290.500 325v78" stroke="#f6efe6" strokeWidth="3" />
+      {window(162.500, 296)}
+      {window(147, 342, 15)}
+      {window(213, 342)}{window(238, 342)}{window(263, 342)}
+      <rect x="171" y="352" width="20" height="51" fill="#f6efe6" /><rect x="173.500" y="354.500" width="15" height="48.500" fill="#2f5f8f" /><rect x="176" y="358" width="10" height="13" fill="#ffd68a" />
+    </g>
   );
 }
