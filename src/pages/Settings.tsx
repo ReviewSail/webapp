@@ -533,7 +533,7 @@ export default function SettingsPage() {
                     max={REMINDER_HOURS.last}
                     value={sendHour}
                     onChange={(e) => setSendHour(Number(e.target.value))}
-                    className="w-full accent-indigo-600 pointer-coarse:h-11"
+                    className="w-full accent-brand-600 pointer-coarse:h-11"
                   />
                   <div className="flex justify-between text-[10px] text-ink-faint mt-1">
                     <span>{formatHourInZone(REMINDER_HOURS.first)}</span>

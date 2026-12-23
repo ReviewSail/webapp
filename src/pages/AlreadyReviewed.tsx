@@ -39,7 +39,7 @@ export default function AlreadyReviewed() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center">
-          <RefreshCw className="h-8 w-8 animate-spin mx-auto text-indigo-600" />
+          <RefreshCw className="h-8 w-8 animate-spin mx-auto text-brand-600" />
           <p className="text-sm text-slate-600">Processing your request...</p>
         </div>
       </div>
