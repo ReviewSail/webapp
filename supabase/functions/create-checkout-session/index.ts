@@ -36,11 +36,12 @@ serve(async (req) => {
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
     if (!serviceKey) throw new Error('Checkout storage not configured')
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } })
-    const prepare = async (expiredOperation: string | null = null) => {
+    // `closedOperation`: an attempt Stripe shows can't be paid again.
+    const prepare = async (closedOperation: string | null = null) => {
       // EGRESS-COST: low — one serialized account checkout attempt.
       const { data, error } = await admin.rpc('prepare_billing_checkout', {
         p_account_id: member.account_id, p_actor_id: user.id, p_email: user.email || '',
-        p_app_url: appUrl.origin, p_expired_operation: expiredOperation,
+        p_app_url: appUrl.origin, p_expired_operation: closedOperation,
       })
       if (error || !data) throw new Error('Could not prepare checkout safely')
       return data
@@ -109,8 +110,18 @@ serve(async (req) => {
         if (await checkExistingSubscription(attempt)) return reply(409, { error: 'An existing subscription needs attention. Use Manage Billing.' })
         return reply(200, { url: checkoutUrl(existing) })
       }
-      if (existing.status === 'complete') return reply(409, { error: 'Checkout already completed. Billing is updating; do not purchase again.' })
-      if (existing.status !== 'expired') throw new Error('Unknown checkout status')
+      if (existing.status === 'complete') {
+        // Used up, but only for the plan it bought: once Stripe says that one
+        // has ended, a new checkout may replace this one.
+        const boughtId = idOf(existing.subscription)
+        const bought = boughtId ? await stripe('subscriptions/' + encodeURIComponent(boughtId)) : null
+        if (bought && (bought.id !== boughtId || idOf(bought.customer) !== attempt.customer_id || typeof bought.status !== 'string')) {
+          throw new Error('Subscription identity mismatch')
+        }
+        if (!bought || !ended(bought.status)) {
+          return reply(409, { error: 'Checkout already completed. Billing is updating; do not purchase again.' })
+        }
+      } else if (existing.status !== 'expired') throw new Error('Unknown checkout status')
       attempt = await prepare(attempt.operation_id)
       if (attempt.blocked) return reply(409, { error: 'A subscription already exists. Use Manage Billing.' })
       // A competing request may already have finished the replacement.
