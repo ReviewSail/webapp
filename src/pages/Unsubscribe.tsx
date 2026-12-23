@@ -14,15 +14,14 @@ import { supabase } from '../integrations/supabase/client';
 export default function Unsubscribe() {
   const [searchParams] = useSearchParams();
   const { code } = useParams<{ code?: string }>();
-  // The short /u/ link in a text asks for one tap first: link checkers and
+  // Every link asks for one tap first: mail scanners, link checkers and
   // previews open links without anyone tapping.
-  const fromText = code !== undefined;
-  const [confirmed, setConfirmed] = useState(!fromText);
+  const [confirmed, setConfirmed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
 
-  const requestId = fromText ? decodeRequestId(code) : searchParams.get('request_id');
+  const requestId = code !== undefined ? decodeRequestId(code) : searchParams.get('request_id');
 
   useEffect(() => {
     if (!requestId) {
