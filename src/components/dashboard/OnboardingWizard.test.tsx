@@ -254,6 +254,21 @@ describe('what the host sees their guest get', () => {
     expect(preview()).toHaveTextContent('What each guest gets, and when');
     for (const each of ['Arrival day', 'How’s your stay?', 'Checkout day', 'How was your stay?', 'Next morning', 'Help the next guest']) expect(preview()).toHaveTextContent(each);
   });
+  it('says the messages go by text or email, and that the reminder tries email first', () => {
+    atBookings(); mock.state.locations[0].enableSms = true; const view = render(content());
+    expect(preview()).toHaveTextContent('Sent by text if we can text their number, otherwise by email.');
+    expect(preview()).not.toHaveTextContent('The reminder tries email first.');
+    view.unmount();
+    mock.state.locations[0].googlePlaceUrl = ''; const noLink = render(content());
+    expect(preview()).toHaveTextContent('otherwise by email. The reminder tries email first.');
+    noLink.unmount();
+    // No texts for a property that has them switched off, or with nobody to message.
+    mock.state.locations[0].enableSms = false; const noTexts = render(content());
+    expect(preview()).not.toHaveTextContent('by text');
+    noTexts.unmount();
+    mock.state.locations[0].enableSms = true; mock.state.locations[0].bookingSites = ['airbnb']; render(content());
+    expect(preview()).not.toHaveTextContent('by text');
+  });
   it('promises the reminder instead of Google without a link', () => {
     atBookings(); mock.state.locations[0].googlePlaceUrl = ''; render(content());
     expect(preview()).toHaveTextContent('3 days later');
@@ -378,8 +393,10 @@ describe('how bookings get here', () => {
     atBookings(); render(content());
     expect(screen.queryByLabelText('Which one?')).not.toBeInTheDocument();
     const manager = screen.getByRole('radio', { name: 'I use a channel manager' });
-    expect(manager).toHaveAccessibleDescription(/Connecting is coming soon/);
+    expect(manager).toHaveAccessibleDescription(/Not connected yet\. Add bookings yourself for now\.$/);
     fireEvent.click(manager);
+    // Nothing in the app tells a host when a connection is ready, so it doesn't promise to.
+    expect(screen.queryByText(/tell you when|coming soon/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Which one?'), { target: { value: 'other' } });
     fireEvent.change(screen.getByLabelText('Its name'), { target: { value: '  Cloudbeds ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));

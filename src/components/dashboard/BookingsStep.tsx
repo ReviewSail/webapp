@@ -34,7 +34,7 @@ export function BookingsStep({ choice, onChange, labelClass, inputClass }: {
       <fieldset className="grid gap-3">
         <legend className="sr-only">How bookings reach ReviewSail</legend>
         {card('self', 'I’ll add them myself', 'Upload your reservations list, type one in, or send guests your link.')}
-        {card('manager', 'I use a channel manager', 'Smoobu, Beds24, Hostaway and others. Connecting is coming soon.')}
+        {card('manager', 'I use a channel manager', 'Smoobu, Beds24, Hostaway and others. Not connected yet. Add bookings yourself for now.')}
       </fieldset>
       {choice.route === 'manager' && <div className="space-y-3">
         <div>
@@ -49,7 +49,7 @@ export function BookingsStep({ choice, onChange, labelClass, inputClass }: {
           <label htmlFor="channel-manager-name" className={labelClass}>Its name</label>
           <input id="channel-manager-name" maxLength={60} value={choice.otherName} onChange={event => onChange({ ...choice, otherName: event.target.value })} className={inputClass} />
         </div>}
-        <p className="text-sm text-ink-muted">We’ll tell you when yours is ready. Until then, add bookings yourself.</p>
+        <p className="text-sm text-ink-muted">This helps us decide which one to connect first.</p>
       </div>}
     </>
   );
