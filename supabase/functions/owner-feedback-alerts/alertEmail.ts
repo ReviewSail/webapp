@@ -12,9 +12,8 @@ export type AlertDetails = {
   canReply?: boolean | null;
 };
 
-const BUTTON_COLOURS = 'background-color:#0071c2;'
-  + 'background-image:linear-gradient(105deg,#65baf2 0%,#0071c2 65%,#004aa4 100%);'
-  + 'text-shadow:0 1px 2px rgba(0,40,100,0.35)';
+// The app's flat main-button blue (brand-600).
+const BUTTON_COLOUR = 'background-color:#0071c2';
 const HAS_ADDRESS = 'Their email address is with the note.';
 const NO_ADDRESS = 'No email address was left. Reply through your booking site.';
 
@@ -65,7 +64,7 @@ export function composeOwnerAlert(details: AlertDetails): { subject: string; tex
     + stars
     + `<p style="margin:0 0 8px;font-size:22px;line-height:1.3;font-weight:700">${copy.headline}</p>`
     + `<p style="margin:0 0 24px;color:#4b5563">${copy.detail}</p>`
-    + `<a href="${escapeHtml(url)}" style="display:block;${BUTTON_COLOURS};color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:10px">${copy.action}</a>`
+    + `<a href="${escapeHtml(url)}" style="display:block;${BUTTON_COLOUR};color:#ffffff;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:10px">${copy.action}</a>`
     + `</div>`
     + `<p style="margin:16px 0 0;font-size:13px;color:#6b7280">${footer.join('<br>')}</p>`
     + `</div></body></html>`;

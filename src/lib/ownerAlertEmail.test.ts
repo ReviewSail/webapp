@@ -16,6 +16,12 @@ describe('the email a host gets about private feedback', () => {
       expect(mail.text).toContain(`${rating} out of 5 stars`);
     });
 
+  it('has a flat blue button like the app’s own', () => {
+    const button = /<a href[^>]*style="([^"]*)"/.exec(compose({ kind: 'complaint', rating: 1 }).html)![1];
+    expect(button).toContain('background-color:#0071c2');
+    expect(button).not.toMatch(/gradient|text-shadow/);
+  });
+
   it('says whether the guest can be written back to', () => {
     expect(compose({ kind: 'complaint', rating: 2, canReply: true }).text).toContain('Their email address is with the note.');
     expect(compose({ kind: 'complaint', rating: 2, canReply: false }).text)
