@@ -23,9 +23,9 @@ export function SetupPreview({ step, location, name, google, checkin, arrival, t
   const note = quiet ? 'Their first message comes after checkout.'
     : nobody ? 'ReviewSail sends them none. The code you print for your property still works for them.'
     : airbnb !== 'none' ? 'Guests who book on Airbnb don’t get this.' : null;
-  // The sender's own order: a text first, email as the backup, and the other way round for the reminder (textRules.channelOrder).
+  // The sender's own order: a text first, email as the backup, and the other way round for the last message (textRules.channelOrder).
   const channels = step === 4 && !nobody && location.enableSms !== false && location.enableEmail !== false
-    ? `Sent by text if we can text their number, otherwise by email.${google ? '' : ' The reminder tries email first.'}` : null;
+    ? 'Sent by text if we can text their number, otherwise by email. The last one tries email first.' : null;
   return (
     <aside aria-label="What your guest sees" className="setup-preview">
       <p className="text-[15px] font-semibold text-brand-900 dark:text-ink">{title}</p>

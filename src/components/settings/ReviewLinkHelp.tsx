@@ -64,7 +64,7 @@ export const FindReviewLink = () => (
   <section aria-label="How to find it" className="rounded-xl border border-line bg-card p-4 text-[15px] leading-relaxed">
     <ManagedRoute />
     <details className="mt-3 border-t border-line pt-3">
-      <summary className="cursor-pointer font-semibold text-brand-700 pointer-coarse:py-2">I don’t manage it on Google</summary>
+      <summary className="cursor-pointer font-semibold text-brand-700 pointer-coarse:py-2.5">I don’t manage it on Google</summary>
       <div className="mt-3"><PlaceIdRoute /></div>
     </details>
   </section>
