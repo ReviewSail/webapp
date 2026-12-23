@@ -465,7 +465,7 @@ function usePlanAction(status: SubscriptionStatus) {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const pastDue = status === 'past_due';
-  const label = pastDue ? 'Update payment' : startPlanLabel(status);
+  const label = startPlanLabel(status);
 
   const run = async () => {
     setBusy(true);

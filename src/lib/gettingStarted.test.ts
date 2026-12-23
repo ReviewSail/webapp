@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gettingStarted } from './gettingStarted';
-import type { Location, Order } from '../context/ReviewSailContext';
+import type { Location, Order, SubscriptionStatus } from '../context/ReviewSailContext';
 
 const location = { id: 'a', googlePlaceUrl: '', photoPath: null } as unknown as Location;
 const stay = (id: string, locationId = 'a', source: string | null = 'csv'): Order =>
@@ -41,9 +41,10 @@ describe('the getting-started list', () => {
     const list = gettingStarted({ location: { ...location, googlePlaceUrl: 'not a link' }, orders: [], paid: false });
     expect(list.find(item => item.key === 'google')!.done).toBe(false);
   });
-  it('offers the free trial, or a restart to an account whose plan ended', () => {
-    const plan = (canceled: boolean) => gettingStarted({ location, orders: [], paid: false, canceled }).find(item => item.key === 'plan')!.label;
-    expect(plan(false)).toBe('Start your free trial');
-    expect(plan(true)).toBe('Restart your plan');
+  it('offers the free trial only to an account that never had a plan', () => {
+    const plan = (status: SubscriptionStatus) => gettingStarted({ location, orders: [], paid: false, status }).find(item => item.key === 'plan')!.label;
+    expect(plan('inactive')).toBe('Start your free trial');
+    expect(plan('canceled')).toBe('Restart your plan');
+    expect(plan('past_due')).toBe('Update your payment');
   });
 });

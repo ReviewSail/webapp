@@ -3,16 +3,16 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { OnboardingWizard } from './OnboardingWizard';
 import type { Location } from '../../context/ReviewSailContext';
-const mock = vi.hoisted(() => ({ state: {} as any, role: 'admin', update: vi.fn(), complete: vi.fn(), sendTest: vi.fn(), subscribe: vi.fn(), leave: vi.fn(), rpc: vi.fn() }));
+const mock = vi.hoisted(() => ({ state: {} as any, role: 'admin', update: vi.fn(), complete: vi.fn(), sendTest: vi.fn(), subscribe: vi.fn(), portal: vi.fn(), leave: vi.fn(), rpc: vi.fn() }));
 vi.mock('../../integrations/supabase/client', () => ({ supabase: { rpc: mock.rpc } }));
-vi.mock('../../context/ReviewSailContext', () => ({ useReviewSail: () => ({ ...mock.state, updateLocationSettings: mock.update, completeOnboarding: mock.complete, sendTestReviewRequest: mock.sendTest, subscribe: mock.subscribe }) }));
+vi.mock('../../context/ReviewSailContext', () => ({ useReviewSail: () => ({ ...mock.state, updateLocationSettings: mock.update, completeOnboarding: mock.complete, sendTestReviewRequest: mock.sendTest, subscribe: mock.subscribe, openBillingPortal: mock.portal }) }));
 vi.mock('../../lib/redirect', () => ({ leaveForCheckout: mock.leave }));
 vi.mock('../../lib/timezones', async importOriginal => ({ ...await importOriginal<typeof import('../../lib/timezones')>(), browserTimezone: () => 'Europe/Stockholm' }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ role: mock.role, accountId: 'acct-1', session: { user: { email: 'owner@example.com' } } }) }));
 const property: Location = { id: 'a', name: 'Main Location', timezone: 'America/Los_Angeles', googlePlaceUrl: '', onboardingComplete: false, preferredSendHour: 10, enableEmail: true, enableSms: false, midstayEnabled: false, midstayDay: 2, recoveryEmail: '' };
 function Path() { return <output>{useLocation().pathname}</output>; }
-const content = () => <MemoryRouter initialEntries={['/dashboard']}><OnboardingWizard /><Path /></MemoryRouter>;
-beforeEach(() => { localStorage.clear(); sessionStorage.clear(); mock.role = 'admin'; mock.state = { activeLocationId: 'a', locations: [{ ...property }], subscriptionStatus: 'active' }; mock.subscribe.mockReset().mockResolvedValue({ success: true, url: 'https://checkout.example/session' }); mock.leave.mockReset(); mock.update.mockReset().mockResolvedValue(undefined); mock.complete.mockReset().mockResolvedValue(undefined); mock.sendTest.mockReset().mockResolvedValue({ success: true }); mock.rpc.mockReset().mockImplementation(async (_name: string, args: { p_enabled: boolean; p_account_id: string }) => ({ data: { enabled: args.p_enabled, accountId: args.p_account_id }, error: null })); });
+const content = (path = '/dashboard') => <MemoryRouter initialEntries={[path]}><OnboardingWizard /><Path /></MemoryRouter>;
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); mock.role = 'admin'; mock.state = { activeLocationId: 'a', locations: [{ ...property }], subscriptionStatus: 'active' }; mock.subscribe.mockReset().mockResolvedValue({ success: true, url: 'https://checkout.example/session' }); mock.portal.mockReset().mockResolvedValue({ success: true, url: 'https://billing.example/portal' }); mock.leave.mockReset(); mock.update.mockReset().mockResolvedValue(undefined); mock.complete.mockReset().mockResolvedValue(undefined); mock.sendTest.mockReset().mockResolvedValue({ success: true }); mock.rpc.mockReset().mockImplementation(async (_name: string, args: { p_enabled: boolean; p_account_id: string }) => ({ data: { enabled: args.p_enabled, accountId: args.p_account_id }, error: null })); });
 const atStep = (step: string) => { mock.state.locations[0] = { ...property, name: 'Harbour Inn', googlePlaceUrl: 'https://g.page/r/example/review' }; localStorage.setItem('reviewsail:setup:v1:a', step); };
 const atTryIt = () => atStep('4');
 const atBookings = () => atStep('5');
@@ -283,8 +283,49 @@ describe('property setup', () => {
     expect(screen.getByText(/Nothing goes to guests until your free trial starts/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Start your free trial' }));
     await waitFor(() => expect(mock.leave).toHaveBeenCalledWith('https://checkout.example/session'));
-    expect(mock.complete).toHaveBeenCalledWith('a');
-    expect(mock.subscribe.mock.invocationCallOrder[0]).toBeLessThan(mock.complete.mock.invocationCallOrder[0]);
+  });
+  it('leaves setup open while the host is paying, and finishes it once they have', async () => {
+    atBookings(); mock.state.subscriptionStatus = 'inactive';
+    const leaving = render(content());
+    fireEvent.click(screen.getByRole('button', { name: 'Start your free trial' }));
+    await waitFor(() => expect(mock.leave).toHaveBeenCalled());
+    expect(mock.complete).not.toHaveBeenCalled();
+    leaving.unmount();
+    // Backed out of Stripe: the last step is still there.
+    const backedOut = render(content());
+    expect(screen.getByRole('button', { name: 'Start your free trial' })).toBeVisible();
+    expect(mock.complete).not.toHaveBeenCalled();
+    backedOut.unmount();
+    // Stripe sends a host here only after checkout; the plan itself can show up a little later.
+    render(content('/dashboard?checkout_success=true'));
+    await waitFor(() => expect(mock.complete).toHaveBeenCalledWith('a'));
+    expect(mock.complete).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the channel manager chosen before paying', async () => {
+    atBookings(); mock.state.subscriptionStatus = 'inactive';
+    const leaving = render(content());
+    fireEvent.click(screen.getByRole('radio', { name: /channel manager/i }));
+    fireEvent.change(screen.getByLabelText('Which one?'), { target: { value: 'Lodgify' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start your free trial' }));
+    await waitFor(() => expect(mock.leave).toHaveBeenCalled());
+    leaving.unmount();
+    render(content('/dashboard?checkout_success=true'));
+    await waitFor(() => expect(mock.complete).toHaveBeenCalled());
+    expect(mock.update).toHaveBeenCalledWith('a', { channelManager: 'Lodgify' });
+  });
+  it('doesn’t finish setup for a host who paid from Settings before reaching the last step', async () => {
+    atStep('3'); render(content('/dashboard?checkout_success=true'));
+    await act(async () => {});
+    expect(mock.complete).not.toHaveBeenCalled();
+  });
+  it('sends a host whose payment failed to fix it, not to a free trial', async () => {
+    atBookings(); mock.state.subscriptionStatus = 'past_due'; render(content());
+    expect(screen.getByText('Nothing goes to guests until your payment is fixed. You can add bookings first.')).toBeVisible();
+    expect(screen.queryByText(/free trial/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Update payment' }));
+    await waitFor(() => expect(mock.leave).toHaveBeenCalledWith('https://billing.example/portal'));
+    expect(mock.subscribe).not.toHaveBeenCalled();
+    expect(mock.complete).not.toHaveBeenCalled();
   });
   it('keeps the host on the last step when checkout cannot start', async () => {
     atBookings(); mock.state.subscriptionStatus = 'inactive';

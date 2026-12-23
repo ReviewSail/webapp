@@ -173,6 +173,23 @@ describe('overview once guests are going through', () => {
     expect(screen.queryByText('Coming up for a')).not.toBeInTheDocument();
   });
 
+  it('shows staff what is coming up, though they can’t see the plan', () => {
+    live(); fixture.role = 'staff'; fixture.state.subscriptionStatus = 'inactive';
+    const view = show();
+    expect(screen.getByText('Coming up for a')).toBeVisible();
+    view.unmount();
+    // An administrator without a plan is told sending is paused instead.
+    fixture.role = 'admin'; show();
+    expect(screen.queryByText('Coming up for a')).not.toBeInTheDocument();
+  });
+
+  it('asks a host whose payment failed to fix it, never to start a trial', () => {
+    live(); fixture.state.subscriptionStatus = 'past_due'; show();
+    expect(screen.getByText('Update your payment')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Update payment' })).toHaveAttribute('href', '/settings?tab=billing');
+    expect(screen.queryByText(/free trial|Start trial/)).not.toBeInTheDocument();
+  });
+
   it('shows the latest guest notes with a way to all feedback', () => {
     live(); fixture.state.feedbacks.push({ id: 'note', locationId: 'a', requestId: 'invite', guestName: 'Anna', kind: 'complaint', feedbackText: 'The sauna was cold.', isRead: false, createdAt: '2026-12-09T08:00:00Z' });
     show();

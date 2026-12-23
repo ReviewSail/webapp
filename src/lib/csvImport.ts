@@ -339,12 +339,19 @@ export const parseImportDate = (value: string, dateFormat: DateFormat): Date | n
   const trimmed = (value || '').trim();
   if (!trimmed) return null;
 
-  // ISO is unambiguous, so accept it regardless of the selected convention.
-  const patterns = [...DATE_PATTERNS.YMD, ...DATE_PATTERNS[dateFormat]];
+  // Strip any trailing time component before matching the date pattern.
+  const day = trimmed.split(/[ T]/)[0];
+  // `yyyy` happily reads "26" as the year 26, so a two-digit year needs `yy`,
+  // which reads it as the nearest one: 2026. Any other length is not a year.
+  const patterns = /\d{4}/.test(day)
+    // ISO is unambiguous, so accept it regardless of the selected convention.
+    ? [...DATE_PATTERNS.YMD, ...DATE_PATTERNS[dateFormat]]
+    : /\D\d{2}$/.test(day) && dateFormat !== 'YMD'
+      ? DATE_PATTERNS[dateFormat].map(pattern => pattern.replace('yyyy', 'yy'))
+      : [];
 
   for (const pattern of patterns) {
-    // Strip any trailing time component before matching the date pattern.
-    const parsed = parseDateFns(trimmed.split(/[ T]/)[0], pattern, new Date());
+    const parsed = parseDateFns(day, pattern, new Date());
     if (isValid(parsed)) return parsed;
   }
 

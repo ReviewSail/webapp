@@ -3,7 +3,7 @@ import PropertyQrCard from '../import/PropertyQrCard';
 import { PropertyPhotoField } from '../settings/PropertyPhotoField';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink, Mail } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useReviewSail, type Location } from '../../context/ReviewSailContext';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../integrations/supabase/client';
@@ -33,6 +33,8 @@ type SetupValues = {
   mode: ScheduleMode; enabled: boolean; arrival: string; bookings: BookingsChoice; alerts: boolean | null;
 };
 const progressKey = (id: string) => `reviewsail:setup:v1:${id}`;
+/** Set when the host leaves the last step to pay, so coming back paid finishes setup. */
+const payingKey = (id: string) => `reviewsail:setup-paying:v1:${id}`;
 
 function initialStep(location: Location): number {
   const hasProperty = !!location.name.trim() && location.name !== 'Main Location';
@@ -62,7 +64,8 @@ export function OnboardingWizard() {
 }
 
 function PropertySetup({ location, onAddGuests }: { location: Location; onAddGuests: () => void }) {
-  const { locations, updateLocationSettings, completeOnboarding, sendTestReviewRequest, subscriptionStatus, subscribe } = useReviewSail();
+  const { locations, updateLocationSettings, completeOnboarding, sendTestReviewRequest, subscriptionStatus, subscribe, openBillingPortal } = useReviewSail();
+  const [searchParams] = useSearchParams();
   const paid = subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
   const { session, accountId } = useAuth();
   const ownEmail = session?.user?.email ?? '';
@@ -228,12 +231,14 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
       else setError(result.error || 'We couldn’t send the test. Try again in a minute.');
     } finally { if (mounted.current) setSaving(false); }
   };
+  // A failed payment is fixed in the billing portal; checkout would refuse it.
+  const pastDue = subscriptionStatus === 'past_due';
   const wrapUp = async () => {
     // Check-ins were saved when leaving step 3.
     const channelManager = chosenChannelManager(bookings);
     if (channelManager !== (location.channelManager ?? null)) await saveSettings({ channelManager });
     await completeOnboarding(location.id);
-    try { localStorage.removeItem(progressKey(location.id)); } catch { /* Nonessential progress storage. */ }
+    try { localStorage.removeItem(progressKey(location.id)); localStorage.removeItem(payingKey(location.id)); } catch { /* Nonessential progress storage. */ }
     clearSetupDraft(location.id);
   };
   const finish = async (addGuests: boolean) => {
@@ -247,20 +252,33 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
       if (mounted.current) setError(err instanceof Error ? err.message : 'Setup couldn’t be completed. Please try again.');
     } finally { if (mounted.current) setSaving(false); }
   };
-  // Checkout opens first: if it can't, the host stays here and can try again.
+  // Setup stays open while the host pays: one who backs out of Stripe is still
+  // on this step, and one who pays comes back to have it finished below.
   const startPlan = async () => {
     if (saving) return;
     setSaving(true);
     setError('');
     try {
-      const result = await subscribe();
-      if (!result.success || !result.url) throw new Error(result.error || 'Couldn’t start checkout. Please try again.');
-      await wrapUp();
+      const result = pastDue ? await openBillingPortal() : await subscribe();
+      if (!result.success || !result.url) {
+        throw new Error(result.error && result.error !== 'no_customer' ? result.error : `Couldn’t open ${pastDue ? 'billing' : 'checkout'}. Please try again.`);
+      }
+      try { localStorage.setItem(payingKey(location.id), 'yes'); } catch { /* They finish this step themself instead. */ }
       leaveForCheckout(result.url);
     } catch (err) {
       if (mounted.current) setError(err instanceof Error ? err.message : 'Couldn’t start checkout. Please try again.');
     } finally { if (mounted.current) setSaving(false); }
   };
+  // Stripe sends a host back with checkout_success only once checkout is done;
+  // the plan can take a moment longer to show up here.
+  const returnedPaid = step === 5 && (paid || searchParams.get('checkout_success') === 'true');
+  const finishedPaying = useRef(false);
+  useEffect(() => {
+    if (!returnedPaid || finishedPaying.current) return;
+    try { if (localStorage.getItem(payingKey(location.id)) !== 'yes') return; } catch { return; }
+    finishedPaying.current = true;
+    void finish(false);
+  }, [returnedPaid]);
   const inputClass = 'w-full rounded-lg border border-line bg-canvas px-3 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-faint aria-[invalid=true]:border-critical';
   // Nobody to message: no promises about messages, and no trial to pay for them.
   const airbnbOnly = onlyAirbnb(sites);
@@ -339,7 +357,7 @@ function PropertySetup({ location, onAddGuests }: { location: Location; onAddGue
             ? <p aria-live="polite" className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink"><span className="font-medium">Sent. Check your inbox.</span> It can take a minute to arrive at {ownEmail}. Open it on your phone and tap through it.</p>
             : <p className="rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">We’ll email the exact message your guests get to <span className="font-medium text-ink">{ownEmail}</span>. Nothing goes to any guest.</p>)}
           {step === 5 && <BookingsStep choice={bookings} onChange={setBookings} takesAirbnb={takesSite(sites, 'airbnb')} airbnbOnly={airbnbOnly} problemAlerts={savedAlerts === true} checkin={enabled ? checkinSummary(mode, arrival, timezone) : null} googleReminder={hasGoogleLink} inputClass={inputClass} />}
-          {step === 5 && !paid && !airbnbOnly && <p className="text-sm text-ink">{subscriptionStatus === 'canceled' ? 'Nothing goes to guests until you restart your plan.' : 'Nothing goes to guests until your free trial starts. No card needed.'} You can add bookings first.</p>}
+          {step === 5 && !paid && !airbnbOnly && <p className="text-sm text-ink">{pastDue ? 'Nothing goes to guests until your payment is fixed.' : subscriptionStatus === 'canceled' ? 'Nothing goes to guests until you restart your plan.' : 'Nothing goes to guests until your free trial starts. No card needed.'} You can add bookings first.</p>}
           {step === 4 && saving && !testSent && <p aria-live="polite" className="text-sm text-ink-muted">Sending now. It can take up to 10 seconds.</p>}
           {error && <p role="alert" className={alertClass}>{error}</p>}
           <div role="group" aria-label={step === 5 ? 'Finish setup' : 'Next step'} className="flex flex-wrap items-center gap-3 pt-1">
