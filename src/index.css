@@ -669,14 +669,15 @@
   .signup-scene .guest-phone[data-dark] .gp-screen {
     position: relative;
     overflow: hidden;
-    padding: 196px 10px 10px;
+    padding: 74% 10px 10px;
   }
   .signup-scene .gp-wallpaper {
     display: block;
     position: absolute;
-    inset: -70px 0 0; /* lifts the house clear of the alert */
+    inset: 0 0 auto;
     width: 100%;
-    height: calc(100% + 70px);
+    height: auto;
+    transform: translateY(-35%); /* from the flag down, with open water above the alert */
   }
   .signup-scene .gp-notes { position: relative; }
   @container (min-width: 900px) {
@@ -700,13 +701,13 @@
       padding-left: 96px;
     }
     .signup-scene .guest-phone[data-dark] .gp-screen { padding: 0; }
-    .signup-scene .gp-wallpaper { inset: 0; height: 100%; }
+    .signup-scene .gp-wallpaper { inset: 0; height: 100%; transform: none; }
     .signup-talk {
       position: absolute;
       z-index: 5;
       top: 35%;
       left: 0;
-      width: 232px;
+      width: 222px;
     }
     .signup-says {
       padding: 11px 14px 13px;
