@@ -3,15 +3,15 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import { ToastProvider } from '../components/ui/Toast';
-const fixture = vi.hoisted(() => ({ state: {} as any, role: 'admin', sendTest: vi.fn() }));
-vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ ...fixture.state, sendTestReviewRequest: fixture.sendTest }) }));
+const fixture = vi.hoisted(() => ({ state: {} as any, role: 'admin', sendTest: vi.fn(), refreshPlan: vi.fn() }));
+vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({ ...fixture.state, sendTestReviewRequest: fixture.sendTest, refreshPlan: fixture.refreshPlan }) }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: fixture.role, session: { user: { email: 'owner@example.com' } } }) }));
 vi.mock('../components/dashboard/ComingUp', () => ({ ComingUp: ({ locationId }: { locationId: string }) => <div>Coming up for {locationId}</div> }));
 // The setup wizard saves the alerts choice through the client; nothing here calls it.
 vi.mock('../integrations/supabase/client', () => ({ supabase: { rpc: vi.fn() } }));
-const show = () => render(<MemoryRouter><ToastProvider><Dashboard /></ToastProvider></MemoryRouter>);
+const show = (path = '/dashboard') => render(<MemoryRouter initialEntries={[path]}><ToastProvider><Dashboard /></ToastProvider></MemoryRouter>);
 beforeEach(() => {
-  fixture.role = 'admin'; localStorage.clear(); fixture.sendTest.mockReset().mockResolvedValue({ success: true });
+  fixture.role = 'admin'; localStorage.clear(); fixture.sendTest.mockReset().mockResolvedValue({ success: true }); fixture.refreshPlan.mockReset().mockResolvedValue(undefined);
   fixture.state = { activeLocationId: 'a', locations: [{ id: 'a', name: 'Main Location', timezone: 'UTC', googlePlaceUrl: '', onboardingComplete: false, preferredSendHour: 10, enableEmail: true, enableSms: false }], reviewRequests: [], orders: [], customers: [], feedbacks: [], messageEvents: [], subscriptionStatus: 'inactive', loading: false, dashboardLoading: false, dashboardError: false };
 });
 describe('overview account states', () => {
@@ -257,5 +257,66 @@ describe('getting started, once everything is done', () => {
     fixture.state.orders = [{ id: 'test', locationId: 'a', customerId: 'guest', status: 'completed', source: 'reviewsail_test' }, { id: 'stay', locationId: 'a', customerId: 'guest', status: 'completed', source: 'csv' }];
     show();
     expect(screen.queryByRole('heading', { name: 'Getting started' })).not.toBeInTheDocument();
+  });
+});
+
+describe('setup headings', () => {
+  it('names the property being added when another one is already set up', () => {
+    fixture.state.locations.push({ ...fixture.state.locations[0], id: 'b', name: 'Sea View', onboardingComplete: true }); show();
+    expect(screen.getByRole('heading', { name: 'Set up your new property' })).toBeVisible();
+    expect(screen.queryByText('Welcome to ReviewSail')).not.toBeInTheDocument();
+  });
+  it('doesn’t give staff steps they can’t take', () => {
+    fixture.role = 'staff'; show();
+    expect(screen.getByRole('heading', { name: 'Overview' })).toBeVisible();
+    expect(screen.queryByText('Welcome to ReviewSail')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Five short steps/)).not.toBeInTheDocument();
+  });
+});
+
+describe('coming back from checkout', () => {
+  const back = '/dashboard?checkout_success=true';
+  beforeEach(() => { fixture.state.locations[0].onboardingComplete = true; });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('confirms the free trial', () => {
+    fixture.state.subscriptionStatus = 'trialing'; show(back);
+    expect(screen.getByText('Your free trial has started')).toBeVisible();
+    expect(fixture.refreshPlan).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Dismiss/ }));
+    expect(screen.queryByText('Your free trial has started')).not.toBeInTheDocument();
+  });
+  it('confirms a restarted plan without calling it a trial', () => {
+    fixture.state.subscriptionStatus = 'active'; show(back);
+    expect(screen.getByText('Your plan is on')).toBeVisible();
+    expect(screen.queryByText(/free trial has started/)).not.toBeInTheDocument();
+  });
+  it('checks until the plan shows up, and doesn’t claim it early', async () => {
+    vi.useFakeTimers(); const view = show(back);
+    expect(screen.getByText('Confirming your plan…')).toBeVisible();
+    expect(screen.queryByText(/Needs an active plan/)).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+    expect(fixture.refreshPlan).toHaveBeenCalledTimes(1);
+    fixture.state.subscriptionStatus = 'trialing';
+    view.rerender(<MemoryRouter initialEntries={[back]}><ToastProvider><Dashboard /></ToastProvider></MemoryRouter>);
+    expect(screen.getByText('Your free trial has started')).toBeVisible();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(fixture.refreshPlan).toHaveBeenCalledTimes(1);
+  });
+  it('stops checking after a while and says what to do', async () => {
+    vi.useFakeTimers(); show(back);
+    // Each check is scheduled once the one before has been shown.
+    for (let i = 0; i < 40; i += 1) await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+    expect(fixture.refreshPlan).toHaveBeenCalledTimes(10);
+    expect(screen.getByText('We can’t see your plan yet')).toBeVisible();
+    expect(screen.getByText(/Needs an active plan/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(screen.getByText('Confirming your plan…')).toBeVisible();
+  });
+  it('says nothing about a plan on an ordinary visit, or to staff', () => {
+    const view = show();
+    expect(screen.queryByText('Confirming your plan…')).not.toBeInTheDocument();
+    view.unmount(); fixture.role = 'staff'; show(back);
+    expect(screen.queryByText('Confirming your plan…')).not.toBeInTheDocument();
   });
 });

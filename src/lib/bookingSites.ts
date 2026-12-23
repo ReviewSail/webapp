@@ -26,6 +26,10 @@ export function readBookingSites(value: unknown): BookingSite[] | null {
 export const takesSite = (sites: readonly BookingSite[] | null | undefined, site: BookingSite): boolean =>
   !sites?.length || sites.includes(site);
 
+/** Every guest books on Airbnb, so ReviewSail has nobody to message. */
+export const onlyAirbnb = (sites: readonly BookingSite[] | null | undefined): boolean =>
+  sites?.length === 1 && sites[0] === 'airbnb';
+
 /** Turns a site on or off, keeping the order above; none left means not answered. */
 export function toggleSite(sites: readonly BookingSite[] | null | undefined, site: BookingSite, on: boolean): BookingSite[] | null {
   const next = new Set<string>((sites ?? []).filter(each => KNOWN.has(each)));

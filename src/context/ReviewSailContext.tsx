@@ -217,6 +217,8 @@ type ReviewSailContextType = ReviewSailState & {
   saveFeedbackNote: (id: string, text: string) => Promise<void>;
   markPrivateFeedbackRead: (id: string) => Promise<void>;
   refreshData: () => Promise<void>;
+  /** Re-reads only the plan, for the wait after checkout. */
+  refreshPlan: () => Promise<void>;
   bulkImport: (rows: BulkImportRow[]) => Promise<BulkImportResult>;
   sendTestReviewRequest: () => Promise<SendOutcome>;
   subscribe: () => Promise<{ success: boolean; url?: string; error?: string }>;
@@ -622,6 +624,9 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
   const refreshData = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: keys.all });
   }, [queryClient]);
+
+  // EGRESS-COST: low — two single-row reads per call.
+  const refreshPlan = useCallback(() => invalidate('account'), [invalidate]);
 
   const setActiveLocationId = (id: string) => {
     // A page with unsaved changes to the open property may keep it open.
@@ -1133,6 +1138,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         saveFeedbackNote,
         markPrivateFeedbackRead,
         refreshData,
+        refreshPlan,
         bulkImport,
         sendTestReviewRequest,
         subscribe,

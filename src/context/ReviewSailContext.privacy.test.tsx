@@ -258,3 +258,14 @@ describe('private suppression integration', () => {
     expect(mock.from).not.toHaveBeenCalledWith('opt_outs');
   });
 });
+
+it('re-reads only the account when checking for a new plan', async () => {
+  const client = createTestQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}><ReviewSailProvider>{children}</ReviewSailProvider></QueryClientProvider>;
+  const { result } = renderHook(() => useReviewSail(), { wrapper });
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  await waitFor(() => expect(result.current.dashboardLoading).toBe(false));
+  mock.from.mockClear();
+  await act(async () => { await result.current.refreshPlan(); });
+  expect([...new Set(mock.from.mock.calls.map(([table]) => table))].sort()).toEqual(['accounts', 'users']);
+});
