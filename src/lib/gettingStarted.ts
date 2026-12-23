@@ -12,15 +12,21 @@ export const NEEDED: GettingStartedKey[] = ['plan', 'guests'];
  * What the Overview asks a new host to do after setup. Each step ticks itself off from what
  * has actually happened at this property, so nothing needs marking by hand.
  */
-export function gettingStarted({ location, orders, paid, status = null }: {
+export function gettingStarted({ location, orders, paid, status = null, hadPlan = true }: {
   location: Location; orders: Order[]; paid: boolean; status?: SubscriptionStatus;
+  /** False when only the free trial came before. */
+  hadPlan?: boolean;
 }): GettingStartedItem[] {
   const stays = orders.filter(order => order.locationId === location.id);
   return [
-    // Only an account that never had a plan gets the free trial. Airbnb guests
-    // get no messages, so a host with no others has nothing to pay for.
-    ...(onlyAirbnb(location.bookingSites) ? []
-      : [{ key: 'plan' as const, label: status === 'past_due' ? 'Update your payment' : status === 'canceled' ? 'Restart your plan' : 'Start your free trial', done: paid }]),
+    // The free trial starts by itself when setup is finished, so this is only
+    // for a trial or plan that ended, or an account from before that. Airbnb
+    // guests get no messages, so a host with no others has nothing to pay for.
+    ...(paid || onlyAirbnb(location.bookingSites) ? []
+      : [{
+        key: 'plan' as const, done: false,
+        label: status === 'past_due' ? 'Update your payment' : status !== 'canceled' ? 'Start your free trial' : hadPlan ? 'Restart your plan' : 'Start your plan',
+      }]),
     { key: 'guests', label: 'Add your first booking', done: stays.some(order => order.source !== 'reviewsail_test') },
     { key: 'google', label: 'Add your Google review link', done: isUsableReviewUrl(location.googlePlaceUrl ?? '') },
     { key: 'photo', label: 'Add a photo of your place', done: !!location.photoPath },

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Users, UserPlus, Mail, Trash2, RefreshCw, Send, X, Inbox, BellRing, KeyRound } from 'lucide-react';
@@ -8,7 +9,7 @@ import { useReviewSail, type SubscriptionStatus } from '../../context/ReviewSail
 import { readFunctionError } from '../../lib/functionError';
 import { fetchAllPages } from '../../lib/pagedFetch';
 import { personName } from '../../lib/names';
-import { hasPlan, PLAN_PRICE, startPlanLabel } from '../../lib/plan';
+import { hasPlan, PLAN_PRICE, startPlanLabel, TRIAL_DAYS } from '../../lib/plan';
 import { Card, CardHeader } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { useToast } from '../ui/Toast';
@@ -457,19 +458,29 @@ export function TeamSettings() {
 
 /**
  * The one way to get the plan back for this status: the trial for an account
- * that never had one, checkout again after a plan ended, or the billing
- * portal when a payment failed.
+ * that never had one (finishing setup starts it), checkout after a trial or plan
+ * ended, or the billing portal when a payment failed.
  */
 function usePlanAction(status: SubscriptionStatus) {
-  const { subscribe, openBillingPortal } = useReviewSail();
+  const { subscribe, startTrial, openBillingPortal, hasStripePlan, locations } = useReviewSail();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const pastDue = status === 'past_due';
-  const label = startPlanLabel(status);
+  const trial = !pastDue && status !== 'canceled';
+  const settingUp = trial && !locations.some(location => location.onboardingComplete);
+  const label = settingUp ? 'Finish setting up' : startPlanLabel(status, hasStripePlan);
 
   const run = async () => {
+    if (settingUp) { navigate('/dashboard'); return; }
     setBusy(true);
     try {
+      if (trial) {
+        const started = await startTrial();
+        if (started.success) toast.success('Your free trial has started.');
+        else toast.error(started.error || 'We couldn’t start your free trial. Try again in a moment.');
+        return;
+      }
       const result = pastDue ? await openBillingPortal() : await subscribe();
       if (result.success && result.url) {
         window.location.href = result.url;
@@ -488,20 +499,21 @@ function usePlanAction(status: SubscriptionStatus) {
   const button = (
     <button onClick={run} disabled={busy} className={`${primaryButton} shrink-0`}>
       {busy && <RefreshCw className="h-4 w-4 animate-spin" />}
-      <span>{busy ? 'Opening…' : label}</span>
+      <span>{busy ? (trial ? 'Starting…' : 'Opening…') : label}</span>
     </button>
   );
-  return { button };
+  return { button, settingUp, trialEnded: status === 'canceled' && !hasStripePlan };
 }
 
 function TeamPitch({ status }: { status: SubscriptionStatus }) {
-  const { button } = usePlanAction(status);
+  const { button, settingUp } = usePlanAction(status);
   const note =
     status === 'past_due'
       ? "Your last payment didn't go through."
       : status === 'canceled'
         ? `${PLAN_PRICE}. Cancel any time.`
-        : `14 days free, no card needed. Then ${PLAN_PRICE}.`;
+        : settingUp ? `Your ${TRIAL_DAYS}-day free trial starts by itself then. No card needed.`
+        : `${TRIAL_DAYS} days free, no card needed. Then ${PLAN_PRICE}.`;
 
   return (
     <Card className="p-6 sm:p-8 space-y-6">
@@ -544,12 +556,12 @@ function TeamPitch({ status }: { status: SubscriptionStatus }) {
 }
 
 function PlanLapsed({ status, hasTeammates }: { status: SubscriptionStatus; hasTeammates: boolean }) {
-  const { button } = usePlanAction(status);
+  const { button, trialEnded } = usePlanAction(status);
   const reason =
     status === 'past_due'
       ? "Your last payment didn't go through, so nobody new can join."
       : status === 'canceled'
-        ? 'Your plan has ended, so nobody new can join.'
+        ? `Your ${trialEnded ? 'free trial' : 'plan'} has ended, so nobody new can join.`
         : 'Inviting people comes with your plan.';
 
   return (

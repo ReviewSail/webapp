@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { AlertTriangle, CheckCircle2, CirclePause, Clock, CreditCard, Sparkles, type LucideIcon } from 'lucide-react';
 import { useReviewSail } from '../../context/ReviewSailContext';
@@ -6,7 +7,7 @@ import { useToast } from '../ui/Toast';
 import { Button } from '../ui/Button';
 import { PLAN_PRICE_MONTHLY, TRIAL_DAYS } from '../../lib/plan';
 import {
-  billingView, staysAfter, staysWords, trialEndingSoon, upcomingStays, upcomingStaysWords, whenDaysLeft,
+  billingView, staysAfter, staysWords, trialDaysWords, trialEndingSoon, upcomingStays, upcomingStaysWords, whenDaysLeft,
   type StayCount,
 } from '../../lib/billingView';
 
@@ -22,16 +23,17 @@ const fullDay = (date: Date) => format(date, 'MMM d, yyyy');
 
 /**
  * Settings → Billing: one card for where the account stands, with one clear
- * action. Before a plan it sells the free trial; during the trial it asks for
- * a card, because without one Stripe ends the plan and sending stops on day 15.
+ * action. The free trial starts by itself when setup is finished; during it this
+ * asks for a card, because without one sending stops when the trial ends.
  */
 export function BillingSettings() {
   const {
-    subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, cardOnFile, orders, locations, loading,
-    subscribe, openBillingPortal,
+    subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, hasStripePlan, cardOnFile, orders, locations, loading,
+    subscribe, startTrial, openBillingPortal,
   } = useReviewSail();
   const { toast } = useToast();
-  const [busy, setBusy] = useState<'checkout' | 'portal' | 'card' | null>(null);
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState<'checkout' | 'trial' | 'portal' | 'card' | null>(null);
 
   const now = new Date();
   const view = billingView({ status: subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, now });
@@ -47,6 +49,17 @@ export function BillingSettings() {
         return;
       }
       toast.error(result.error || "Couldn't start checkout. Try again in a moment.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const beginTrial = async () => {
+    setBusy('trial');
+    try {
+      const result = await startTrial();
+      if (result.success) toast.success('Your free trial has started.');
+      else toast.error(result.error || 'We couldn’t start your free trial. Try again in a moment.');
     } finally {
       setBusy(null);
     }
@@ -88,6 +101,7 @@ export function BillingSettings() {
   switch (view.kind) {
     case 'start': {
       const upcoming = upcomingStays(orders, locations, now);
+      const setUp = locations.some(location => location.onboardingComplete);
       return (
         <BillingCard
           icon={Sparkles}
@@ -111,10 +125,15 @@ export function BillingSettings() {
             account: every property and your team.
           </p>
           <div className="mt-5">
-            <Button size="lg" onClick={startPlan} loading={busy === 'checkout'} className="w-full sm:w-auto">
-              Start your {TRIAL_DAYS}-day free trial
-            </Button>
-            <p className="mt-2 text-xs text-ink-faint">No card needed · Cancel anytime</p>
+            {setUp ? <>
+              <Button size="lg" onClick={beginTrial} loading={busy === 'trial'} className="w-full sm:w-auto">
+                Start your {TRIAL_DAYS}-day free trial
+              </Button>
+              <p className="mt-2 text-xs text-ink-faint">No card needed · Cancel anytime</p>
+            </> : <>
+              <Button size="lg" onClick={() => navigate('/dashboard')} className="w-full sm:w-auto">Finish setting up</Button>
+              <p className="mt-2 text-xs text-ink-faint">Your {TRIAL_DAYS}-day free trial starts by itself then. No card needed.</p>
+            </>}
           </div>
         </BillingCard>
       );
@@ -138,7 +157,7 @@ export function BillingSettings() {
       }
 
       const title = daysLeft === null ? 'Free trial'
-        : `Free trial · ${daysLeft === 0 ? 'last day' : daysLeft === 1 ? '1 day left' : `${daysLeft} days left`}`;
+        : `Free trial · ${trialDaysWords(daysLeft)}`;
 
       if (cardOnFile === true) {
         return (
@@ -171,7 +190,7 @@ export function BillingSettings() {
             </Note>
           )}
           <div className="mt-5">
-            <Button size="lg" icon={CreditCard} onClick={() => portal(true)} loading={busy === 'card'} className="w-full sm:w-auto">
+            <Button size="lg" icon={CreditCard} onClick={() => (hasStripePlan ? portal(true) : startPlan())} loading={busy === 'card' || busy === 'checkout'} className="w-full sm:w-auto">
               Add a card
             </Button>
             <p className="mt-2 text-xs text-ink-faint">
@@ -210,20 +229,21 @@ export function BillingSettings() {
 
     case 'ended': {
       const upcoming = upcomingStays(orders, locations, now);
+      const what = hasStripePlan ? 'plan' : 'free trial';
       return (
         <BillingCard
           icon={CirclePause}
           tone="caution"
-          title={view.endedOn ? `Your plan ended ${shortDay(view.endedOn)}` : 'Your plan has ended'}
+          title={view.endedOn ? `Your ${what} ended ${shortDay(view.endedOn)}` : `Your ${what} has ended`}
           body={`Sending is paused.${upcoming.count > 0 ? ` ${staysWords(upcoming, { upcoming: true })} won’t get their messages.` : ''}`}
         >
           <div className="mt-5">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               {/* No second trial: checkout charges a returning account from day one. */}
               <Button size="lg" onClick={startPlan} loading={busy === 'checkout'} className="w-full sm:w-auto">
-                Restart for {PLAN_PRICE_MONTHLY}
+                {hasStripePlan ? 'Restart' : 'Start'} for {PLAN_PRICE_MONTHLY}
               </Button>
-              <Button variant="ghost" onClick={() => portal()} loading={busy === 'portal'}>Past invoices</Button>
+              {hasStripePlan && <Button variant="ghost" onClick={() => portal()} loading={busy === 'portal'}>Past invoices</Button>}
             </div>
             <p className="mt-2 text-xs text-ink-faint">Charged today · Cancel anytime</p>
           </div>

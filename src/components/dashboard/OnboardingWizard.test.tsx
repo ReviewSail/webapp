@@ -126,21 +126,21 @@ describe('property setup', () => {
     mock.state.locations[0].recoveryEmail = 'host@example.com'; render(content());
     expect(screen.getByLabelText('Email guests can reply to')).toHaveValue('host@example.com');
   });
-  it('starts the plan from the last step', async () => {
-    atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());
-    fireEvent.click(screen.getByRole('button', { name: 'Start my free trial' }));
+  it('restarts a plan that ended from the last step', async () => {
+    atBookings(); mock.state.subscriptionStatus = 'canceled'; mock.state.hasStripePlan = true; render(content());
+    fireEvent.click(screen.getByRole('button', { name: 'Restart plan' }));
     await waitFor(() => expect(mock.leave).toHaveBeenCalledWith('https://checkout.example/session'));
   });
   it('leaves setup open while the host is paying, and finishes it once they have', async () => {
-    atBookings(); mock.state.subscriptionStatus = 'inactive';
+    atBookings(); mock.state.subscriptionStatus = 'canceled'; mock.state.hasStripePlan = true;
     const leaving = render(content());
-    fireEvent.click(screen.getByRole('button', { name: 'Start my free trial' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restart plan' }));
     await waitFor(() => expect(mock.leave).toHaveBeenCalled());
     expect(mock.complete).not.toHaveBeenCalled();
     leaving.unmount();
     // Backed out of Stripe: the last step is still there.
     const backedOut = render(content());
-    expect(screen.getByRole('button', { name: 'Start my free trial' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Restart plan' })).toBeVisible();
     expect(mock.complete).not.toHaveBeenCalled();
     backedOut.unmount();
     // Stripe sends a host here only after checkout; the plan itself can show up a little later.
@@ -149,11 +149,11 @@ describe('property setup', () => {
     expect(mock.complete).toHaveBeenCalledTimes(1);
   });
   it('keeps the channel manager chosen before paying', async () => {
-    atBookings(); mock.state.subscriptionStatus = 'inactive';
+    atBookings(); mock.state.subscriptionStatus = 'canceled'; mock.state.hasStripePlan = true;
     const leaving = render(content());
     fireEvent.click(screen.getByRole('radio', { name: /channel manager/i }));
     fireEvent.change(screen.getByLabelText('Which one?'), { target: { value: 'Lodgify' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Start my free trial' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restart plan' }));
     await waitFor(() => expect(mock.leave).toHaveBeenCalled());
     leaving.unmount();
     render(content('/dashboard?checkout_success=true'));
@@ -166,9 +166,9 @@ describe('property setup', () => {
     expect(mock.complete).not.toHaveBeenCalled();
   });
   it('keeps the host on the last step when checkout cannot start', async () => {
-    atBookings(); mock.state.subscriptionStatus = 'inactive';
+    atBookings(); mock.state.subscriptionStatus = 'canceled'; mock.state.hasStripePlan = true;
     mock.subscribe.mockResolvedValue({ success: false, error: 'Checkout is unavailable right now.' });
-    render(content()); fireEvent.click(screen.getByRole('button', { name: 'Start my free trial' }));
+    render(content()); fireEvent.click(screen.getByRole('button', { name: 'Restart plan' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Checkout is unavailable right now.');
     expect(mock.complete).not.toHaveBeenCalled();
     expect(mock.leave).not.toHaveBeenCalled();
@@ -357,19 +357,29 @@ describe('how bookings get here', () => {
     expect(readyFor()).toBe('a');
     expect(mock.update).not.toHaveBeenCalled();
   });
-  it('shows the price, and lets a host without a plan finish without it', async () => {
+  it('starts the free trial by finishing: nothing to press for it, and no payment page', async () => {
     atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());
-    expect(screen.getByText('14 days free, then $15 a month')).toBeVisible();
-    expect(screen.getByText('All your properties included. No card needed to start. Nothing goes to guests until your trial starts.')).toBeVisible();
+    expect(screen.getByText('Your free trial starts when you finish')).toBeVisible();
+    expect(screen.getByText('14 days free, then $15 a month. All your properties included. No card needed.')).toBeVisible();
     const actions = screen.getByRole('group', { name: 'Finish setup' });
-    expect(within(actions).getAllByRole('button').map(button => button.textContent)).toEqual(['Start my free trial', 'Back', 'Not yet']);
+    expect(within(actions).getAllByRole('button').map(button => button.textContent)).toEqual(['Finish setup', 'Back']);
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
+    await waitFor(() => expect(mock.complete).toHaveBeenCalledWith('a'));
+    expect(mock.subscribe).not.toHaveBeenCalled();
+    expect(mock.leave).not.toHaveBeenCalled();
+    expect(readyFor()).toBe('a');
+  });
+  it('asks a host whose free trial ended to start the plan, or finish without it', async () => {
+    atBookings(); mock.state.subscriptionStatus = 'canceled'; mock.state.hasStripePlan = false; render(content());
+    expect(screen.getByText('Your free trial has ended. Nothing goes to guests until you start your plan.')).toBeVisible();
+    const actions = screen.getByRole('group', { name: 'Finish setup' });
+    expect(within(actions).getAllByRole('button').map(button => button.textContent)).toEqual(['Start plan', 'Back', 'Not yet']);
     fireEvent.click(screen.getByRole('button', { name: 'Not yet' }));
     await waitFor(() => expect(mock.complete).toHaveBeenCalledWith('a'));
     expect(mock.subscribe).not.toHaveBeenCalled();
-    expect(readyFor()).toBe('a');
   });
   it('asks an account whose plan ended to restart it, without promising a trial', () => {
-    atBookings(); mock.state.subscriptionStatus = 'canceled'; render(content());
+    atBookings(); mock.state.subscriptionStatus = 'canceled'; mock.state.hasStripePlan = true; render(content());
     expect(screen.getByText('Nothing goes to guests until you restart your plan.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Restart plan' })).toBeVisible();
     expect(screen.queryByText(/trial|days free/)).not.toBeInTheDocument();
@@ -416,9 +426,9 @@ describe('how bookings get here', () => {
     expect(mock.update).toHaveBeenCalledWith('a', { bookingSites: ['booking_com', 'direct'] });
   });
   it('saves the answers before the host leaves to pay', async () => {
-    atBookings(); mock.state.subscriptionStatus = 'inactive'; render(content());
+    atBookings(); mock.state.subscriptionStatus = 'canceled'; mock.state.hasStripePlan = true; render(content());
     fireEvent.click(screen.getByRole('checkbox', { name: /Direct/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start my free trial' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restart plan' }));
     await waitFor(() => expect(mock.leave).toHaveBeenCalled());
     expect(mock.update).toHaveBeenCalledWith('a', { bookingSites: ['direct'] });
   });

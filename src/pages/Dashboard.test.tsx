@@ -70,12 +70,12 @@ describe('overview account states', () => {
     expect(screen.queryByText('Start with your first guests')).not.toBeInTheDocument();
     expect(screen.queryByText('Your results')).not.toBeInTheDocument();
   });
-  it('ticks off a step, and puts the panel away once guests hear from the host', () => {
+  it('asks a new host for one thing, and puts the panel away once guests hear from them', () => {
     fixture.state.locations[0].onboardingComplete = true; fixture.state.subscriptionStatus = 'trialing';
     const view = show();
     const next = screen.getByRole('region', { name: 'One step until guests hear from you' });
-    expect(within(next).getByText('Start your free trial')).toHaveTextContent('(done)');
-    expect(within(next).queryByRole('link', { name: 'Start trial' })).not.toBeInTheDocument();
+    expect(within(next).getByText('Add your first booking')).toBeVisible();
+    expect(screen.queryByText(/Start your free trial|Start trial/)).not.toBeInTheDocument();
     view.unmount();
     fixture.state.orders = [{ id: 'stay', locationId: 'a', customerId: 'guest', status: 'pending', checkoutDate: '2027-01-02' }];
     show();
@@ -283,6 +283,31 @@ describe('overview once guests are going through', () => {
     expect(screen.queryByText(/Your free trial ends/)).not.toBeInTheDocument();
   });
 
+  it('counts the free trial down in a small line, for administrators', () => {
+    live();
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    const at = (day: number) => new Date(2026, 11, day, 12).toISOString();
+    const trialLine = (changes: object, role = 'admin') => {
+      Object.assign(fixture.state, { subscriptionStatus: 'trialing', currentPeriodEnd: at(23), ...changes }); fixture.role = role;
+      const view = show(); const line = screen.queryByRole('link', { name: /^Free trial/ });
+      const found = line && [line.textContent, line.getAttribute('href')];
+      view.unmount(); return found;
+    };
+    expect(trialLine({})).toEqual(['Free trial: 14 days left', '/settings?tab=billing']);
+    expect(trialLine({ currentPeriodEnd: at(10) })![0]).toBe('Free trial: 1 day left');
+    expect(trialLine({ currentPeriodEnd: at(9) })![0]).toBe('Free trial: last day');
+    expect(trialLine({ subscriptionStatus: 'active' })).toBeNull();
+    expect(trialLine({}, 'staff')).toBeNull();
+  });
+
+  it('says when the free trial has ended, and how to carry on', () => {
+    live(); Object.assign(fixture.state, { subscriptionStatus: 'canceled', hasStripePlan: false }); show();
+    const next = screen.getByRole('region', { name: 'One step until guests hear from you' });
+    expect(within(next).getByText('Start your plan')).toBeVisible();
+    expect(within(next).getByText('Your free trial has ended. $15 a month, all your properties included.')).toBeVisible();
+    expect(within(next).getByRole('link', { name: 'Start plan' })).toHaveAttribute('href', '/settings?tab=billing');
+  });
+
   it("says a trial's last day is today", () => {
     live();
     vi.setSystemTime(new Date(2026, 11, 9, 12));
@@ -345,9 +370,13 @@ describe('the ready screen', () => {
     ['canceled', 'Nothing goes to guests until you restart your plan. You can add bookings now.'],
     ['past_due', 'Nothing goes to guests until your payment is fixed. You can add bookings now.'],
   ])('doesn’t promise messages without a plan (%s)', (status, words) => {
-    finished(status); show();
+    fixture.state.hasStripePlan = true; finished(status); show();
     expect(screen.getByRole('heading', { level: 1, name: 'Harbour Inn is saved' })).toBeVisible();
     expect(screen.getByText(words)).toBeVisible();
+  });
+  it('asks a host whose free trial ended to start the plan', () => {
+    fixture.state.hasStripePlan = false; finished('canceled'); show();
+    expect(screen.getByText('Your free trial has ended. Nothing goes to guests until you start your plan. You can add bookings now.')).toBeVisible();
   });
   it('doesn’t call a paid plan a trial', () => {
     finished('active'); show();
@@ -381,17 +410,18 @@ describe('coming back from checkout', () => {
   beforeEach(() => { fixture.state.locations[0].onboardingComplete = true; });
   afterEach(() => { vi.useRealTimers(); });
 
-  it('confirms the free trial', () => {
+  it('confirms a card added during the free trial', () => {
     fixture.state.subscriptionStatus = 'trialing'; show(back);
-    expect(screen.getByText('Your free trial has started')).toBeVisible();
+    expect(screen.getByText('Your card is saved')).toBeVisible();
+    expect(screen.getByText('Your plan carries on when the free trial ends.')).toBeVisible();
     expect(fixture.refreshPlan).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Dismiss/ }));
-    expect(screen.queryByText('Your free trial has started')).not.toBeInTheDocument();
+    expect(screen.queryByText('Your card is saved')).not.toBeInTheDocument();
   });
   it('confirms a restarted plan without calling it a trial', () => {
     fixture.state.subscriptionStatus = 'active'; show(back);
     expect(screen.getByText('Your plan is on')).toBeVisible();
-    expect(screen.queryByText(/free trial has started/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/free trial/)).not.toBeInTheDocument();
   });
   it('checks until the plan shows up, and doesn’t claim it early', async () => {
     vi.useFakeTimers(); const view = show(back);
@@ -399,9 +429,9 @@ describe('coming back from checkout', () => {
     expect(screen.queryByText(/Needs an active plan/)).not.toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
     expect(fixture.refreshPlan).toHaveBeenCalledTimes(1);
-    fixture.state.subscriptionStatus = 'trialing';
+    fixture.state.subscriptionStatus = 'active';
     view.rerender(<MemoryRouter initialEntries={[back]}><ToastProvider><Dashboard /></ToastProvider></MemoryRouter>);
-    expect(screen.getByText('Your free trial has started')).toBeVisible();
+    expect(screen.getByText('Your plan is on')).toBeVisible();
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(fixture.refreshPlan).toHaveBeenCalledTimes(1);
   });

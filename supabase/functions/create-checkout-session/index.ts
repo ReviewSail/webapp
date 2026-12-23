@@ -164,15 +164,18 @@ serve(async (req) => {
       cancel_url: attempt.snapshot.app_url + '/settings',
       expires_at: String(Math.floor(new Date(attempt.created_at).getTime() / 1000) + 23 * 60 * 60),
     })
-    // 14-day free trial with no card up front, as the marketing site promises.
-    // One per customer: anyone who has held a subscription before pays from the
-    // start. If no card is added by day 14, Stripe cancels the subscription and
-    // the webhook marks the account canceled. The decision is deterministic for
-    // a given attempt, so the idempotency key below still sees identical params.
-    if (!hadSubscription) {
-      params.set('subscription_data[trial_period_days]', '14')
+    // One free trial per account. It starts by itself when setup is finished
+    // (accounts.trial_ends_at), so a host who adds a card carries on the days
+    // that are left, and pays from the start once there are none. An account
+    // that never had one gets the whole trial here, with no card up front. Both
+    // are deterministic for a given attempt, so the idempotency key below still
+    // sees identical params.
+    const trialDays = hadSubscription ? 0 : attempt.trial_used === true ? Number(attempt.trial_days) : 14
+    if (!Number.isInteger(trialDays) || trialDays < 0 || trialDays > 14) throw new Error('Free trial could not be read')
+    if (trialDays > 0) {
+      params.set('subscription_data[trial_period_days]', String(trialDays))
       params.set('subscription_data[trial_settings][end_behavior][missing_payment_method]', 'cancel')
-      params.set('payment_method_collection', 'if_required')
+      params.set('payment_method_collection', attempt.trial_used === true ? 'always' : 'if_required')
     }
     const session = await stripe('checkout/sessions', params, 'reviewsail-checkout-' + attempt.operation_id)
     if (typeof session.id !== 'string' || !session.id.startsWith('cs_')) throw new Error('Invalid checkout response')

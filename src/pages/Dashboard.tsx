@@ -20,7 +20,7 @@ import { limitNotice } from '../lib/sendingLimits';
 import { SUPPORT_EMAIL } from '../lib/support';
 import { useSetupReady } from '../lib/setupFocus';
 import { cn } from '../lib/utils';
-import { billingView, trialEndingSoon, whenDaysLeft } from '../lib/billingView';
+import { billingView, trialDaysWords, trialEndingSoon, whenDaysLeft } from '../lib/billingView';
 
 // Stripe tells ReviewSail about a new plan separately, often a few seconds
 // after the host is back. Ask every 3 seconds for half a minute, then stop.
@@ -29,7 +29,7 @@ const PLAN_CHECK_MS = 3_000;
 
 export default function Dashboard() {
   const { role } = useAuth();
-  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, cardOnFile, sendingLimits, messageEvents, loading, dashboardLoading, dashboardError, refreshData, refreshPlan } = useReviewSail();
+  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, hasStripePlan, cardOnFile, sendingLimits, messageEvents, loading, dashboardLoading, dashboardError, refreshData, refreshPlan } = useReviewSail();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [now, setNow] = useState(() => new Date());
@@ -75,16 +75,17 @@ export default function Dashboard() {
   // Until every step is done, this guides an administrator; it stands in for
   // the separate photo prompt and the first-guests card. It has the one place
   // to subscribe, so nothing below repeats it.
-  const steps = ready && admin ? gettingStarted({ location: activeLoc, orders, paid, status: subscriptionStatus }) : [];
+  const steps = ready && admin ? gettingStarted({ location: activeLoc, orders, paid, status: subscriptionStatus, hadPlan: hasStripePlan }) : [];
   const plural = (count: number) => count === 1 ? 'message' : 'messages';
   const { helpPageNotes: help, earlierNotes: earlier } = summary;
   const outsideNumbers = help && earlier ? `Also ${help} ${plural(help)} from your help page, and ${earlier} from guests asked before these 30 days.`
     : help ? `Also ${help} ${plural(help)} from your help page.`
     : earlier ? `Also ${earlier} ${plural(earlier)} from guests asked before these 30 days.` : null;
   const showSteps = steps.some(step => !step.done);
-  // In a free trial's last days, without a card Stripe knows of, sending stops when it ends.
+  // In a free trial's last days without a card, sending stops when it ends.
   const billing = billingView({ status: subscriptionStatus, currentPeriodEnd: currentPeriodEnd ?? null, cancelAtPeriodEnd: !!cancelAtPeriodEnd, now });
   const trialEnds = admin && billing.kind === 'trial' && billing.daysLeft !== null && trialEndingSoon(billing, cardOnFile ?? null) ? whenDaysLeft(billing.daysLeft) : null;
+  const trialLeft = admin && billing.kind === 'trial' && billing.daysLeft !== null ? trialDaysWords(billing.daysLeft) : null;
   const limit = admin ? limitNotice(sendingLimits) : null;
   const attention = [
     ...(limit ? [{ ...limit, href: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Our sending limit')}`, action: 'Ask for more' }] : []),
@@ -104,12 +105,12 @@ export default function Dashboard() {
     : `${admin ? 'Sending on' : 'Sending set up'} · from ${friendlySendHour(activeLoc.preferredSendHour ?? 10)}, ${timezoneCity(activeLoc.timezone || 'UTC')} time`;
   const accessDenied = searchParams.get('access_denied') === 'true' && <Notice tone="caution" title="Access restricted">Ask an administrator for access to that area.</Notice>;
   const checkout = backFromCheckout && <div role="status">
-    {paid ? <Notice tone="positive" title={subscriptionStatus === 'trialing' ? 'Your free trial has started' : 'Your plan is on'} onDismiss={dismissCheckout}>You can see the details in Settings, under Billing.</Notice>
+    {paid ? <Notice tone="positive" title={subscriptionStatus === 'trialing' ? 'Your card is saved' : 'Your plan is on'} onDismiss={dismissCheckout}>{subscriptionStatus === 'trialing' ? 'Your plan carries on when the free trial ends.' : 'You can see the details in Settings, under Billing.'}</Notice>
       : confirmingPlan ? <Notice title="Confirming your plan…">This can take a minute.</Notice>
       : <Notice tone="caution" title="We can’t see your plan yet" action={<Button size="sm" variant="secondary" onClick={() => setPlanChecks(0)}>Check again</Button>}>If it still isn’t here in a few minutes, email {SUPPORT_EMAIL}.</Notice>}
   </div>;
   // Its own words cover the plan, except one that never shows up.
-  if (justSetUp) return <>{!paid && !confirmingPlan && checkout}<SetupReady location={activeLoc} status={subscriptionStatus} confirmingPlan={confirmingPlan} /></>;
+  if (justSetUp) return <>{!paid && !confirmingPlan && checkout}<SetupReady location={activeLoc} status={subscriptionStatus} hadPlan={hasStripePlan} confirmingPlan={confirmingPlan} /></>;
   const needsAttention = attention.length > 0 ? <section className="rounded-xl border border-line bg-card px-5 sm:px-6" aria-labelledby="attention-heading">
         <h2 id="attention-heading" className="pt-5 text-lg font-semibold tracking-tight">Needs your attention</h2>
         <div className="divide-y divide-line">{attention.map(item => <div key={item.title} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4"><div><h3 className="text-sm font-medium text-ink">{item.title}</h3><p className="mt-1 text-sm text-ink-muted">{item.description}</p></div>{item.adminOnlyAction ? <span className="text-sm text-ink-muted">{item.action}</span> : item.href.startsWith('mailto:')
@@ -125,7 +126,10 @@ export default function Dashboard() {
   );
   return (
     <div className="space-y-6 sm:space-y-7">
-      <PageHeader title="Overview" description={ready ? status : undefined} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
+      <PageHeader title="Overview" description={ready && (status || trialLeft) ? <>
+        {status && <p>{status}</p>}
+        {trialLeft && <p><Link to="/settings?tab=billing" className="font-medium text-brand-700 hover:underline">Free trial: {trialLeft}</Link></p>}
+      </> : undefined} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
       {accessDenied}
       {checkout}
       {needsAttention}

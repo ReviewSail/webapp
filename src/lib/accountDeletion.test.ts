@@ -23,6 +23,9 @@ describe('account deletion helpers', () => {
   it('waits while a plan bills, or could', () => {
     for (const status of ['active', 'trialing', 'past_due', 'unpaid', 'incomplete']) expect(planBlocksDeletion(status)).toBe(true);
     for (const status of ['canceled', 'inactive', null, undefined]) expect(planBlocksDeletion(status)).toBe(false);
+    // The free trial that setup starts has nothing at Stripe, so it bills nothing.
+    expect(planBlocksDeletion('trialing', false)).toBe(false);
+    expect(planBlocksDeletion('active', false)).toBe(true);
   });
 
   it('names the day plainly', () => {

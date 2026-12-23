@@ -180,6 +180,11 @@ type ReviewSailState = {
   /** Cancelled, but still paid up until currentPeriodEnd. */
   cancelAtPeriodEnd: boolean;
   /**
+   * Whether the plan is, or was, one at Stripe. The free trial that setup starts
+   * isn't: until the host adds a card there is nothing to bill or carry it on.
+   */
+  hasStripePlan: boolean;
+  /**
    * During a free trial, whether Stripe has a card to charge when it ends.
    * null when that's unknown: not on a trial, not an admin, or Stripe didn't say.
    */
@@ -222,6 +227,8 @@ type ReviewSailContextType = ReviewSailState & {
   bulkImport: (rows: BulkImportRow[]) => Promise<BulkImportResult>;
   sendTestReviewRequest: () => Promise<SendOutcome>;
   subscribe: () => Promise<{ success: boolean; url?: string; error?: string }>;
+  /** Starts the free trial on an account set up before finishing setup did it. */
+  startTrial: () => Promise<{ success: boolean; error?: string }>;
   /**
    * Opens Stripe's hosted portal, which owns cancel, resume, payment method and
    * invoices. `addCard` opens it straight at the card form.
@@ -259,7 +266,7 @@ const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undef
  * below stops reading a field, drop it from the list too.
  */
 const COLUMNS = {
-  accounts: 'subscription_status, stripe_customer_id, plan_name, current_period_end, cancel_at_period_end',
+  accounts: 'subscription_status, stripe_customer_id, stripe_subscription_id, plan_name, current_period_end, cancel_at_period_end',
   locations:
     'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready, guest_link_code, booking_sites, sender_approvals ( sender_name, property_name, state )',
   messageTemplates: 'location_id, type, template_text',
@@ -301,6 +308,7 @@ type AccountSummary = {
   planName: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  hasStripePlan: boolean;
 };
 
 export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
@@ -339,6 +347,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         planName: null,
         currentPeriodEnd: null,
         cancelAtPeriodEnd: false,
+        hasStripePlan: false,
       };
       if (!userData?.account_id) return empty;
 
@@ -356,6 +365,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         planName: accData.plan_name || null,
         currentPeriodEnd: accData.current_period_end || null,
         cancelAtPeriodEnd: accData.cancel_at_period_end === true,
+        hasStripePlan: !!accData.stripe_subscription_id,
       };
     },
   });
@@ -549,11 +559,12 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
 
   const locations = locationsQuery.data ?? [];
   // Only a trialing admin needs this: it decides whether Billing asks for a card.
+  // Without a plan at Stripe there is no card that would carry the trial on.
   // Coming back from Stripe's card form reloads the page, so it is read afresh.
   // EGRESS-COST: low — one small function call per session, during a free trial only.
   const cardOnFileQuery = useQuery({
     queryKey: keys.cardOnFile(userId),
-    enabled: enabled && role === 'admin' && accountQuery.data?.subscriptionStatus === 'trialing',
+    enabled: enabled && role === 'admin' && accountQuery.data?.subscriptionStatus === 'trialing' && accountQuery.data.hasStripePlan,
     retry: false,
     queryFn: async (): Promise<boolean | null> => {
       const { data, error } = await supabase.functions.invoke('create-portal-session', { body: { check: 'card' } });
@@ -832,6 +843,10 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
   const completeOnboarding = async (locationId: string) => {
     const { error } = await supabase.from('locations').update({ onboarding_complete: true }).eq('id', locationId);
     if (error) throw error;
+    // The database starts the free trial in that same update. The plan is read
+    // first, so the screen that follows already knows.
+    // EGRESS-COST: low — two single-row reads, once per property.
+    await invalidate('account');
     await invalidate('locations');
   };
 
@@ -994,6 +1009,8 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     await saveTemplate('sms_reminder', settings.smsReminderText);
     await saveTemplate('checkin', settings.checkinText);
 
+    // Adding a booking site can start the free trial of a host who only had Airbnb.
+    if (settings.bookingSites !== undefined && accountQuery.data?.subscriptionStatus === 'inactive') await invalidate('account');
     await invalidate('locations');
   };
 
@@ -1037,6 +1054,18 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     } catch (err: any) {
       return checkoutOutcome(null, err);
     }
+  };
+
+  const startTrial = async () => {
+    // EGRESS-COST: low — one yes or no, on an explicit click.
+    const { data, error } = await supabase.rpc('start_free_trial');
+    if (error) {
+      return { success: false, error: error.message?.includes('setup_unfinished')
+        ? 'Finish setting up your property first. That starts the trial.'
+        : 'We couldn’t start your free trial. Try again in a moment.' };
+    }
+    await invalidate('account');
+    return data === true ? { success: true } : { success: false, error: 'This account has already had its free trial.' };
   };
 
   const openBillingPortal = async ({ addCard = false }: { addCard?: boolean } = {}) => {
@@ -1115,7 +1144,8 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         planName: accountQuery.data?.planName ?? null,
         currentPeriodEnd: accountQuery.data?.currentPeriodEnd ?? null,
         cancelAtPeriodEnd: accountQuery.data?.cancelAtPeriodEnd ?? false,
-        cardOnFile: cardOnFileQuery.data ?? null,
+        hasStripePlan: accountQuery.data?.hasStripePlan ?? false,
+        cardOnFile: accountQuery.data?.subscriptionStatus === 'trialing' && !accountQuery.data.hasStripePlan ? false : cardOnFileQuery.data ?? null,
         sendingLimits: sendingLimitsQuery.data ?? null,
         loading,
         dashboardLoading: enabled && (messageEventsQuery.isPending || feedbacksQuery.isPending),
@@ -1142,6 +1172,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
         bulkImport,
         sendTestReviewRequest,
         subscribe,
+        startTrial,
         openBillingPortal,
         completeOnboarding,
         triggerSingleResend,

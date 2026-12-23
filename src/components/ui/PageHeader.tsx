@@ -3,7 +3,7 @@ import { cn } from '../../lib/utils';
 interface PageHeaderProps {
   title: string;
   /** One line. If it needs two, it belongs in the page, not the header. */
-  description?: string;
+  description?: React.ReactNode;
   /** Primary action, right-aligned. */
   action?: React.ReactNode;
   className?: string;
@@ -18,7 +18,7 @@ export function PageHeader({ title, description, action, className }: PageHeader
     <div className={cn('flex flex-wrap items-start justify-between gap-3', className)}>
       <div className="min-w-0">
         <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em] text-ink">{title}</h1>
-        {description && <p className="mt-1 text-sm text-ink-muted">{description}</p>}
+        {description && <div className="mt-1 text-sm text-ink-muted">{description}</div>}
       </div>
       {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
     </div>

@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TeamSettings } from './TeamSettings';
@@ -10,6 +11,9 @@ const mock = vi.hoisted(() => ({
   invitations: [] as unknown[],
   invoke: vi.fn(),
   subscribe: vi.fn(),
+  startTrial: vi.fn(),
+  hasStripePlan: true,
+  setUp: true,
   openBillingPortal: vi.fn(),
   toastError: vi.fn(),
 }));
@@ -24,6 +28,9 @@ vi.mock('../../context/ReviewSailContext', () => ({
     subscriptionStatus: mock.status,
     loading: mock.accountLoading,
     subscribe: mock.subscribe,
+    startTrial: mock.startTrial,
+    hasStripePlan: mock.hasStripePlan,
+    locations: [{ id: 'a', onboardingComplete: mock.setUp }],
     openBillingPortal: mock.openBillingPortal,
     planName: null,
     currentPeriodEnd: null,
@@ -36,12 +43,16 @@ const owner = { id: 'owner', email: 'owner@example.com', full_name: 'Michael', r
 const cleaner = { id: 'cleaner', email: 'anna@example.com', full_name: null, role: 'staff', created_at: '2026-12-01T00:00:00Z' };
 const pending = { id: 'inv-1', email: 'cohost@example.com', role: 'staff', expires_at: '2026-12-18T00:00:00Z', created_at: '2026-12-11T00:00:00Z' };
 
+const Where = () => <p>At {useLocation().pathname}</p>;
 const show = (ui = <TeamSettings />) =>
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{ui}<Where /></MemoryRouter></QueryClientProvider>);
 
 beforeEach(() => {
   mock.status = 'inactive';
   mock.accountLoading = false;
+  mock.hasStripePlan = true;
+  mock.setUp = true;
+  mock.startTrial.mockReset().mockResolvedValue({ success: false, error: 'That didn’t work. Try again.' });
   mock.members = [owner];
   mock.invitations = [];
   mock.invoke.mockReset().mockResolvedValue({ data: { success: true, emailed: true }, error: null });
@@ -65,9 +76,26 @@ describe('Team tab without a plan', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Start your free trial' }));
-    await waitFor(() => expect(mock.subscribe).toHaveBeenCalledOnce());
-    expect(mock.toastError).toHaveBeenCalledWith('Checkout is busy. Try again.');
+    await waitFor(() => expect(mock.startTrial).toHaveBeenCalledOnce());
+    expect(mock.toastError).toHaveBeenCalledWith('That didn’t work. Try again.');
+    expect(mock.subscribe).not.toHaveBeenCalled();
     expect(mock.openBillingPortal).not.toHaveBeenCalled();
+  });
+
+  it('sends a host who hasn’t finished setting up there: that starts the trial', async () => {
+    mock.setUp = false;
+    show();
+    expect(await screen.findByText('Your 14-day free trial starts by itself then. No card needed.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setting up' }));
+    expect(screen.getByText('At /dashboard')).toBeInTheDocument();
+    expect(mock.startTrial).not.toHaveBeenCalled();
+  });
+
+  it('asks a host whose free trial ended to start the plan', async () => {
+    mock.status = 'canceled'; mock.hasStripePlan = false;
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start plan' }));
+    await waitFor(() => expect(mock.subscribe).toHaveBeenCalledOnce());
   });
 
   it('offers to restart a plan that ended, without promising another free trial', async () => {
@@ -134,6 +162,12 @@ describe('Team tab on a plan or free trial', () => {
 });
 
 describe('Team tab after a plan lapses', () => {
+  it('says a free trial ended, not a plan', async () => {
+    mock.status = 'canceled'; mock.hasStripePlan = false; mock.members = [owner, cleaner];
+    show();
+    expect(await screen.findByText('Your free trial has ended, so nobody new can join. Everyone already here keeps their access.')).toBeInTheDocument();
+  });
+
   it.each([
     ['canceled', 'Your plan has ended, so nobody new can join.', 'Restart plan'],
     ['past_due', "Your last payment didn't go through, so nobody new can join.", 'Update payment'],

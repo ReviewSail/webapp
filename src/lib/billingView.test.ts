@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  billingView, staysAfter, staysWords, trialEndingSoon, upcomingStays, upcomingStaysWords, whenDaysLeft,
+  billingView, staysAfter, staysWords, trialEndingSoon, upcomingStays, upcomingStaysWords, trialDaysWords, whenDaysLeft,
 } from './billingView';
 import type { Order } from '../context/ReviewSailContext';
 
@@ -47,6 +47,7 @@ describe('trialEndingSoon', () => {
   });
   it('words the days left', () => {
     expect([0, 1, 2].map(whenDaysLeft)).toEqual(['today', 'tomorrow', 'in 2 days']);
+    expect([0, 1, 2].map(trialDaysWords)).toEqual(['last day', '1 day left', '2 days left']);
   });
 });
 

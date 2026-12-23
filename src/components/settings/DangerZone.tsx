@@ -145,7 +145,7 @@ function DeleteAccount() {
   const { toast } = useToast();
   const keep = useKeepAccount();
   const deletion = useAccountDeletion();
-  const { subscriptionStatus, cancelAtPeriodEnd, currentPeriodEnd } = useReviewSail();
+  const { subscriptionStatus, hasStripePlan, cancelAtPeriodEnd, currentPeriodEnd } = useReviewSail();
   const { query: names } = useSavedNames(true);
   const [open, setOpen] = useState(false);
   const [keeping, setKeeping] = useState(false);
@@ -182,7 +182,7 @@ function DeleteAccount() {
     );
   }
 
-  if (planBlocksDeletion(subscriptionStatus)) {
+  if (planBlocksDeletion(subscriptionStatus, hasStripePlan)) {
     // Still paid up after cancelling: nothing to do but wait for the end.
     const ending = subscriptionStatus === 'active' && cancelAtPeriodEnd && currentPeriodEnd;
     return (

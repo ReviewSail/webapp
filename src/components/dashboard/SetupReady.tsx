@@ -6,8 +6,10 @@ import { hasPlan } from '../../lib/plan';
 import { clearSetupReady } from '../../lib/setupFocus';
 
 /** Shown once, right after setup: what happens now, one next step, and what can wait. */
-export function SetupReady({ location, status, confirmingPlan }: {
+export function SetupReady({ location, status, hadPlan, confirmingPlan }: {
   location: Location; status: SubscriptionStatus;
+  /** False when only the free trial came before. */
+  hadPlan: boolean;
   /** Back from checkout, and the plan hasn't shown up here yet. */
   confirmingPlan: boolean;
 }) {
@@ -17,7 +19,7 @@ export function SetupReady({ location, status, confirmingPlan }: {
   const words = onlyAirbnb(location.bookingSites) ? 'Your Airbnb stays are kept here for your records. ReviewSail sends no messages to Airbnb guests.'
     : paid ? `${status === 'trialing' ? 'Your free trial has started. ' : ''}Add your next booking, and ReviewSail writes to that guest at the right time.`
     : confirmingPlan ? 'Confirming your plan. This can take a minute. You can add bookings meanwhile.'
-    : status === 'canceled' ? 'Nothing goes to guests until you restart your plan. You can add bookings now.'
+    : status === 'canceled' ? `${hadPlan ? '' : 'Your free trial has ended. '}Nothing goes to guests until you ${hadPlan ? 'restart' : 'start'} your plan. You can add bookings now.`
     : status === 'past_due' ? 'Nothing goes to guests until your payment is fixed. You can add bookings now.'
     : 'Nothing goes to guests until you start your free trial. You can add bookings now and start it when you’re ready.';
   const later = [
