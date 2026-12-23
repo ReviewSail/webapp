@@ -1,27 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
 import { CheckCircle2, RefreshCw, AlertCircle } from 'lucide-react';
 
 export default function AlreadyReviewed() {
   const [searchParams] = useSearchParams();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
   const requestId = searchParams.get('request_id');
-
-  useEffect(() => {
-    // Without the else, a link that lost its request_id left `loading` true
-    // forever and the guest sat on a spinner that would never resolve.
-    if (requestId) {
-      handleAlreadyReviewed(requestId);
-    } else {
-      setLoading(false);
-      setError(
-        'This link is missing its reference. Please use the link from your most recent message.',
-      );
-    }
-  }, [requestId]);
+  // Nothing is recorded until the guest taps: mail scanners, link checkers and
+  // previews open links without anyone tapping.
+  const [done, setDone] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(
+    requestId ? '' : 'This link is missing its reference. Please use the link from your most recent message.',
+  );
 
   const handleAlreadyReviewed = async (id: string) => {
     setLoading(true);
@@ -35,6 +26,7 @@ export default function AlreadyReviewed() {
       });
 
       if (error) throw error;
+      setDone(true);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Failed to process your request.');
@@ -60,6 +52,18 @@ export default function AlreadyReviewed() {
         <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center">
           <AlertCircle className="h-8 w-8 mx-auto text-red-500" />
           <p className="text-sm text-red-600">{error}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (requestId && !done) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-md w-full space-y-6 bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center">
+          <h2 className="text-2xl font-extrabold text-slate-900">Already left a review?</h2>
+          <p className="text-sm text-slate-600">Let us know and we won’t ask you again about this visit.</p>
+          <button type="button" onClick={() => void handleAlreadyReviewed(requestId)} className="btn-primary w-full">Yes, I’ve left a review</button>
         </div>
       </div>
     );
