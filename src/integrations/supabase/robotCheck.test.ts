@@ -42,13 +42,36 @@ describe('getRobotToken', () => {
     options.callback('token');
     expect(await token).toBe('token');
   });
-  it('carries on without a token when Cloudflare fails or never answers', async () => {
+  it('stops at once when the fault is ours, as trying again cannot help', async () => {
     cloudflare(options => options['error-callback']('110200'));
     expect(await getRobotToken()).toBeUndefined();
+    expect(widget.render).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    ['fails', (options: Options) => { options['error-callback']('600010'); }],
+    ['fails after the person answered', (options: Options) => { options['before-interactive-callback'](); options['after-interactive-callback'](); options['error-callback']('300030'); }],
+  ])('shows the check and keeps trying when the quiet one %s', async (_how, first) => {
+    const asked: Options[] = [];
+    cloudflare(options => { asked.push(options); if (asked.length === 1) first(options); });
+    const token = getRobotToken();
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    expect(widget.remove).toHaveBeenCalledTimes(1);
+    expect(asked[1]).toMatchObject({ appearance: 'always', retry: 'auto' });
+    expect(document.querySelector('[data-robot-check]')).toBeVisible();
+    // One more failure is not the end: Cloudflare tries again by itself.
+    asked[1]['error-callback']('600010');
+    asked[1].callback('token');
+    expect(await token).toBe('token');
+    expect(document.querySelector('[data-robot-check]')).toBeNull();
+  });
+  it('shows the check when the quiet one never answers, then carries on without a token', async () => {
     vi.useFakeTimers();
     cloudflare(() => {});
     const token = getRobotToken();
     await vi.advanceTimersByTimeAsync(10_000);
+    expect(widget.render).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('[data-robot-check]')).toBeVisible();
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(await token).toBeUndefined();
     expect(document.querySelector('[data-robot-check]')).toBeNull();
   });
@@ -98,7 +121,14 @@ describe('withRobotCheck', () => {
     const { error } = await call(client());
     expect(sent).toHaveLength(1);
     expect(error.code).toBe('captcha_failed');
-    expect(error.message).toBe('We couldn’t check that you’re not a robot. Turn off any ad blocker for this page, reload it and try again.');
+    expect(error.message).toBe('We couldn’t check that you’re not a robot. Turn off ad blockers and privacy extensions for this page, or try another browser. (Code: 110200)');
+  });
+  it('says so when the check itself was blocked', async () => {
+    reply = () => new Response(JSON.stringify({ code: 400, error_code: 'captcha_failed', msg: 'no captcha_token found' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+    const result = client().auth.signUp({ email: 'a@example.com', password: 'password-1' });
+    await vi.waitFor(() => expect(scripts()).toHaveLength(1));
+    scripts()[0].dispatchEvent(new Event('error'));
+    expect((await result).error?.message).toContain('(Code: blocked)');
   });
   it('leaves every other error as it was', async () => {
     cloudflare(options => options.callback('token'));
