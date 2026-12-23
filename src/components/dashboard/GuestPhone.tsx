@@ -162,36 +162,55 @@ function Lake() {
       <path d="M0 372c40-26 72-40 108-22s60 6 92-14 72-22 108 4v62H0z" fill="#3b5677" />
       <path d="M0 390l14-16 10 10 12-20 12 18 12-12 16 18 20-8 22 12 34-4 40 4 28-10 14-16 10 14 14-22 12 20 12-14 12 18 14-8v32H0z" fill="#132a45" />
       <rect y="398" width="308" height="272" fill="url(#gp-lake)" />
-      <path d="M20 424h70M30 444h50M44 466h54" stroke="#f1c3a0" strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round" />
       <g opacity="0.3" transform="matrix(1 0 0 -0.55 0 625)"><House /></g>
       <path d="M308 392c-60-4-130-2-206 12 60 6 140 6 206 4z" fill="#0d2036" />
       <House />
-      <path d="M160 402h22l10 40h-42z" fill="#5a4a48" /><path d="M158.500 410h25M156.500 418h29M154.500 426h33M152.500 434h37" stroke="#2c2a33" strokeWidth="1.2" />
+      <path d="M20 420h70M34 434h40M12 450h64M104 430h62M116 446h50M96 464h84M196 470h70M262 446h40M284 424h22M236 458h38" stroke="#ffd9b8" strokeOpacity="0.55" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M198 404h20l9 38h-38z" fill="#5a4a48" /><path d="M196.5 411h23M194.5 419h27M192.5 427h31M190.5 435h35" stroke="#2c2a33" strokeWidth="1.2" />
+      {/* A rowing boat tied to the jetty. */}
+      <path d="M224 422l12 5" stroke="#d9cbb8" strokeWidth="0.9" /><path d="M236 439c14 3 32 3 44 0" stroke="#0d2036" strokeOpacity="0.55" strokeWidth="4" strokeLinecap="round" />
+      <path d="M233 425q25 7 51-1l-8 14q-17 3-35 0z" fill="#f7f1e8" /><path d="M233 425q25 7 51-1l-2 4q-24 6-47 1z" fill="#9b2d22" /><path d="M250 428l3-3h12l2 3" fill="none" stroke="#7a5a45" strokeWidth="2" />
     </svg>
   );
 }
 
-/** Red with white corners and its lights on, standing on the shore. */
+const RED = '#9b2d22', WHITE = '#f7f1e8', TILES = '#b65c3f', LIT = '#ffd98f';
+/** Upright lines from x to end, one every step. */
+const boards = (x: number, end: number, y: number, height: number, step = 4.5) =>
+  Array.from({ length: Math.floor((end - x) / step) + 1 }, (_, i) => `M${x + i * step} ${y}v${height}`).join('');
+
+/** A Swedish cottage: Falu red boards, white corners and porch, clay tiles, and a pennant on the flagpole. */
 function House() {
-  const window = (x: number, y: number, width = 17) => (
-    <g key={`${x}-${y}`}>
-      <rect x={x} y={y} width={width} height="20" fill="#ffd68a" stroke="#f6efe6" strokeWidth="2.4" />
-      <path d={`M${x + width / 2} ${y}v20M${x} ${y + 9}h${width}`} stroke="#f6efe6" strokeWidth="1.4" />
+  const window = (x: number, y: number) => (
+    <g key={x}>
+      <rect x={x - 2} y={y - 2} width="19" height="28" fill={WHITE} />
+      <rect x={x} y={y} width="15" height="24" fill={LIT} />
+      <path d={`M${x + 7.5} ${y}v24M${x} ${y + 8}h15M${x} ${y + 16}h15`} stroke={WHITE} strokeWidth="1.5" />
     </g>
   );
   return (
     <g>
-      <rect x="250" y="256" width="13" height="30" fill="#4a3a40" />
-      <rect x="192" y="320" width="100" height="83" fill="#8c352f" />
-      <path d="M182 324l18-48h80l20 48z" fill="#26303f" />
-      <rect x="140" y="318" width="62" height="85" fill="#a03d35" />
-      <path d="M140 320l31-48 31 48z" fill="#a03d35" />
-      <path d="M133 324l38-58 38 58" fill="none" stroke="#f6efe6" strokeWidth="5" strokeLinejoin="round" />
-      <path d="M141.500 322v81M200.500 322v81M290.500 325v78" stroke="#f6efe6" strokeWidth="3" />
-      {window(162.500, 296)}
-      {window(147, 342, 15)}
-      {window(213, 342)}{window(238, 342)}{window(263, 342)}
-      <rect x="171" y="352" width="20" height="51" fill="#f6efe6" /><rect x="173.500" y="354.500" width="15" height="48.500" fill="#2f5f8f" /><rect x="176" y="358" width="10" height="13" fill="#ffd68a" />
+      <path d="M113.5 404V250" stroke={WHITE} strokeWidth="1.8" /><circle cx="113.5" cy="249" r="2" fill="#e9c46a" />
+      <path d="M114.5 254l36 6.5-36 0z" fill="#3d9bee" /><path d="M114.5 260.5h36l-36 5.5z" fill="#f2c230" />
+      {[156, 248].map(x => <g key={x}><rect x={x} y="268" width="13" height="26" fill="#8d4a3b" /><rect x={x - 1.5} y="266" width="16" height="4" fill="#54343a" /></g>)}
+      <rect x="130" y="334" width="156" height="65" fill={RED} />
+      <path d={boards(134, 284, 336, 63)} stroke="#7d2119" strokeWidth="0.9" />
+      <rect x="128" y="398" width="160" height="6" fill="#77747a" />
+      <path d="M120 337l12-50h152l12 50z" fill={TILES} />
+      <path d="M130 296h156M128 304.5h160M126 313h164M124 321.5h168M122 330h172" stroke="#8f4330" strokeWidth="1.3" />
+      <path d="M119 337.5h178" stroke={WHITE} strokeWidth="3" />
+      <path d="M132 339v60M284 339v60" stroke={WHITE} strokeWidth="5" />
+      {window(141, 353)}{window(164, 353)}{window(237, 353)}{window(260, 353)}
+      <path d="M184 340v-30l24-24 24 24v30z" fill={RED} />
+      <path d="M188.5 307v32M193 302v37M197.5 298v41M202 293v46M206.5 289v50M211 290v49M215.5 294v45M220 299v40M224.5 303v36M229 308v31" stroke="#7d2119" strokeWidth="0.9" />
+      <path d="M179.5 314.5L208 285l28.5 29.5" fill="none" stroke={WHITE} strokeWidth="4.5" strokeLinejoin="round" />
+      <rect x="198.5" y="306" width="19" height="22" fill={WHITE} /><rect x="200.5" y="308" width="15" height="18" fill={LIT} /><path d="M208 308v18M200.5 317h15" stroke={WHITE} strokeWidth="1.5" />
+      <rect x="190" y="352" width="36" height="47" fill="#6f1f1a" />
+      <rect x="200" y="358" width="16" height="41" fill="#2f5f8f" /><rect x="203" y="361" width="10" height="12" fill={LIT} /><path d="M208 361v12" stroke={WHITE} strokeWidth="1.2" />
+      <path d="M190 387h9M217 387h9M190 380h9M217 380h9" stroke={WHITE} strokeWidth="1.5" />
+      <path d="M190 352v47M226 352v47" stroke={WHITE} strokeWidth="3.5" />
+      <path d="M182 354l26-17 26 17z" fill={TILES} stroke={WHITE} strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M188 401.5h40" stroke="#96939a" strokeWidth="5" />
     </g>
   );
 }
