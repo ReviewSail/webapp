@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createInviteHandler, type InviteConfig } from '../../supabase/functions/invite-team-member/handler';
+import { createInviteHandler, inviteEmailHtml, type InviteConfig } from '../../supabase/functions/invite-team-member/handler';
 
 const deps = {
   getUserId: vi.fn(),
@@ -85,6 +85,13 @@ describe('team invites', () => {
     expect(deps.revokePending).not.toHaveBeenCalled();
     expect(deps.insertInvitation).not.toHaveBeenCalled();
     expect(deps.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('wears ReviewSail’s blue in the email, not the old purple', () => {
+    const html = inviteEmailHtml({ teamName: 'Harbour Inn', role: 'staff', email: 'a@example.com', link: 'https://app.example/invite' });
+    expect(html).not.toContain('#4f46e5');
+    expect(html.match(/background-color: #0071c2/g)).toHaveLength(2); // The header and the button.
+    expect(html).toContain('color: #0071c2; word-break');
   });
 
   it('needs a signed-in admin', async () => {

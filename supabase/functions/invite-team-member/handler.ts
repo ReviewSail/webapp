@@ -96,7 +96,7 @@ export function inviteEmailHtml(input: { teamName: string | null; role: TeamRole
   return `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; padding: 40px 20px; color: #1e293b;">
         <div style="max-width: 500px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
-          <div style="background-color: #4f46e5; padding: 24px; text-align: center; color: #ffffff;">
+          <div style="background-color: #0071c2; padding: 24px; text-align: center; color: #ffffff;">
             <h2 style="margin: 0; font-size: 20px; font-weight: 800;">Join ${propertyName} on ReviewSail</h2>
           </div>
           <div style="padding: 32px; text-align: center;">
@@ -104,7 +104,7 @@ export function inviteEmailHtml(input: { teamName: string | null; role: TeamRole
               You've been invited to join <strong>${propertyName}</strong> on ReviewSail as ${roleLabel}.
             </p>
             <div style="margin: 24px 0;">
-              <a href="${input.link}" style="display: inline-block; background-color: #4f46e5; color: #ffffff; font-weight: bold; font-size: 14px; text-decoration: none; padding: 12px 24px; border-radius: 8px;">
+              <a href="${input.link}" style="display: inline-block; background-color: #0071c2; color: #ffffff; font-weight: bold; font-size: 14px; text-decoration: none; padding: 12px 24px; border-radius: 8px;">
                 Accept invite
               </a>
             </div>
@@ -113,7 +113,7 @@ export function inviteEmailHtml(input: { teamName: string | null; role: TeamRole
             </p>
             <p style="font-size: 11px; color: #94a3b8; margin: 0;">
               If the button doesn't work, copy and paste this link into your browser:<br/>
-              <span style="color: #4f46e5; word-break: break-all;">${input.link}</span>
+              <span style="color: #0071c2; word-break: break-all;">${input.link}</span>
             </p>
           </div>
         </div>
