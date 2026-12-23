@@ -35,8 +35,10 @@ const guest = { id: 'guest', first_name: 'Anna', last_name: 'Berg', email: 'anna
 type Phase = 'initial' | 'reminder' | 'arrival' | 'midstay';
 
 /** One hourly run with one guest due, and what each provider was sent. */
-async function run({ phase = 'initial', place = {}, person = {}, claim = () => ({ claimed: true }) }: {
+async function run({ phase = 'initial', place = {}, person = {}, claim = () => ({ claimed: true }), refuse = {} }: {
   phase?: Phase; place?: object; person?: object; claim?: (channel: string) => object;
+  /** The HTTP status a provider refuses that channel with. */
+  refuse?: { sms?: number; email?: number };
 } = {}) {
   const location = { ...property, ...place };
   const customer = { ...guest, ...person };
@@ -61,9 +63,11 @@ async function run({ phase = 'initial', place = {}, person = {}, claim = () => (
     return query;
   };
   const claims: Record<string, unknown>[] = [];
+  const finishes: Record<string, unknown>[] = [];
   const rpc = vi.fn(async (name: string, args: any) => {
     if (name === 'select_due_guest_messages') return { data: args.p_phase === phase ? [{ request_id: 'request', order_id: 'stay' }] : [], error: null };
     if (name === 'claim_message_send') { claims.push(args); return { data: claim(args.p_channel), error: null }; }
+    if (name === 'finish_message_send') finishes.push(args);
     if (name === 'guest_link_codes') return { data: Object.fromEntries((args.p_pages as string[]).map((page, i) => [page, `K7pQ2xMa9${i + 2}`])), error: null };
     return { data: true, error: null };
   });
@@ -71,6 +75,8 @@ async function run({ phase = 'initial', place = {}, person = {}, claim = () => (
   const emails: { from: string; subject: string; text: string; html: string }[] = [];
   const keys: string[] = [];
   const fetch = async (url: string, init: { body: string; headers: Record<string, string> }) => {
+    const refused = url.includes('twilio') ? refuse.sms : refuse.email;
+    if (refused) return Response.json({}, { status: refused });
     if (url.includes('twilio')) { texts.push(Object.fromEntries(new URLSearchParams(init.body))); return Response.json({ sid: 'SM1', status: 'queued' }); }
     keys.push(init.headers['Idempotency-Key']);
     emails.push(JSON.parse(init.body)); return Response.json({ id: 'email-1' });
@@ -78,7 +84,7 @@ async function run({ phase = 'initial', place = {}, person = {}, claim = () => (
   let handler!: (request: Request) => Promise<Response>;
   runInNewContext(compiled, {
     exports: {}, fetch, Request, Response, URLSearchParams, AbortSignal, crypto, btoa, Intl, Date, URL,
-    console: { log() {}, warn() {}, error: (...args: unknown[]) => { throw new Error(args.map(String).join(' ')); } },
+    console: { log() {}, warn() {}, error: (...args: unknown[]) => { if (!refuse.sms && !refuse.email) throw new Error(args.map(String).join(' ')); } },
     Deno: { env: { get: (name: string) => ENV[name] } },
     require: (name: string) => {
       if (name.endsWith('server.ts')) return { serve: (fn: typeof handler) => { handler = fn; } };
@@ -89,7 +95,7 @@ async function run({ phase = 'initial', place = {}, person = {}, claim = () => (
   });
   const response = await handler(new Request('https://f.invalid', { method: 'POST', headers: { Authorization: 'Bearer cron' }, body: '{}' }));
   expect(response.status).toBe(200);
-  return { texts, emails, keys, claims, selects, results: (await response.json()).results };
+  return { texts, emails, keys, claims, finishes, selects, results: (await response.json()).results };
 }
 
 beforeEach(() => vi.restoreAllMocks());
@@ -118,6 +124,35 @@ describe('an invite resent to a corrected email', () => {
     const person = { phone: null };
     expect((await run({ person })).keys).toEqual(['reviewsail/stay/initial/email']);
     expect((await run({ person, claim: () => ({ claimed: true, resend: 1 }) })).keys).toEqual(['reviewsail/stay/initial/email/1']);
+  });
+});
+
+describe('a message a provider refuses', () => {
+  const onlyEmail = { phone: null };
+  // Too many requests or over the quota; the key or the sending domain needs fixing.
+  it.each([429, 401, 403])('is left to be tried again when the email service refuses everyone (%i)', async email => {
+    const { finishes, results } = await run({ person: onlyEmail, refuse: { email } });
+    expect(finishes).toEqual([expect.objectContaining({ p_channel: 'email', p_state: 'rejected', p_reason: 'provider_unavailable' })]);
+    expect(results[0]).toMatchObject({ status: 'try_later' });
+  });
+  it.each([400, 422])('is not tried again when this message is the problem (%i)', async email => {
+    const { finishes, results } = await run({ person: onlyEmail, refuse: { email } });
+    expect(finishes).toEqual([expect.objectContaining({ p_state: 'rejected', p_reason: 'provider_rejected' })]);
+    expect(results[0]).toMatchObject({ status: 'send_failed' });
+  });
+  // 409: this message's key is in use, so an earlier try may have gone.
+  it.each([409, 408, 500, 503])('is held when it may have gone (%i)', async email => {
+    const { finishes } = await run({ person: onlyEmail, refuse: { email } });
+    expect(finishes).toEqual([expect.objectContaining({ p_state: 'unknown', p_reason: 'outcome_unknown' })]);
+  });
+  it('goes by email when the text service refuses everyone', async () => {
+    const { finishes, emails, results } = await run({ refuse: { sms: 429 } });
+    expect(finishes).toEqual([
+      expect.objectContaining({ p_channel: 'sms', p_state: 'rejected', p_reason: 'provider_unavailable' }),
+      expect.objectContaining({ p_channel: 'email', p_state: 'accepted' }),
+    ]);
+    expect(emails).toHaveLength(1);
+    expect(results[0]).toMatchObject({ status: 'sent' });
   });
 });
 

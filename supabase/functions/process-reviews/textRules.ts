@@ -311,7 +311,7 @@ type Attempt = { status: string; reason?: string; recordingFailed?: boolean };
  * message: the first may have gone, or the guest asked for none.
  */
 const FALLS_THROUGH = new Set(['cannot_text_number', 'missing_destination', 'channel_disabled',
-  'missing_credentials', 'provider_rejected', 'delivery_failed',
+  'missing_credentials', 'provider_rejected', 'provider_unavailable', 'delivery_failed',
   // The account may not text now, or nothing fits in two texts.
   'texts_need_paid_plan', 'texts_today', 'texts_month', 'all_texts_today', 'all_texts_month', 'text_too_long']);
 

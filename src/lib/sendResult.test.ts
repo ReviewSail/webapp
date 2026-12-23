@@ -26,6 +26,15 @@ describe('what a send that reached nobody is called', () => {
     })).toBe('send_failed');
   });
 
+  it('says a message refused for now can be sent again, unless it may have gone the other way', () => {
+    const refused = { status: 'failed', reason: 'provider_unavailable' } as const;
+    const status = unsuccessfulStatus({ sms: { status: 'skipped', reason: 'missing_destination' }, email: refused });
+    expect(status).toBe('try_later');
+    expect(SINGLE_SEND_ERRORS[status]).toBe('Nothing was sent: the sending service isn’t taking messages right now. Try again in an hour.');
+    expect(unsuccessfulStatus({ sms: refused, email: { status: 'failed', reason: 'outcome_unknown' } })).toBe('send_failed');
+    expect(unsuccessfulStatus({ sms: refused, email: { status: 'failed', reason: 'provider_rejected' } })).toBe('try_later');
+  });
+
   it('tells the owner the day’s test emails are used up, not to check provider logs', () => {
     // An "Email me a test" stay has no phone, so the text is skipped and the
     // database refuses the email claim once 3 tests went in 24 hours.

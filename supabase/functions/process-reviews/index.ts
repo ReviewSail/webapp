@@ -11,7 +11,7 @@ import {
 } from './textRules.ts'
 import { isOwnTestSend } from './testSend.ts'
 import { linksFor, type GuestPage } from './guestLinks.ts'
-import { SINGLE_SEND_ERRORS, unsuccessfulStatus, type ChannelOutcome } from './sendResult.ts'
+import { SINGLE_SEND_ERRORS, refusalReason, unsuccessfulStatus, type ChannelOutcome } from './sendResult.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -415,9 +415,7 @@ serve(async (req) => {
             const blocked = channel === 'sms' && response.status === 400
               && (await response.json().catch(() => null))?.code === 21610;
             if (blocked) await supabase.from('opt_outs').insert({ phone: textTo }).then(() => {}, () => {});
-            // 5xx/408 can follow provider-side acceptance, so treat as unknown.
-            outcome = { status: 'failed', reason: blocked ? 'phone_opted_out'
-              : response.status >= 500 || response.status === 408 ? 'outcome_unknown' : 'provider_rejected' };
+            outcome = { status: 'failed', reason: blocked ? 'phone_opted_out' : refusalReason(response.status) };
           } else {
             const payload = await response.json();
             const providerId = channel === 'email' ? payload?.id : payload?.sid;
@@ -441,7 +439,7 @@ serve(async (req) => {
           const { data: recorded, error } = await supabase.rpc('finish_message_send', {
             p_order_id: orderId, p_phase: phase, p_channel: channel, p_claim_token: claimToken,
             p_state: outcome.status === 'accepted' ? 'accepted'
-              : outcome.reason === 'provider_rejected' ? 'rejected' : 'unknown',
+              : outcome.reason === 'provider_rejected' || outcome.reason === 'provider_unavailable' ? 'rejected' : 'unknown',
             p_provider_id: outcome.providerId ?? null, p_reason: outcome.reason ?? null,
           });
           if (error || recorded !== true) return { ...outcome, recordingFailed: true };

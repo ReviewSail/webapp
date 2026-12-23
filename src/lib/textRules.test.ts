@@ -200,7 +200,7 @@ describe('sendInOrder', () => {
   });
 
   it('falls back to email when the number cannot be texted or the provider refused', async () => {
-    for (const sms of [{ status: 'skipped', reason: 'cannot_text_number' }, { status: 'failed', reason: 'provider_rejected' },
+    for (const sms of [{ status: 'skipped', reason: 'cannot_text_number' }, { status: 'failed', reason: 'provider_rejected' }, { status: 'failed', reason: 'provider_unavailable' },
       { status: 'skipped', reason: 'missing_destination' }, { status: 'configuration_error' }, { status: 'failed', reason: 'delivery_failed' },
       { status: 'skipped', reason: 'texts_need_paid_plan' }, { status: 'skipped', reason: 'texts_today' },
       { status: 'skipped', reason: 'texts_month' }, { status: 'skipped', reason: 'text_too_long' }] as O[]) {
