@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
  * The robot check (Cloudflare Turnstile) on every call that sends a password or
- * asks for a reset email. Supabase checks the token on its side once "Captcha
+ * asks for a reset or confirmation email. Supabase checks the token on its side once "Captcha
  * protection" is on there; this only fetches it. It is off where
  * VITE_TURNSTILE_SITE_KEY is not set.
  *
@@ -99,6 +99,7 @@ export function withRobotCheck<Client extends SupabaseClient>(client: Client): C
   const signUp = auth.signUp.bind(auth);
   const signInWithPassword = auth.signInWithPassword.bind(auth);
   const resetPasswordForEmail = auth.resetPasswordForEmail.bind(auth);
+  const resend = auth.resend.bind(auth);
 
   auth.signUp = async credentials => {
     const captchaToken = await getRobotToken();
@@ -111,6 +112,10 @@ export function withRobotCheck<Client extends SupabaseClient>(client: Client): C
   auth.resetPasswordForEmail = async (email, options) => {
     const captchaToken = await getRobotToken();
     return explained(await resetPasswordForEmail(email, { ...options, captchaToken }));
+  };
+  auth.resend = async credentials => {
+    const captchaToken = await getRobotToken();
+    return explained(await resend({ ...credentials, options: { ...credentials.options, captchaToken } } as typeof credentials));
   };
   return client;
 }

@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { SailMark } from '../components/brand/SailMark';
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
+import { SignUp } from './SignUp';
 import { inboxLoginPath, inboxSignInDestination } from '../lib/inboxSignIn';
 
 /**
@@ -67,6 +68,10 @@ export default function Login() {
     return <Navigate to={role==='staff' && inboxSignInDestination(search)==='/dashboard' ? '/inbox' : inboxSignInDestination(search)} replace />;
   }
 
+  // Where the links in Supabase's emails lead: only ever back here.
+  const redirectTo = window.location.origin + (inboxSignInDestination(search).startsWith('/inbox') ? inboxLoginPath('/inbox', search) : '/login');
+  if (view === 'sign_up') return <SignUp emailRedirectTo={redirectTo} onSignIn={() => setView('sign_in')} />;
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas py-12 px-4 sm:px-6 lg:px-8">
       <div className="w-full max-w-md space-y-6 bg-card p-8 rounded-xl border border-line">
@@ -76,30 +81,25 @@ export default function Login() {
             <span>ReviewSail</span>
           </span>
           <p className="mt-2 text-sm text-ink-muted">
-            {view === 'sign_in' ? 'Sign in to manage your review invites' : 'Create your ReviewSail account'}
+            Sign in to manage your review invites
           </p>
         </div>
         <Auth
           supabaseClient={supabase}
           providers={[]}
-          redirectTo={window.location.origin + (inboxSignInDestination(search).startsWith('/inbox') ? inboxLoginPath('/inbox', search) : '/login')}
-          view={view}
+          redirectTo={redirectTo}
+          view="sign_in"
           showLinks={false}
           // key forces a remount when the theme flips; ThemeSupa reads its
           // variables once on mount and would otherwise keep the old palette.
-          key={resolved + view}
+          key={resolved}
           appearance={authAppearance(dark)}
           theme={dark ? 'dark' : 'light'}
         />
-        {view === 'sign_up' && (
-          <p role="note" className="rounded-lg border border-line bg-card px-3 py-2.5 text-left text-sm leading-5 text-ink-muted">
-            Already have an account? Choose “Already have an account? Sign in” below, or use “Forgot your password?” to recover access. New accounts need to confirm their email before signing in.
-          </p>
-        )}
         <div className="space-y-3 text-center text-sm">
           <Link to="/reset-password" className="block text-brand-600 underline pointer-coarse:py-3">Forgot your password?</Link>
-          <button type="button" className="text-brand-600 underline pointer-coarse:min-h-11" onClick={() => setView(view === 'sign_in' ? 'sign_up' : 'sign_in')}>
-            {view === 'sign_in' ? 'Create an account' : 'Already have an account? Sign in'}
+          <button type="button" className="text-brand-600 underline pointer-coarse:min-h-11" onClick={() => setView('sign_up')}>
+            Create an account
           </button>
         </div>
       </div>

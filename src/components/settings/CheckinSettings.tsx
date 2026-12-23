@@ -20,7 +20,7 @@ function legacyHourLabel(hour: number) {
 }
 
 /** The older schedule in words: day N of the stay is N - 1 days after arrival. */
-function legacyWhen(day: number, hour: number) {
+export function legacyWhen(day: number, hour: number) {
   const after = day === 2 ? 'The day after arrival' : `${day - 1} days after arrival`;
   return `${after} at ${legacyHourLabel(hour)}, asking how the stay is going`;
 }
@@ -28,13 +28,13 @@ function legacyWhen(day: number, hour: number) {
 // The preview's example stay arrives on a Friday.
 const WEEK_FROM_FRIDAY = ['Friday', 'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
-function displayTime(minutes: number) {
+export function displayTime(minutes: number) {
   const hours = Math.floor(minutes / 60);
   return `${hours % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
 }
 
 /** "16:00" as minutes after midnight. */
-const minutesOf = (time: string) => {
+export const minutesOf = (time: string) => {
   const [hour, minute] = time.split(':').map(Number);
   return hour * 60 + minute;
 };
@@ -60,15 +60,6 @@ export function arrivalWaitsForMorning(arrival: string, timezone = 'UTC'): boole
   }
   const nextRun = due + ((workerMinute - (due % 60) + 60) % 60);
   return nextRun >= 20 * 60;
-}
-
-/** What a guest gets during a stay, in one line, for setup's "What each guest gets". */
-export function checkinSummary(mode: ScheduleMode, arrival: string, timezone = 'UTC'): string {
-  if (mode === 'legacy') return 'A check-in';
-  if (mode === 'day2') return 'A check-in the day after arrival';
-  const late = arrivalWaitsForMorning(arrival, timezone);
-  if (mode === 'arrival') return late ? 'A check-in, the morning after arrival' : 'A check-in on arrival day';
-  return late ? 'One check-in, the morning after arrival' : 'Two check-ins: arrival day and the next day';
 }
 
 export function previewStay(

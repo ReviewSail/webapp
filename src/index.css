@@ -236,6 +236,373 @@
     );
   }
 
+  /*
+   * Setup: the form, what the guest sees, and the buttons. Side by side where
+   * the page itself is wide enough (it is narrower beside the sidebar), else
+   * one column with the guest's message between the fields and the buttons.
+   */
+  .setup {
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+  }
+  .setup-grid {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .setup-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 20px 18px;
+    background-color: hsl(var(--brand-100));
+  }
+  .setup-actions {
+    position: sticky;
+    bottom: -1px; /* no hairline of the page below it at fractional heights */
+    z-index: 5;
+    padding: 12px 20px max(13px, env(safe-area-inset-bottom));
+    border-top: 1px solid hsl(var(--line));
+    background-color: hsl(var(--card));
+  }
+  /* In the normal app frame the page has a margin below, which a stuck bar would float over. */
+  .setup-framed .setup-actions {
+    position: static;
+  }
+  .setup-fields {
+    padding: 20px;
+  }
+
+  /* What a guest's phone shows. Always light, like the phone it stands for. */
+  .guest-phone {
+    color: #0b0b0d;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .gp-key,
+  .gp-island,
+  .gp-status,
+  .gp-home,
+  .gp-bar,
+  .gp-clock,
+  .gp-lock-keys,
+  .gp-wallpaper,
+  .guest-phone .gp-extra {
+    display: none;
+  }
+  .gp-screen {
+    border-radius: 16px;
+    background: #fff;
+    padding: 18px;
+  }
+  .guest-phone[data-dark] .gp-screen {
+    padding: 0;
+    background: none;
+  }
+  .gp-from {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 0.5px solid #c9cbd1;
+  }
+  .gp-avatar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    background: linear-gradient(180deg, #a5abb9, #7f8696);
+    color: #fff;
+    font-weight: 600;
+  }
+  .gp-sender {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gp-quiet {
+    color: #5b5d66;
+    font-size: 12px;
+  }
+  .gp-mail,
+  .gp-page {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .gp-subject {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+  .gp-question {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .gp-photo {
+    width: 100%;
+    max-height: 130px;
+    border-radius: 10px;
+    object-fit: cover;
+  }
+  /* The invite email's own button (process-reviews/inviteEmail). */
+  .gp-button {
+    align-self: flex-start;
+    padding: 12px 20px;
+    border-radius: 9px;
+    background: linear-gradient(105deg, #65baf2 0%, #0071c2 65%, #004aa4 100%);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgb(0 40 100 / 0.35);
+  }
+  .gp-page {
+    text-align: center;
+  }
+  .gp-place {
+    color: #5b5d66;
+    font-size: 13.5px;
+  }
+  .gp-sent {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-bottom: -6px;
+    color: #0a6b36;
+    font-weight: 600;
+  }
+  .gp-headline {
+    margin-top: 10px;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+  .gp-google,
+  .gp-google-missing {
+    padding: 13px;
+    border-radius: 24px;
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+  .gp-google {
+    border: 2px solid #1a73e8;
+    background: #1a73e8;
+    color: #fff;
+  }
+  .gp-google-missing {
+    border: 2px dashed #7b8da6;
+    color: #4a5c77;
+    font-weight: 400;
+  }
+  .gp-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .gp-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 19px;
+    background: rgb(243 246 250 / 0.94);
+  }
+
+  @container (min-width: 900px) {
+    .setup-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.18fr) minmax(400px, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    .setup-fields,
+    .setup-actions {
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 564px;
+      margin-inline: auto;
+      padding-inline: 32px;
+    }
+    .setup-fields {
+      padding-block: 40px 0;
+    }
+    .setup-actions {
+      position: static;
+      border: 0;
+      background: none;
+      padding-block: 24px 40px;
+    }
+    .setup-preview {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-items: center;
+      gap: 16px;
+      padding: 26px 24px 28px;
+    }
+
+    .guest-phone {
+      position: relative;
+      flex: none;
+      width: 327.8px;
+      height: 689.8px;
+      font-size: 14px;
+      line-height: 1.48;
+    }
+    .gp-key {
+      display: block;
+      position: absolute;
+      left: -2.7px;
+      width: 4.6px;
+      height: 44.4px;
+      border-radius: 1.5px;
+      background: linear-gradient(180deg, #6c6e74, #b9bbc0 12%, #94969c 50%, #b9bbc0 88%, #6c6e74);
+    }
+    .gp-key-action { top: 114.9px; height: 23px; }
+    .gp-key-up { top: 157.8px; }
+    .gp-key-down { top: 212.9px; }
+    .gp-key-side { top: 177.7px; right: -2.7px; left: auto; height: 72px; }
+    .gp-metal {
+      position: relative;
+      box-sizing: border-box;
+      height: 100%;
+      padding: 3.8px;
+      border-radius: 52px;
+      background:
+        linear-gradient(#6d6f75, #6d6f75) 0 70.5px / 100% 4.6px no-repeat,
+        linear-gradient(#6d6f75, #6d6f75) 0 calc(100% - 70.5px) / 100% 4.6px no-repeat,
+        linear-gradient(100deg, #77797f 0%, #dcdde0 3%, #a4a6ab 7%, #8b8d93 50%, #a4a6ab 93%, #e2e3e6 97%, #6c6e74 100%);
+      box-shadow: 0 30.6px 46px -18.4px rgb(8 30 62 / 0.45), 0 7.7px 16.9px -6.1px rgb(8 30 62 / 0.3), inset 0 0 1.5px rgb(20 22 28 / 0.7);
+    }
+    .gp-bezel {
+      box-sizing: border-box;
+      height: 100%;
+      padding: 6.1px;
+      border-radius: 48.2px;
+      background: #060608;
+    }
+    .gp-screen,
+    .guest-phone[data-dark] .gp-screen {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 0;
+      overflow: hidden;
+      border-radius: 42.1px;
+      background: #fff;
+    }
+    .gp-island {
+      display: block;
+      position: absolute;
+      z-index: 3;
+      top: 9.2px;
+      left: 50%;
+      width: 95px;
+      height: 27.6px;
+      margin-left: -47.5px;
+      border-radius: 13.8px;
+      background: radial-gradient(circle at 82px 13.8px, #27406e 0, #0d1526 2.5px, #05070c 4.6px, #000 4.7px);
+    }
+    .gp-status {
+      display: flex;
+      position: relative;
+      z-index: 2;
+      flex: none;
+      align-items: center;
+      justify-content: space-between;
+      box-sizing: border-box;
+      height: 41.4px;
+      padding: 6.1px 23px 0 36.8px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    [data-dark] .gp-status { color: #fff; }
+    .gp-home {
+      display: block;
+      position: absolute;
+      z-index: 4;
+      bottom: 6.1px;
+      left: 50%;
+      width: 107.2px;
+      height: 3.8px;
+      margin-left: -53.6px;
+      border-radius: 2.3px;
+      background: #0b0b0d;
+    }
+    [data-dark] .gp-home { background: #fff; }
+    .gp-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #1b1c20;
+    }
+    .gp-bar-top { flex: none; padding: 4px 14px 8px; }
+    .gp-bar-bottom { position: absolute; z-index: 2; right: 0; bottom: 0; left: 0; padding: 0 16px 24px; }
+    .gp-glass {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 34px;
+      border-radius: 18px;
+      background: rgb(255 255 255 / 0.92);
+      box-shadow: 0 1px 8px rgb(15 25 45 / 0.18), 0 0 0 0.5px rgb(15 25 45 / 0.1);
+    }
+    .gp-from { margin: 0 16px; padding: 6px 0 12px; }
+    .gp-mail { gap: 14px; padding: 14px 16px 0; }
+    .gp-subject { font-size: 19px; }
+    .guest-phone .gp-extra { display: block; }
+    .gp-unsubscribe {
+      padding-top: 10px;
+      border-top: 1px solid #e5e7eb;
+      color: #5b5d66;
+      font-size: 12px;
+      text-decoration: underline;
+    }
+    .gp-page { gap: 16px; padding: 44px 22px 0; }
+    .gp-headline { margin-top: 20px; font-size: 23px; }
+    .gp-wallpaper { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+    .gp-clock { display: block; position: relative; margin-top: 18.6px; color: #fff; text-align: center; }
+    .gp-notes { position: relative; margin-top: auto; padding: 0 10px; }
+    .gp-lock-keys {
+      display: flex;
+      position: relative;
+      justify-content: space-between;
+      padding: 22px 30px 30px;
+      color: #fff;
+    }
+    .gp-lock-keys:not(.gp-notes + *) { margin-top: auto; }
+    .gp-lock-keys > span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 19px;
+      background: rgb(10 20 38 / 0.55);
+    }
+  }
+  /* A laptop's window: the whole phone fits without scrolling. */
+  @media (max-height: 900px) {
+    @container (min-width: 900px) {
+      .guest-phone { zoom: 0.86; }
+    }
+  }
+
   /* Figures that change in place — metrics, counts, table columns — so digits
      don't jitter sideways as values update. */
   .tnum {

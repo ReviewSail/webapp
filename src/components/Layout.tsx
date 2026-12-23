@@ -10,10 +10,13 @@ import { LogOut, Menu, Check, ChevronDown, Plus, X, Settings as SettingsIcon } f
 import { supabase } from '../integrations/supabase/client';
 import { isAdmin } from '../lib/roles';
 import { cn } from '../lib/utils';
-import { deferSetup, isFirstSetup, propertyLabel, setupDeferred } from '../lib/setupFocus';
+import { clearSetupReady, deferSetup, isFirstSetup, propertyLabel, saveSetupSoFar, setupDeferred, useSetupReady } from '../lib/setupFocus';
 import { PropertyClock } from './PropertyClock';
 import { AccountClosingBanner, StaffClosingNotice } from './AccountClosing';
 import { useAccountDeletion } from '../lib/accountDeletion';
+
+/** What a page knows about the frame it is in: `wholeScreen` has no padding, for setup's own columns. */
+export type PageFrame = { wholeScreen: boolean };
 
 export function Layout() {
   const { locations, activeLocationId, setActiveLocationId } = useReviewSail();
@@ -40,15 +43,24 @@ export function Layout() {
   const initials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'AD';
   const activeLocation = locations.find(item => item.id === activeLocationId);
   // A new host's first setup gets the whole screen: nothing else in the app has
-  // anything to show yet. "Finish later" brings the normal app back.
+  // anything to show yet. "Save and finish later" brings the normal app back.
   const [laterFor, setLaterFor] = useState<string | null>(null);
   const focusedSetup = isAdmin(role) && location.pathname === '/dashboard' && !!activeLocation
     && !activeLocation.onboardingComplete && isFirstSetup(locations)
     && laterFor !== activeLocation.id && !setupDeferred(activeLocation.id);
-  const finishLater = () => {
-    if (!activeLocation) return;
-    deferSetup(activeLocation.id);
-    setLaterFor(activeLocation.id);
+  // The screen after setup keeps the same frame until the host moves on.
+  const setupReady = useSetupReady(activeLocationId) && isAdmin(role) && location.pathname === '/dashboard' && !!activeLocation?.onboardingComplete;
+  const [leaving, setLeaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const finishLater = async () => {
+    if (!activeLocation || leaving) return;
+    setLeaving(true);
+    setSaveError(false);
+    try {
+      await saveSetupSoFar();
+      deferSetup(activeLocation.id);
+      setLaterFor(activeLocation.id);
+    } catch { setSaveError(true); } finally { setLeaving(false); }
   };
   const itemClass = 'flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2.5 text-sm text-ink outline-none transition-colors data-[highlighted]:bg-canvas';
   const accountMenu = (
@@ -71,7 +83,7 @@ export function Layout() {
   const closing = useAccountDeletion().data;
   const page = closing && !admin
     ? <StaffClosingNotice deletion={closing} onSignOut={() => { void signOut(); }} signingOut={signingOut} />
-    : <>{closing && <AccountClosingBanner deletion={closing} />}<Outlet /></>;
+    : <>{closing && <AccountClosingBanner deletion={closing} />}<Outlet context={{ wholeScreen: focusedSetup } satisfies PageFrame} /></>;
   const switching = locations.length > 1;
   const hasPropertyMenu = switching || (admin && !!activeLocation);
   const propertyHeading = (
@@ -97,18 +109,24 @@ export function Layout() {
     </DropdownMenu.Root>
   ) : <div className="flex min-w-0 flex-col">{propertyHeading}</div>;
   const signOutAlert = signOutError && <p role="alert" className="px-4 py-2 text-sm text-critical">{signOutError}</p>;
-  if (focusedSetup) return (
+  const quietButton = 'rounded-lg px-3 py-2 text-[15px] font-semibold text-brand-700 transition-colors hover:bg-canvas disabled:opacity-50 pointer-coarse:min-h-11';
+  if (focusedSetup || setupReady) return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-canvas text-ink">
       <a href="#main-content" className="sr-only z-[60] rounded-lg bg-card p-3 text-ink focus:not-sr-only focus:absolute focus:left-4 focus:top-4">Skip to content</a>
       <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-card px-4 md:px-8">
-        <p className="flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.02em]"><SailMark className="h-7 w-7 shrink-0 text-card" /><span>ReviewSail</span></p>
+        <p className="flex items-center gap-2.5 text-lg font-bold tracking-[-0.02em] text-brand-900 dark:text-ink"><SailMark className="h-7 w-7 shrink-0 text-card" /><span>ReviewSail</span></p>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={finishLater} className="rounded-lg px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink">Finish later</button>
+          {focusedSetup
+            ? <button type="button" onClick={() => { void finishLater(); }} disabled={leaving} aria-label="Save and finish later" className={quietButton}>
+              {leaving ? 'Saving…' : <><span className="sm:hidden">Later</span><span className="max-sm:hidden">Save and finish later</span></>}
+            </button>
+            : <button type="button" onClick={clearSetupReady} className={quietButton}>Go to your overview</button>}
           {accountMenu}
         </div>
       </header>
       {signOutAlert}
-      <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 md:p-8"><div className="mx-auto max-w-[660px]">{page}</div></main>
+      {saveError && <p role="alert" className="border-b border-line bg-critical-soft px-4 py-2.5 text-sm text-critical md:px-8">We couldn’t save your answers, so setup is still open. Try again.</p>}
+      <main id="main-content" tabIndex={-1} className={cn('flex flex-1 flex-col overflow-y-auto', setupReady && 'p-4 md:p-8')}>{page}</main>
     </div>
   );
   return (

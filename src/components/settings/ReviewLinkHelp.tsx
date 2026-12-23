@@ -28,27 +28,46 @@ const Route = ({ title, note, children }: { title: string; note: string; childre
   </div>
 );
 
-/** The two routes and the check, shared by Settings and the setup steps. */
-export const ReviewLinkSteps = () => (
+const ManagedRoute = () => (
+  <Route title="I manage the property on Google" note="Use a computer; this doesn’t work on a phone.">
+    <li>Open <NewTabLink href={BUSINESS_PROFILE_URL}>Google Business Profile</NewTabLink> and sign in.</li>
+    <li>Choose “Read reviews”, then “Get more reviews”.</li>
+    <li>Choose “Copy” and paste the link in the box above.</li>
+  </Route>
+);
+
+const PlaceIdRoute = () => (
+  <Route title="I don’t manage it on Google" note="No sign-in needed.">
+    <li>Open Google’s <NewTabLink href={PLACE_ID_FINDER_URL}>Place ID Finder</NewTabLink>.</li>
+    <li>Type your property’s name in the map’s search box and choose it.</li>
+    <li>Copy the code after “Place ID” (it starts with ChIJ) and paste it in the box above.</li>
+  </Route>
+);
+
+/** The two routes and the check, as Settings shows them. */
+const ReviewLinkSteps = () => (
   <>
     {/* Side by side only from lg: below that the sidebar and card padding
         leave each column too narrow to read comfortably (176px on a tablet). */}
     <div className="grid gap-5 lg:grid-cols-2">
-      <Route title="I manage the property on Google" note="Use a computer; this doesn’t work on a phone.">
-        <li>Open <NewTabLink href={BUSINESS_PROFILE_URL}>Google Business Profile</NewTabLink> and sign in.</li>
-        <li>Choose “Read reviews”, then “Get more reviews”.</li>
-        <li>Choose “Copy” and paste the link in the box above.</li>
-      </Route>
-      <Route title="I don’t manage it on Google" note="No sign-in needed.">
-        <li>Open Google’s <NewTabLink href={PLACE_ID_FINDER_URL}>Place ID Finder</NewTabLink>.</li>
-        <li>Type your property’s name in the map’s search box and choose it.</li>
-        <li>Copy the code after “Place ID” (it starts with ChIJ) and paste it in the box above.</li>
-      </Route>
+      <ManagedRoute />
+      <PlaceIdRoute />
     </div>
     <p className="mt-4 border-t border-line pt-3 text-ink-muted">
       Then choose “Preview what guests see”. The right link opens Google’s review box with stars.
     </p>
   </>
+);
+
+/** The same two routes in setup's narrow column, the less common one folded away. */
+export const FindReviewLink = () => (
+  <section aria-label="How to find it" className="rounded-xl border border-line bg-card p-4 text-[15px] leading-relaxed">
+    <ManagedRoute />
+    <details className="mt-3 border-t border-line pt-3">
+      <summary className="cursor-pointer font-semibold text-brand-700 pointer-coarse:py-2">I don’t manage it on Google</summary>
+      <div className="mt-3"><PlaceIdRoute /></div>
+    </details>
+  </section>
 );
 
 /**

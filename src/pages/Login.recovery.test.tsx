@@ -19,8 +19,8 @@ it.each(['', '?next=inbox', '?next=https://evil.invalid'])('separates signup fro
   expect(screen.getByTestId('auth')).toHaveAttribute('data-redirect', expectedRedirect);
   expect(screen.getByTestId('auth')).toHaveAttribute('data-links', 'false');
   fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
-  expect(screen.getByTestId('auth')).toHaveAttribute('data-view', 'sign_up');
-  expect(screen.getByTestId('auth')).toHaveAttribute('data-redirect', expectedRedirect);
+  // ReviewSail's own form; Login.signup.test.tsx covers it.
+  expect(screen.queryByTestId('auth')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Already have an account? Sign in' }));
   expect(screen.getByTestId('auth')).toHaveAttribute('data-view', 'sign_in');
   fireEvent.click(screen.getByRole('link', { name: 'Forgot your password?' }));
