@@ -119,7 +119,7 @@ export function ReviewScreen({ place, google }: { place: string; google: boolean
 }
 
 /** The lock screen, with one notification for each message; none of them means a quiet phone. */
-export function LockScreen({ place, messages }: { place: string; messages: { when: string; what: string }[] }) {
+export function LockScreen({ place, messages }: { place: string; messages: { when: string; what: string; detail?: string }[] }) {
   return (
     <GuestPhone dark>
       <Lake />
@@ -128,7 +128,7 @@ export function LockScreen({ place, messages }: { place: string; messages: { whe
         <span className="block text-[74px] font-semibold leading-[1.05] tracking-[-0.03em]">9:41</span>
       </div>
       {messages.length > 0 && <ol className="gp-notes">
-        {messages.map(({ when, what }) => (
+        {messages.map(({ when, what, detail }) => (
           <li key={when} className="gp-note">
             <svg width="34" height="34" viewBox="0 0 34 34" className="shrink-0" aria-hidden="true">
               <rect width="34" height="34" rx="8" fill="#1a7fe8" /><rect x="6.5" y="9.5" width="21" height="15" rx="2.5" fill="#fff" />
@@ -136,7 +136,8 @@ export function LockScreen({ place, messages }: { place: string; messages: { whe
             </svg>
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2"><span className="gp-sender text-[13px]">{place}</span><span className="shrink-0 text-[11.5px] text-[#4c4f58]">{when}</span></span>
-              <span className="block text-[13px] leading-[1.3]">{what}</span>
+              <span className={`block text-[13px] leading-[1.3] ${detail ? 'font-semibold' : ''}`}>{what}</span>
+              {detail && <span className="block text-[13px] leading-[1.3]">{detail}</span>}
             </span>
           </li>
         ))}
