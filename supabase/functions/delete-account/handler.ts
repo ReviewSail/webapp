@@ -146,7 +146,7 @@ export function scheduledEmail(input: { name: string | null; scheduledFor: strin
   const word = confirmationWord(input.name)
   const what = word === 'DELETE' ? 'your team’s ReviewSail account' : `<strong>${escapeHtml(word)}</strong> on ReviewSail`
   const link = input.appUrl
-    ? `<p style="margin: 24px 0;"><a href="${escapeHtml(input.appUrl)}/settings?tab=account" style="display: inline-block; background-color: #4f46e5; color: #ffffff; font-weight: bold; font-size: 14px; text-decoration: none; padding: 12px 24px; border-radius: 8px;">Open ReviewSail</a></p>`
+    ? `<p style="margin: 24px 0;"><a href="${escapeHtml(input.appUrl)}/settings?tab=account" style="display: inline-block; background-color: #0071c2; color: #ffffff; font-weight: bold; font-size: 14px; text-decoration: none; padding: 12px 24px; border-radius: 8px;">Open ReviewSail</a></p>`
     : ''
   return {
     subject: `Your ReviewSail account will be deleted on ${date}`,

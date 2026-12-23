@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  billingAtStripe, confirmationWord, createDeleteAccountHandler,
+  billingAtStripe, confirmationWord, createDeleteAccountHandler, scheduledEmail,
   type AccountRow, type DeleteAccountConfig, type DeleteAccountDeps, type DeletionRow,
 } from '../../supabase/functions/delete-account/handler';
 
@@ -279,5 +279,13 @@ describe('the hourly purge', () => {
     await cron();
     expect(deps.billing).not.toHaveBeenCalled();
     expect(calls[0]).toBe('start:clear');
+  });
+});
+
+describe('the email that says when an account will be deleted', () => {
+  it('has a ReviewSail blue button, not the old purple', () => {
+    const { html } = scheduledEmail({ name: 'Harbour Inn', scheduledFor: '2027-01-06T10:00:00Z', appUrl: 'https://app.example', supportEmail: 'help@example.com' });
+    expect(html).toMatch(/<a href="[^"]*" style="[^"]*background-color: #0071c2/);
+    expect(html).not.toContain('#4f46e5');
   });
 });
