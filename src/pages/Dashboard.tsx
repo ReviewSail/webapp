@@ -70,7 +70,7 @@ export default function Dashboard() {
   // Until every step is done, one list guides an administrator; it stands in
   // for the separate photo prompt and the first-guests card.
   // Its last step is the one place to subscribe, so nothing below repeats it.
-  const steps = ready && admin ? gettingStarted({ location: activeLoc, orders, paid, canceled: subscriptionStatus === 'canceled' }) : [];
+  const steps = ready && admin ? gettingStarted({ location: activeLoc, orders, paid, status: subscriptionStatus }) : [];
   const plural = (count: number) => count === 1 ? 'message' : 'messages';
   const { helpPageNotes: help, earlierNotes: earlier } = summary;
   const outsideNumbers = help && earlier ? `Also ${help} ${plural(help)} from your help page, and ${earlier} from guests asked before these 30 days.`
@@ -128,7 +128,8 @@ export default function Dashboard() {
       </section>}
 
       {ready && summary.hasActivity && <>
-        {channelsEnabled && paid && <ComingUp key={activeLoc.id} locationId={activeLoc.id} timezone={activeLoc.timezone || 'UTC'} orders={orders} customers={customers} now={now} />}
+        {/* Staff can’t see the plan. The database lists nothing for an account without one. */}
+        {channelsEnabled && (paid || !admin) && <ComingUp key={activeLoc.id} locationId={activeLoc.id} timezone={activeLoc.timezone || 'UTC'} orders={orders} customers={customers} now={now} />}
         <section aria-labelledby="engagement-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="engagement-heading" className="text-lg font-semibold tracking-tight">Your results</h2><span className="text-sm text-ink-muted">Last 30 days</span></div>
           {/* One chain, the same guests: those asked in the period, then how many

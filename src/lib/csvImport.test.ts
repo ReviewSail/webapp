@@ -157,6 +157,13 @@ describe('detectDateFormat', () => {
 });
 
 describe('parseImportDate', () => {
+  it.each([
+    ['23/12/26', 'DMY', '2026-12-23'], ['3.1.27', 'DMY', '2027-01-03'], ['23-12-26', 'DMY', '2026-12-23'],
+    ['12/23/26', 'MDY', '2026-12-23'], ['1-3-27', 'MDY', '2027-01-03'], ['23/12/26 11:00', 'DMY', '2026-12-23'],
+  ] as const)('reads the two-digit year in %s (%s) as this century', (value, format, day) => {
+    expect(toIsoDate(parseImportDate(value, format)!)).toBe(day);
+  });
+
   it('reads the same string differently per convention', () => {
     expect(toIsoDate(parseImportDate('03/04/2026', 'DMY')!)).toBe('2026-04-03');
     expect(toIsoDate(parseImportDate('03/04/2026', 'MDY')!)).toBe('2026-03-04');
@@ -168,6 +175,7 @@ describe('parseImportDate', () => {
 
   it('returns null for unreadable values', () => {
     expect(parseImportDate('not a date', 'DMY')).toBeNull();
+    expect(parseImportDate('25/12/206', 'DMY')).toBeNull();
     expect(parseImportDate('', 'DMY')).toBeNull();
   });
 });

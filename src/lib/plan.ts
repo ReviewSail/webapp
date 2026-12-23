@@ -14,7 +14,8 @@ export const hasPlan = (status: SubscriptionStatus) => status === 'active' || st
 
 /**
  * What starting the plan is called. Checkout gives the free trial only to an
- * account that never had a plan, so one that ended restarts and pays.
+ * account that never had a plan, so one that ended restarts and pays. One
+ * whose payment failed still has its plan: it needs the billing portal.
  */
 export const startPlanLabel = (status: SubscriptionStatus) =>
-  status === 'canceled' ? 'Restart plan' : 'Start your free trial';
+  status === 'past_due' ? 'Update payment' : status === 'canceled' ? 'Restart plan' : 'Start your free trial';

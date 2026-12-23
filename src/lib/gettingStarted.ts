@@ -1,6 +1,6 @@
 import { isUsableReviewUrl } from './googleReviewUrl';
 import { takesSite } from './bookingSites';
-import type { Location, Order } from '../context/ReviewSailContext';
+import type { Location, Order, SubscriptionStatus } from '../context/ReviewSailContext';
 
 export type GettingStartedKey = 'setup' | 'google' | 'photo' | 'test' | 'guests' | 'booking' | 'plan';
 export type GettingStartedItem = { key: GettingStartedKey; label: string; done: boolean };
@@ -9,8 +9,8 @@ export type GettingStartedItem = { key: GettingStartedKey; label: string; done: 
  * The Overview's "Getting started" list. Each step ticks itself off from what
  * has actually happened at this property, so nothing needs marking by hand.
  */
-export function gettingStarted({ location, orders, paid, canceled = false }: {
-  location: Location; orders: Order[]; paid: boolean; canceled?: boolean;
+export function gettingStarted({ location, orders, paid, status = null }: {
+  location: Location; orders: Order[]; paid: boolean; status?: SubscriptionStatus;
 }): GettingStartedItem[] {
   const stays = orders.filter(order => order.locationId === location.id);
   return [
@@ -28,6 +28,6 @@ export function gettingStarted({ location, orders, paid, canceled = false }: {
       ? [{ key: 'booking' as const, label: 'Let Booking.com deliver your messages', done: !!location.bookingComReady }]
       : []),
     // Only an account that never had a plan gets the free trial.
-    { key: 'plan', label: canceled ? 'Restart your plan' : 'Start your free trial', done: paid },
+    { key: 'plan', label: status === 'past_due' ? 'Update your payment' : status === 'canceled' ? 'Restart your plan' : 'Start your free trial', done: paid },
   ];
 }

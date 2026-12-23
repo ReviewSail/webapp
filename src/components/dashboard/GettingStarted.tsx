@@ -4,6 +4,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { useReviewSail } from '../../context/ReviewSailContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
+import { startPlanLabel } from '../../lib/plan';
 import type { GettingStartedItem, GettingStartedKey } from '../../lib/gettingStarted';
 
 const ACTIONS: Record<Exclude<GettingStartedKey, 'setup' | 'test' | 'booking'>, { label: string; href: string }> = {
@@ -57,7 +58,7 @@ export function GettingStarted({ items }: { items: GettingStartedItem[] }) {
           ? <button type="button" aria-expanded={showHow} onClick={() => setShowHow(open => !open)} className={link}>Show how</button>
           : item.key === 'test'
           ? <button type="button" onClick={sendTest} disabled={sending} className={`${link} disabled:opacity-50`}>{sending ? 'Sending…' : 'Email me a test'}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></button>
-          : <Link to={ACTIONS[item.key].href} className={link}>{item.key === 'plan' && subscriptionStatus === 'canceled' ? 'Restart plan' : ACTIONS[item.key].label}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>}
+          : <Link to={ACTIONS[item.key].href} className={link}>{item.key === 'plan' && (subscriptionStatus === 'canceled' || subscriptionStatus === 'past_due') ? startPlanLabel(subscriptionStatus) : ACTIONS[item.key].label}<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>}
         {item.key === 'booking' && !item.done && showHow && <div className="w-full rounded-lg bg-canvas p-4 text-sm leading-relaxed text-ink-muted">
           <p>In your Booking.com extranet’s messaging settings, approve emails from reviewsail.com and links to app.reviewsail.com. Otherwise Booking.com may hold the messages back.</p>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
