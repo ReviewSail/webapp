@@ -49,11 +49,12 @@ describe('the review invite email', () => {
     expect(text).toMatch(/^Hi, thanks for staying at Gransäng Loft House!/);
   });
 
-  it('uses the ReviewSail blues, with a solid blue where a mail app drops gradients', () => {
+  it('has a flat blue button like the app’s own', () => {
     const button = parse(composeInviteEmail(base).html).querySelector('a')!.getAttribute('style');
 
     expect(button).toContain('background-color:#0071c2');
-    expect(button).toContain('background-image:linear-gradient(105deg,#65baf2 0%,#0071c2 65%,#004aa4 100%)');
+    // Flat, like every main button in the app (components/ui/Button).
+    expect(button).not.toMatch(/gradient|text-shadow/);
   });
 
   it('reads as a letter from the property', () => {
