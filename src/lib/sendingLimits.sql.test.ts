@@ -60,7 +60,8 @@ const SCHEMA = `
     order_id uuid NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE, phase text NOT NULL, channel text NOT NULL,
     request_id uuid REFERENCES public.review_requests(id) ON DELETE SET NULL, claim_token uuid NOT NULL UNIQUE,
     state text NOT NULL DEFAULT 'started', provider_id text, reason text, started_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz,
-    delivery_status text, PRIMARY KEY (order_id, phase, channel));
+    destination_country text, segments integer, cost_estimate_usd numeric,
+    delivery_status text, delivery_error text, PRIMARY KEY (order_id, phase, channel));
   CREATE FUNCTION public.get_current_account_id() RETURNS uuid LANGUAGE sql SECURITY DEFINER STABLE
     SET search_path TO 'public' AS $$ select account_id from public.users where id = auth.uid(); $$;
   GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
@@ -150,6 +151,7 @@ beforeAll(async () => {
   await db.exec(file('_sending_limits_and_sender_approval.sql'));
   await db.exec(file('_team_records_and_daily_limits.sql'));
   await db.exec(file('_overall_limits_and_guest_ratings.sql'));
+  await db.exec(file('_resend_to_corrected_address.sql'));
 }, 60_000);
 afterAll(async () => { await db?.close(); });
 
@@ -626,6 +628,143 @@ describe('the rules', () => {
       expect(limits.guest_emails_per_day + limits.invites_per_day + limits.app_feedback_per_day).toBeLessThanOrEqual(90);
       expect(limits.trial_emails_per_day).toBeLessThan(limits.guest_emails_per_day);
       expect(limits).toMatchObject({ texts_per_day: 100, texts_per_month: 500 });
+    });
+  });
+
+  describe('a host resends after correcting the address', () => {
+    const NOW_HELD = { claimed: false, state: 'accepted', providerId: 'id', reason: 'already_accepted' };
+    /** Sends the first message, whatever became of it. */
+    const sent = async (s: Stay, channel: 'email' | 'sms' = 'email', state = 'accepted') => {
+      const token = crypto.randomUUID();
+      expect(await claim(s, channel, token)).toEqual({ claimed: true });
+      expect(await finish(s, channel, token, state)).toBe(true);
+    };
+    const correct = async (s: Stay, contact: { email?: string | null; phone?: string | null }) => {
+      Object.assign(s, contact);
+      await db.query('UPDATE public.customers SET email=$2,phone=$3 WHERE id=(SELECT customer_id FROM public.orders WHERE id=$1)', [s.order, s.email, s.phone]);
+    };
+    const bounced = (s: Stay, channel = 'email') => db.query(`UPDATE public.message_send_attempts SET delivery_status='undelivered' WHERE order_id=$1 AND channel=$2`, [s.order, channel]);
+    const events = async (s: Stay) => (await all<{ event_type: string }>('SELECT event_type FROM public.message_events WHERE request_id=$1', [s.request])).map(e => e.event_type);
+
+    it.each(['accepted', 'rejected', 'unknown'])('sends to the new email when the old one was %s', async state => {
+      const s = await stay(LOFT, { phone: null });
+      await sent(s, 'email', state);
+      await correct(s, { email: 'right@example.com' });
+      expect(await claim(s, 'email')).toEqual({ claimed: true, resend: 1 });
+    });
+    it('still refuses the same email, however it is written', async () => {
+      const s = await stay(LOFT, { phone: null });
+      await sent(s);
+      expect(await claim(s, 'email')).toEqual(NOW_HELD);
+      await correct(s, { email: ` ${s.email!.toUpperCase()} ` });
+      s.email = s.email!.trim();
+      expect(await claim(s, 'email')).toEqual(NOW_HELD);
+    });
+    it('still refuses the same phone, however it is written', async () => {
+      const s = await stay(LOFT, { email: null, phone: '+46701234567' });
+      await sent(s, 'sms');
+      await correct(s, { phone: '0046 70-123 45 67' });
+      expect(await claim(s, 'sms')).toEqual(NOW_HELD);
+      await correct(s, { phone: '+46701234568' });
+      expect(await claim(s, 'sms')).toEqual({ claimed: true, resend: 1 });
+    });
+    it('sends to each address once, even when it is changed back', async () => {
+      const s = await stay(LOFT, { phone: null });
+      const first = s.email;
+      await sent(s);
+      await correct(s, { email: 'second@example.com' });
+      const token = crypto.randomUUID();
+      expect(await claim(s, 'email', token)).toEqual({ claimed: true, resend: 1 });
+      await finish(s, 'email', token, 'accepted');
+      expect(await claim(s, 'email')).toEqual(NOW_HELD);
+      await correct(s, { email: first });
+      expect(await claim(s, 'email')).toEqual(NOW_HELD);
+      await correct(s, { email: 'third@example.com' });
+      expect(await claim(s, 'email')).toEqual({ claimed: true, resend: 2 });
+    });
+    it('shows the new invite, and makes the next message wait for it', async () => {
+      const s = await stay(LOFT, { phone: null });
+      await sent(s);
+      await bounced(s);
+      await db.query(`UPDATE public.review_requests SET sent_at=now()-interval '3 days' WHERE id=$1`, [s.request]);
+      await correct(s, { email: 'right@example.com' });
+      const token = crypto.randomUUID();
+      await claim(s, 'email', token);
+      expect(await finish(s, 'email', token, 'accepted')).toBe(true);
+      expect(await events(s)).toEqual(['sent', 'sent']);
+      expect(await value(`SELECT sent_at > now()-interval '1 minute' FROM public.review_requests WHERE id=$1`, [s.request])).toBe(true);
+    });
+    it('texts a phone added in place of a wrong email, and counts it as the new invite', async () => {
+      const s = await stay(LOFT, { phone: null });
+      await sent(s);
+      await correct(s, { email: 'right@example.com', phone: '+46701234567' });
+      const token = crypto.randomUUID();
+      expect(await claim(s, 'sms', token)).toEqual({ claimed: true });
+      await finish(s, 'sms', token, 'accepted');
+      expect(await events(s)).toEqual(['sent', 'sent']);
+      expect(await claim(s, 'email')).toMatchObject({ claimed: false, reason: 'another_channel_attempted' });
+    });
+    it('emails the new address when the text to the corrected phone is refused', async () => {
+      const s = await stay();
+      await sent(s, 'sms');
+      await correct(s, { phone: '+46701234567' });
+      const token = crypto.randomUUID();
+      expect(await claim(s, 'sms', token)).toEqual({ claimed: true, resend: 1 });
+      await finish(s, 'sms', token, 'rejected');
+      expect(await claim(s, 'email')).toEqual({ claimed: true });
+    });
+    it('sends nothing more to a guest already reached another way', async () => {
+      const s = await stay();
+      await sent(s, 'sms');
+      await correct(s, { email: 'right@example.com' });
+      expect(await claim(s, 'sms')).toEqual(NOW_HELD);
+      expect(await claim(s, 'email')).toMatchObject({ claimed: false, reason: 'another_channel_attempted' });
+    });
+    it('leaves automatic sending as it was', async () => {
+      const s = await stay(LOFT, { phone: null });
+      await sent(s);
+      await correct(s, { email: 'right@example.com' });
+      expect(await due()).toEqual([]);
+      expect(await as('service_role', '', () => value<any>('SELECT public.claim_message_send($1,$2,$3,$4,$5,$6,false)',
+        [s.order, s.request, 'initial', 'email', crypto.randomUUID(), s.email]))).toMatchObject({ claimed: false });
+    });
+    it('waits for a send still under way, and holds one with no address on record', async () => {
+      const s = await stay(LOFT, { phone: null });
+      expect(await claim(s, 'email')).toEqual({ claimed: true });
+      await correct(s, { email: 'right@example.com' });
+      expect(await claim(s, 'email')).toMatchObject({ claimed: false, reason: 'previous_attempt_requires_review' });
+      await db.query(`UPDATE public.message_send_attempts SET sent_to=null, started_at=now()-interval '1 day' WHERE order_id=$1`, [s.order]);
+      expect(await claim(s, 'email')).toMatchObject({ claimed: false, reason: 'previous_attempt_requires_review' });
+    });
+    it('keeps the first record when a limit stops the resend', async () => {
+      const s = await stay(LOFT, { phone: null });
+      await sent(s);
+      await correct(s, { email: 'right@example.com' });
+      await used(HOST, 'email', 200);
+      expect(await claim(s, 'email')).toMatchObject({ claimed: false, reason: 'send_limit' });
+      expect(await value('SELECT provider_id FROM public.message_send_attempts WHERE order_id=$1', [s.order])).toBe('id');
+      expect(await value('SELECT count(*)::int FROM private.replaced_send_attempts WHERE order_id=$1', [s.order])).toBe(0);
+    });
+    it('still refuses a guest who opted out, a wrong destination and a cancelled stay', async () => {
+      const s = await stay(LOFT, { phone: null });
+      await sent(s);
+      await correct(s, { email: 'right@example.com' });
+      expect(await claim({ ...s, email: 'other@example.com' }, 'email')).toMatchObject({ claimed: false, reason: 'not_eligible' });
+      await db.query(`UPDATE public.orders SET status='cancelled' WHERE id=$1`, [s.order]);
+      expect(await claim(s, 'email')).toMatchObject({ claimed: false, reason: 'not_eligible' });
+      await db.query(`UPDATE public.orders SET status='completed' WHERE id=$1`, [s.order]);
+      await db.query(`INSERT INTO public.opt_outs(email) VALUES ('right@example.com')`);
+      expect(await claim(s, 'email')).toMatchObject({ claimed: false, reason: 'not_eligible' });
+    });
+    it('keeps no readable address, out of a host’s reach, and drops it with the stay', async () => {
+      const s = await stay(LOFT, { phone: null });
+      await sent(s);
+      await correct(s, { email: 'right@example.com' });
+      await claim(s, 'email');
+      expect(await value('SELECT sent_to FROM private.replaced_send_attempts WHERE order_id=$1', [s.order])).toMatch(/^[0-9a-f]{64}$/);
+      expect(await as('authenticated', HOST_ADMIN, () => fails('SELECT * FROM private.replaced_send_attempts'))).toContain('permission denied');
+      await db.query('DELETE FROM public.orders WHERE id=$1', [s.order]);
+      expect(await value('SELECT count(*)::int FROM private.replaced_send_attempts')).toBe(0);
     });
   });
 

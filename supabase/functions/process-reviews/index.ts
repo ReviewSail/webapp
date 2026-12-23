@@ -341,6 +341,8 @@ serve(async (req) => {
         // Durable, non-expiring guard, shared by manual sends and cron workers.
         // A lost claim response must fail closed too: the claim may have committed.
         const claimToken = crypto.randomUUID();
+        // How many times the host corrected this address and resent (usually 0).
+        let resend = 0;
         try {
           // EGRESS-COST: low — one stay/channel claim and a bounded JSON result.
           const { data: claim, error } = await supabase.rpc('claim_message_send', {
@@ -367,6 +369,7 @@ serve(async (req) => {
             }
             return { status: 'failed', reason: claim.reason || 'previous_attempt_requires_review' };
           }
+          if (Number.isInteger(claim.resend)) resend = claim.resend;
         } catch {
           return { status: 'failed', reason: 'claim_unavailable' };
         }
@@ -381,7 +384,9 @@ serve(async (req) => {
                 Authorization: `Bearer ${resendApiKey}`, 'Content-Type': 'application/json',
                 // Provider-side defense in depth; the durable DB guard outlives
                 // Resend's 24-hour key retention. Never rely on the key alone.
-                'Idempotency-Key': `reviewsail/${orderId}/${phase}/${channel}`,
+                // Resend refuses a used key with a new address, so a corrected
+                // one gets its own.
+                'Idempotency-Key': `reviewsail/${orderId}/${phase}/${channel}${resend > 0 ? `/${resend}` : ''}`,
               },
               signal: AbortSignal.timeout(15000),
               body: JSON.stringify(guestEmail({

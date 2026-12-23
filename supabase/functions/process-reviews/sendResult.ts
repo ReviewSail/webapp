@@ -18,6 +18,7 @@ export const unsuccessfulStatus = (channels: Channels): string => {
   return Object.values(channels).some(channel => channel.recordingFailed) ? 'recording_failed'
     : Object.values(channels).some(channel => ['claim_unavailable', 'previous_attempt_requires_review',
       'historical_send_requires_review'].includes(channel.reason || '')) ? 'send_held'
+    : has('another_channel_attempted') ? 'sent_other_way'
     : Object.values(channels).some(channel => channel.reason === 'not_eligible') ? 'eligibility_changed'
     : Object.values(channels).some(channel => channel.reason === 'duplicate_recent') ? 'duplicate_skipped'
     // The database refused an owner's 4th test email in 24 hours. Nothing was
@@ -38,7 +39,8 @@ export const unsuccessfulStatus = (channels: Channels): string => {
 /** The owner's message for a manual send that was not accepted, by status. */
 export const SINGLE_SEND_ERRORS: Record<string, string> = {
   recording_failed: 'A provider may have accepted the message, but recording the result failed. Do not resend; check the provider logs.',
-  already_sent: 'This invite was already accepted by a provider. No duplicate was sent. Delivery is not yet confirmed.',
+  already_sent: 'This invite was already accepted by a provider. No duplicate was sent. Delivery is not yet confirmed. If the email or phone is wrong, correct it and send again.',
+  sent_other_way: 'Nothing more was sent: this invite was already sent, or may have been, to the guest’s other contact.',
   send_held: 'Sending is paused because a previous attempt may already have sent this message, or its safety record is unavailable. Check the provider logs. Recorded attempts are never automatically retried.',
   eligibility_changed: 'Nothing more was sent: this stay, account, channel or guest is no longer eligible. Refresh the page.',
   configuration_error: 'Sending is not configured for the available contact channels.',
