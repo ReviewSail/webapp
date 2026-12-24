@@ -18,7 +18,7 @@ it.each([['UTC', ''], ['US/Eastern', 'US']])('shows the stored time zone %s and 
   fixture.state.locations[0].timezone = timezone;
   render(<MemoryRouter><SettingsPage /></MemoryRouter>);
   expect(screen.getByLabelText('Country')).toHaveValue(country);
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ timezone })));
 });
 it('shows the new property’s country when the selected property changes', async () => {
@@ -32,17 +32,17 @@ it('never fills in the host’s own time zone for a property without one', async
   fixture.state.locations[0].timezone = undefined;
   render(<MemoryRouter><SettingsPage /></MemoryRouter>);
   expect(screen.getByLabelText('Country')).toHaveValue('');
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ timezone: 'UTC' })));
 });
 it('waits for the time zone before saving a country that has several', async () => {
   fixture.state.locations[0].timezone = 'Europe/Stockholm';
   render(<MemoryRouter><SettingsPage /></MemoryRouter>);
   fireEvent.change(screen.getByLabelText('Country'), { target: { value: 'US' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   expect(toast.error).toHaveBeenCalledWith('Choose the time zone the property is in.');
   expect(fixture.save).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'America/Chicago' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ timezone: 'America/Chicago' })));
 });

@@ -26,6 +26,7 @@ import {
 import { format } from 'date-fns';
 import { analyticsSummary, type AnalyticsRange } from '../lib/analyticsSummary';
 import { cn } from '../lib/utils';
+import { buttonClass } from '../components/ui/Button';
 
 function timeAgo(date: string | Date): string {
   const now = new Date();
@@ -99,7 +100,7 @@ export default function Analytics() {
   if (dashboardError) return (
     <div role="alert" className="space-y-3">
       <p>Analytics could not be loaded. Totals are unavailable.</p>
-      <button type="button" className="text-brand-600 underline pointer-coarse:min-h-11" onClick={() => { void refreshData(); }}>Try again</button>
+      <button type="button" className="font-medium text-brand-700 underline pointer-coarse:min-h-11" onClick={() => { void refreshData(); }}>Try again</button>
     </div>
   );
   const hasNoData = !summary.hasData;
@@ -121,7 +122,7 @@ export default function Analytics() {
           action={
             <Link
               to="/import"
-              className="inline-flex items-center space-x-2 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm py-2.5 px-5 rounded-xl shadow-sm transition-all"
+              className={buttonClass()}
             >
               <FileUp className="h-4 w-4" />
               <span>Add guests</span>

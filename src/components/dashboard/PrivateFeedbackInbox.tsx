@@ -5,6 +5,7 @@ import { useInboxFeed } from '../../hooks/useInboxFeed';
 import { useAuth } from '../../context/AuthContext';
 import type { InboxCursor, InboxRow } from '../../lib/inboxFeed';
 import { formatInviteTime } from '../../lib/timezones';
+import { Button } from '../ui/Button';
 
 type Props = {
   /** Show only this property's messages, as the sidebar badge does. */
@@ -94,7 +95,7 @@ function InboxContents({ locationId, timezone, contactFor, focusId, nameFor }: P
       {failed && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-critical-soft p-3 text-sm text-critical">
         <span>{feed.data?.denied ? 'Your account access could not be verified. Sign in again or retry.'
           : 'Could not check for new messages. What you see is from the last successful check.'}</span>
-        <button type="button" onClick={() => void feed.refetch()} disabled={feed.isFetching} className="min-h-9 rounded-lg border border-critical/30 px-3 font-medium">Try again</button>
+        <Button variant="secondary" size="sm" type="button" onClick={() => void feed.refetch()} disabled={feed.isFetching}>Try again</Button>
       </div>}
       {feed.fetchStatus === 'paused' && <p role="alert" className="text-sm text-caution">You appear to be offline. Checking resumes when the connection returns.</p>}
       {readError && <p role="alert" className="text-sm text-critical">{readError}</p>}
@@ -125,8 +126,8 @@ function InboxContents({ locationId, timezone, contactFor, focusId, nameFor }: P
                 <p className="mt-2 whitespace-pre-line break-words text-sm text-ink">{row.feedbackText?.trim() || 'No message, rating only.'}</p>
                 {(contact || isNew || row.isRead) && <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                   {contact ? <a href={contact.includes('@') ? `mailto:${contact}` : `tel:${contact.replace(/[^\d+]/g, '')}`} className="break-all text-sm text-brand-700 underline underline-offset-2">{contact}</a> : <span />}
-                  {isNew ? <button type="button" onClick={() => void markDone(row)} disabled={doneId !== null}
-                      className="min-h-9 rounded-lg border border-line px-3 text-sm font-medium text-ink hover:bg-canvas disabled:opacity-60">Mark as done</button>
+                  {isNew ? <Button variant="secondary" size="sm" type="button" onClick={() => void markDone(row)} disabled={doneId !== null}
+                      >Mark as done</Button>
                     : row.isRead ? <span className="text-xs font-medium text-ink-muted">Done</span> : null}
                 </div>}
               </li>
@@ -136,11 +137,11 @@ function InboxContents({ locationId, timezone, contactFor, focusId, nameFor }: P
       ) : null}
 
       {(cursor || feed.data?.hasMore) && <div className="flex flex-wrap gap-3">
-        {cursor && <button type="button" className="min-h-10 rounded-lg border border-line px-3 text-sm" onClick={() => setCursor(null)}>Back to newest</button>}
-        {feed.data?.hasMore && <button type="button" disabled={feed.isFetching || feed.isError} className="min-h-10 rounded-lg border border-line px-3 text-sm" onClick={() => {
+        {cursor && <Button variant="secondary" type="button" onClick={() => setCursor(null)}>Back to newest</Button>}
+        {feed.data?.hasMore && <Button variant="secondary" type="button" disabled={feed.isFetching || feed.isError} onClick={() => {
           const last = feed.data?.rows.at(-1);
           if (last) setCursor({ createdAt: last.createdAt, id: last.id });
-        }}>Show older messages</button>}
+        }}>Show older messages</Button>}
       </div>}
     </div>
   );

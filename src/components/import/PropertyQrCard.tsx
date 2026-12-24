@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 import { QrCode, Copy, Check, Download, Printer } from 'lucide-react';
 import { propertyHelpPath } from '../../lib/propertyHelpLink';
+import { Button } from '../ui/Button';
 
 /**
  * The property's printed help code: any guest can report a problem during the
@@ -65,7 +66,6 @@ export default function PropertyQrCard({
 
   if (!locationId) return null;
   // Copy, Save and Print are equals, so they look alike.
-  const actionClass = 'inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-ink border border-line rounded-lg hover:bg-canvas disabled:opacity-50 transition-colors pointer-coarse:min-h-11';
 
   return (
     <div className="property-help-card bg-card rounded-xl border border-line p-6">
@@ -99,18 +99,17 @@ export default function PropertyQrCard({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={copyLink} className={actionClass}>
+            <Button variant="secondary" size="sm" type="button" onClick={copyLink}>
               {copied ? <Check size={15} className="text-positive" /> : <Copy size={15} />}
               {copied ? 'Copied' : 'Copy guest link'}
-            </button>
-            <button
+            </Button>
+            <Button variant="secondary" size="sm"
               type="button" onClick={downloadPng}
               disabled={!pngUrl}
-              className={actionClass}
             >
               <Download size={15} /> Save QR
-            </button>
-            <button type="button" disabled={!pngUrl} onClick={() => window.print()} className={actionClass}><Printer size={15} /> Print QR code</button>
+            </Button>
+            <Button variant="secondary" size="sm" type="button" disabled={!pngUrl} onClick={() => window.print()}><Printer size={15} /> Print QR code</Button>
             <a href={link+'?preview=1'} target="_blank" rel="noreferrer" className="inline-flex items-center text-sm font-medium text-brand-700 pointer-coarse:min-h-11">Preview as guest</a>
           </div>
 

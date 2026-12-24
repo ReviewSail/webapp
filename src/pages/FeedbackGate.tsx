@@ -13,6 +13,7 @@ import { PropertyHero } from '../components/guest/PropertyHero';
 import { GoogleReviewCard } from '../components/guest/GoogleReviewCard';
 import { StopMessagesLink } from '../components/guest/StopMessagesLink';
 import { readFeedbackOutcome, safeReviewUrl, type FeedbackDraft } from '../lib/feedbackSubmission';
+import { Button } from '../components/ui/Button';
 
 type GateMode = 'request' | 'property';
 type Sent = { star: number | null; name: string; email: string };
@@ -51,7 +52,7 @@ export default function FeedbackGate({ mode = 'request' }: { mode?: GateMode }) 
         : !demo && context.isPending ? <p role="status" className="pt-6">Loading feedback details…</p>
           : !location ? <div className="space-y-3 pt-6">
             <p role="alert">{context.isError ? 'Unable to load feedback details. Please try again.' : 'This feedback link is unavailable or expired.'}</p>
-            <button onClick={() => void context.refetch()} disabled={context.isFetching} className="btn-primary">Try loading again</button>
+            <Button size="lg" onClick={() => void context.refetch()} disabled={context.isFetching}>Try loading again</Button>
           </div>
             : <GuestFeedbackJourney key={mode + ':' + targetId} mode={mode} targetId={targetId!} location={location} demo={demo} />}
       {mode === 'request' && valid && location && <StopMessagesLink requestId={targetId} />}

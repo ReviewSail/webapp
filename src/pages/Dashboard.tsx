@@ -121,7 +121,7 @@ export default function Dashboard() {
   );
   return (
     <div className="space-y-6 sm:space-y-7">
-      {!stepIsHeading && <PageHeader title="Overview" description={ready ? status : undefined} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />}
+      {!stepIsHeading && <PageHeader title="Overview" description={ready ? status : undefined} action={ready && summary.hasActivity ? <Button icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />}
       {accessDenied}
       {checkout}
       {needsAttention}

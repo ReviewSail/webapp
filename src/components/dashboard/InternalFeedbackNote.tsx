@@ -48,7 +48,7 @@ export function InternalFeedbackNote({ id, savedNote, onSaveNote }: {
         className="w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink" />
       {error && <p role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{error}</p>}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" disabled={busy} onClick={() => { setEditing(false); setDraft(''); setError(''); }}>Cancel</Button>
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => { setEditing(false); setDraft(''); setError(''); }}>Cancel</Button>
         <Button type="submit" icon={FileText} loading={busy} disabled={!draft.trim() || draft.trim().length > 4000}>{busy ? 'Saving note…' : 'Save internal note'}</Button>
       </div>
     </form> : <Button variant="secondary" icon={FileText} onClick={() => setEditing(true)}>Add internal note</Button>}

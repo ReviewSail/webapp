@@ -172,7 +172,7 @@ export default function SettingsPage() {
   const saved = activeLoc ? savedForm(activeLoc) : null;
   const unsaved = !!saved && (Object.keys(saved) as (keyof typeof saved)[]).some(k => saved[k] !== form[k]);
 
-  // Changes live only in this form until Save Settings, and a message's wording
+  // Changes live only in this form until Save settings, and a message's wording
   // until its Save. Leaving used to drop them without a word, so ask first: on
   // reload or close, and on in-app links.
   const leaveUnsaved = unsaved || messageUnsaved;
@@ -431,10 +431,9 @@ export default function SettingsPage() {
                   />
                 </div>
               </div>
-              <button
+              <Button
                 type="submit"
                 disabled={addingLocation || !newLocationName.trim()}
-                className="flex items-center space-x-2 bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50"
               >
                 {addingLocation ? (
                   <RefreshCw className="h-4 w-4 animate-spin" />
@@ -442,7 +441,7 @@ export default function SettingsPage() {
                   <Plus className="h-4 w-4" />
                 )}
                 <span>{addingLocation ? 'Adding…' : 'Add property'}</span>
-              </button>
+              </Button>
             </form>
           )}
           {activeLocationId && (
@@ -595,13 +594,12 @@ export default function SettingsPage() {
                 ? 'sticky -bottom-4 z-10 bg-card shadow-[0_-6px_16px_-8px_rgba(0,0,0,0.25)] md:-bottom-8'
                 : ''}`}>
                 <div className="flex items-center">
-                  <button
+                  <Button
                     onClick={handleSaveGeneral}
-                    className="bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors flex items-center space-x-2"
                   >
                     <CheckCircle className="h-4 w-4" />
-                    <span>Save Settings</span>
-                  </button>
+                    <span>Save settings</span>
+                  </Button>
                   <span role="status" className={unsaved ? 'ml-3 text-sm font-medium text-caution' : ''}>
                     {unsaved ? 'Unsaved changes' : ''}
                   </span>
@@ -610,16 +608,15 @@ export default function SettingsPage() {
                 {/* Proves the whole loop — template, sender, links — in one click.
                     It sends what is saved, so on a phone it steps aside while there
                     are unsaved changes and the bar stays one row high. */}
-                <button
+                <Button variant="secondary" className={unsaved ? 'max-sm:hidden' : undefined}
                   onClick={handleTestSend}
                   disabled={testSending}
-                  className={`bg-card text-ink font-semibold py-2.5 px-4 rounded-xl border border-line hover:bg-canvas transition-colors flex items-center space-x-2 disabled:opacity-50 ${unsaved ? 'max-sm:hidden' : ''}`}
                 >
                   {testSending
                     ? <RefreshCw className="h-4 w-4 animate-spin" />
                     : <Send className="h-4 w-4 text-brand-500" />}
                   <span>{testSending ? 'Sending…' : 'Send a test to myself'}</span>
-                </button>
+                </Button>
               </div>
               <p className="px-6 pb-6 text-[10px] text-ink-faint">
                 Sends one real request to {session?.user?.email}. The test guest stays in your guest list.
@@ -636,7 +633,7 @@ export default function SettingsPage() {
               <p className="text-sm text-ink">{deleteWarning(activeLoc)}</p>
               <div className="flex flex-wrap gap-3">
                 <Button variant="danger" icon={Trash2} loading={deleting} onClick={() => void handleDeleteLocation(activeLoc)}>Delete</Button>
-                <Button variant="ghost" disabled={deleting} onClick={() => setConfirmingDelete(null)}>Keep</Button>
+                <Button variant="secondary" disabled={deleting} onClick={() => setConfirmingDelete(null)}>Keep</Button>
               </div>
             </div>
           ) : (

@@ -173,12 +173,12 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
           {isAirbnbStay(values.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_KEPT}</p>}
         </div>
         {alreadyMessaged && <p className="text-sm text-ink-muted">{request.status === 'sent' && canResendRequest(request.status, order.source)
-          ? 'To send the invite to a new email or phone, save it, then choose Resend Invite.'
+          ? 'To send the invite to a new email or phone, save it, then choose Resend invite.'
           : 'Messages already sent aren’t sent again to a new email or phone.'}</p>}
         {errorLine}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" loading={busy}>Save changes</Button>
-          <Button type="button" variant="ghost" onClick={() => changeMode('view')}>Discard</Button>
+          <Button type="button" variant="secondary" onClick={() => changeMode('view')}>Discard</Button>
         </div>
       </fieldset>
     </form>
@@ -190,7 +190,7 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
       {errorLine}
       <div className="flex flex-wrap gap-3">
         <Button icon={Ban} loading={busy} onClick={() => void run(() => actions.onSetCancelled(true), 'view')}>Cancel stay</Button>
-        <Button variant="ghost" disabled={busy} onClick={() => changeMode('view')}>Keep stay</Button>
+        <Button variant="secondary" disabled={busy} onClick={() => changeMode('view')}>Keep stay</Button>
       </div>
     </div>
   );
@@ -208,7 +208,7 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
       <div className="flex flex-wrap gap-3">
         {/* The panel closes once the guest is gone; the page says so. */}
         <Button variant="danger" icon={Trash2} loading={busy} onClick={() => void run(actions.onDelete!, 'view')}>Delete</Button>
-        <Button variant="ghost" disabled={busy} onClick={() => changeMode('view')}>Keep</Button>
+        <Button variant="secondary" disabled={busy} onClick={() => changeMode('view')}>Keep</Button>
       </div>
     </div>
   );
@@ -348,10 +348,9 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
             policy as the dashboard so opted-out/responded requests stay blocked.
             A cancelled stay gets nothing, which the sender enforces too. */}
         {!cancelled && canResendRequest(request.status, order.source) && (
-          <button
+          <Button size="lg" block
             onClick={handleResend}
             disabled={sending || resendSuccess}
-            className="w-full bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50 flex items-center justify-center space-x-2"
           >
             {sending ? (
               <><RefreshCw className="h-4 w-4 animate-spin" /><span>Sending…</span></>
@@ -360,10 +359,10 @@ export function GuestDetailPanel({ request, order, customer, events, onClose, on
             ) : (
               <>
                 <RefreshCw className="h-4 w-4" />
-                <span>{request.status === 'pending' ? 'Send Invite' : 'Resend Invite'}</span>
+                <span>{request.status === 'pending' ? 'Send invite' : 'Resend invite'}</span>
               </>
             )}
-          </button>
+          </Button>
         )}
 
         {actions && <div className="mt-6 flex flex-wrap gap-x-2 gap-y-3 border-t border-line pt-5" role="group" aria-label="Change this stay">

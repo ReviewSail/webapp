@@ -67,7 +67,7 @@ describe('the usual checkout time', () => {
     const field = screen.getByLabelText('Usual checkout time');
     expect(field).toHaveValue('11:00');
     fireEvent.change(field, { target: { value: '10:30' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ usualCheckout: '10:30' })));
   });
 

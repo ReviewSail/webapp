@@ -20,7 +20,7 @@ it('allows the first manual invite from a pending guest and disables repeat clic
   let complete!: (value: boolean) => void;
   const send = vi.fn(() => new Promise<boolean>(resolve => { complete = resolve; }));
   show('pending', send);
-  const button = screen.getByRole('button', { name: 'Send Invite' });
+  const button = screen.getByRole('button', { name: 'Send invite' });
   fireEvent.click(button);
   expect(send).toHaveBeenCalledTimes(1);
   expect(send).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222');
@@ -31,7 +31,7 @@ it('allows the first manual invite from a pending guest and disables repeat clic
 
 it('keeps the resend action for an already-sent invite', () => {
   show('sent');
-  expect(screen.getByRole('button', { name: 'Resend Invite' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Resend invite' })).toBeEnabled();
   expect(eligibility).toHaveBeenCalledWith('sent', 'direct');
 });
 
@@ -39,15 +39,15 @@ it('respects the shared send eligibility policy for a guest who opted out', () =
   eligibility.mockReturnValue(false);
   const send = show('opted_out');
   expect(eligibility).toHaveBeenCalledWith('opted_out', 'direct');
-  expect(screen.queryByRole('button', { name: /Send Invite|Resend Invite/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Send invite|Resend invite/ })).not.toBeInTheDocument();
   expect(send).not.toHaveBeenCalled();
 });
 
 it('leaves the manual action usable when the send was rejected', async () => {
   show('pending', vi.fn().mockResolvedValue(false));
-  fireEvent.click(screen.getByRole('button', { name: 'Send Invite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send invite' }));
   await act(async () => {});
-  expect(screen.getByRole('button', { name: 'Send Invite' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Send invite' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: /Accepted/ })).not.toBeInTheDocument();
 });
 

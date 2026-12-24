@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
 import { CheckCircle2, RefreshCw, AlertCircle } from 'lucide-react';
+import { Button } from '../components/ui/Button';
 
 export default function AlreadyReviewed() {
   const [searchParams] = useSearchParams();
@@ -63,7 +64,7 @@ export default function AlreadyReviewed() {
         <div className="max-w-md w-full space-y-6 bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center">
           <h2 className="text-2xl font-extrabold text-slate-900">Already left a review?</h2>
           <p className="text-sm text-slate-600">Let us know and we won’t ask you again about this visit.</p>
-          <button type="button" onClick={() => void handleAlreadyReviewed(requestId)} className="btn-primary w-full">Yes, I’ve left a review</button>
+          <Button size="lg" block type="button" onClick={() => void handleAlreadyReviewed(requestId)}>Yes, I’ve left a review</Button>
         </div>
       </div>
     );

@@ -3,6 +3,7 @@ import { Check, Copy, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { useReviewSail } from '../context/ReviewSailContext';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Button } from '../components/ui/Button';
 
 type Tone = 'warm' | 'professional' | 'short';
 const TONES: { value: Tone; label: string }[] = [
@@ -115,11 +116,11 @@ export default function ReviewReply() {
         {problem && !draft && <p role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{problem}</p>}
 
         {!draft && (
-          <button type="button" onClick={() => void write()} disabled={writing || !reviewText.trim() || !activeLocationId}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50 sm:w-auto">
+          <Button className="max-sm:w-full" type="button" onClick={() => void write()} disabled={writing || !reviewText.trim() || !activeLocationId}
+            >
             <Sparkles className={`h-4 w-4 ${writing ? 'animate-pulse' : ''}`} aria-hidden="true" />
             {writing ? 'Writing…' : 'Write a reply'}
-          </button>
+          </Button>
         )}
       </section>
 
@@ -133,17 +134,17 @@ export default function ReviewReply() {
           </div>
           {problem && <p role="alert" className="rounded-lg bg-critical-soft p-3 text-sm text-critical">{problem}</p>}
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => void copy()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">
+            <Button type="button" onClick={() => void copy()}
+              >
               {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
               {copied ? 'Copied' : 'Copy reply'}
-            </button>
-            <button type="button" onClick={() => void write()} disabled={writing}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 text-sm font-medium text-ink hover:bg-canvas disabled:opacity-50">
+            </Button>
+            <Button variant="secondary" type="button" onClick={() => void write()} disabled={writing}
+              >
               <RotateCcw className={`h-4 w-4 ${writing ? 'animate-spin' : ''}`} aria-hidden="true" />
               {writing ? 'Writing…' : 'Write another version'}
-            </button>
-            <button type="button" onClick={startOver} className="min-h-11 px-2 text-sm font-medium text-brand-700 hover:underline">Start over</button>
+            </Button>
+            <Button variant="ghost" type="button" onClick={startOver}>Start over</Button>
           </div>
         </section>
       )}

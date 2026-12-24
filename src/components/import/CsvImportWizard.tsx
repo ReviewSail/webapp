@@ -45,6 +45,7 @@ import {
 } from '../../lib/csvImport';
 import { detectPlatform, hasReachableContact, type PlatformDetection } from '../../lib/csvFingerprints';
 import { AIRBNB_KEPT, isAirbnbStay, looksLikeAirbnb } from '../../lib/airbnb';
+import { Button } from '../ui/Button';
 
 type Step = 'upload' | 'map' | 'review' | 'result';
 
@@ -663,21 +664,19 @@ export default function CsvImportWizard({ actions }: { actions?: ReactNode } = {
             </p>
           )}
 
-          <div className="flex justify-between pt-1">
-            <button
+          <div className="flex flex-wrap justify-between gap-2 pt-1">
+            <Button variant="secondary"
               onClick={reset}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink"
             >
               <ArrowLeft size={16} /> Choose another file
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={goToReview}
               disabled={busy || missing.length > 0}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {busy ? <RefreshCw size={16} className="animate-spin" /> : <ArrowRight size={16} />}
               Check {parsed.records.length} row{parsed.records.length === 1 ? '' : 's'}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -823,22 +822,20 @@ export default function CsvImportWizard({ actions }: { actions?: ReactNode } = {
             </button>
           )}
 
-          <div className="flex justify-between pt-1">
-            <button
+          <div className="flex flex-wrap justify-between gap-2 pt-1">
+            <Button variant="secondary"
               onClick={() => setStep('map')}
               disabled={busy}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink"
             >
               <ArrowLeft size={16} /> Back to columns
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={runImport}
               disabled={busy || counts.ready === 0}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {busy ? <RefreshCw size={16} className="animate-spin" /> : <CheckCircle size={16} />}
               {busy ? 'Importing…' : `Import ${counts.ready} guest${counts.ready === 1 ? '' : 's'}`}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -895,18 +892,17 @@ export default function CsvImportWizard({ actions }: { actions?: ReactNode } = {
           </div>
 
           {(result.failed > 0 || result.unknown > 0 || result.notAttempted > 0) && (
-            <button onClick={runImport} disabled={busy} className="btn-primary mr-3">
+            <Button className="mr-3" onClick={runImport} disabled={busy}>
               {busy ? 'Checking import…' : 'Retry same import'}
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button variant="secondary"
             onClick={reset}
             disabled={busy}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 transition-colors"
           >
             <FileUp size={16} /> Import another file
-          </button>
+          </Button>
         </div>
       )}
     </section>

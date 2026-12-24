@@ -84,7 +84,7 @@ describe('fixing a guest', () => {
   it('says how to send the invite to a new address', () => {
     show({ request: { status: 'sent', sentAt: '2026-12-14T13:00:00Z' } });
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    expect(screen.getByText('To send the invite to a new email or phone, save it, then choose Resend Invite.')).toBeInTheDocument();
+    expect(screen.getByText('To send the invite to a new email or phone, save it, then choose Resend invite.')).toBeInTheDocument();
   });
 
   it('says a new address doesn’t bring back messages already sent, once the invite can’t be resent', () => {
@@ -126,7 +126,7 @@ describe('cancelling a stay', () => {
   it('offers no send for a cancelled stay, and lets the host restore it', async () => {
     show({ order: { status: 'cancelled' } });
     expect(screen.getByText('Stay cancelled')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Send Invite|Resend Invite/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send invite|Resend invite/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel stay' })).not.toBeInTheDocument();
     expect(screen.queryByText('Guest’s stay help link')).not.toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restore stay' })); });

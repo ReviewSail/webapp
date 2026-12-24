@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
 import { passwordRecovery } from '../integrations/supabase/passwordRecovery';
 import { KeyRound, Eye, EyeOff, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Button } from '../components/ui/Button';
 
 export default function ResetPassword() {
   const navigate = useNavigate();
@@ -111,7 +112,7 @@ export default function ResetPassword() {
             Your password has been changed successfully. Sign out of this browser and return to sign in with your new password.
           </p>
           {error && <p role="alert" className="text-critical text-sm">{error}</p>}
-          <button type="button" disabled={submitting} onClick={() => { void finish(); }} className="text-brand-600 underline disabled:opacity-50 pointer-coarse:min-h-11">
+          <button type="button" disabled={submitting} onClick={() => { void finish(); }} className="font-medium text-brand-700 underline disabled:opacity-50 pointer-coarse:min-h-11">
             {submitting ? 'Signing out…' : 'Return to sign in'}
           </button>
         </div>
@@ -198,20 +199,19 @@ export default function ResetPassword() {
           </div>
 
           <div>
-            <button
+            <Button size="lg" block
               type="submit"
               disabled={submitting || !newPassword || !confirmPassword}
-              className="group relative w-full flex justify-center py-2.5 px-4 border border-transparent text-sm font-bold rounded-md text-white bg-ink hover:bg-ink focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-line disabled:opacity-50 transition-colors"
             >
               {submitting ? (
                 <span>Updating password…</span>
               ) : (
-                'Update Password'
+                'Update password'
               )}
-            </button>
+            </Button>
           </div>
         </form>
-        <button type="button" disabled={submitting} onClick={() => passwordRecovery.clear()} className="text-brand-600 underline text-sm pointer-coarse:min-h-11">
+        <button type="button" disabled={submitting} onClick={() => passwordRecovery.clear()} className="font-medium text-brand-700 underline text-sm pointer-coarse:min-h-11">
           Request a fresh reset link
         </button>
       </div>
@@ -255,12 +255,12 @@ function RequestPasswordReset() {
             <label htmlFor="reset-email" className="block text-sm text-ink">Account email</label>
             <input id="reset-email" type="email" autoComplete="email" required disabled={submitting} value={email} onChange={event => setEmail(event.target.value)} className="w-full rounded-md border border-line bg-card px-3 py-2 text-ink" />
             {error && <p role="alert" className="text-sm text-critical">{error}</p>}
-            <button type="submit" disabled={submitting || !email.trim()} className="w-full rounded-md bg-ink text-white px-4 py-2 disabled:opacity-50">
+            <Button size="lg" block type="submit" disabled={submitting || !email.trim()}>
               {submitting ? 'Requesting link…' : 'Send reset link'}
-            </button>
+            </Button>
           </form>
         )}
-        <Link to="/login" className="block text-sm text-brand-600 underline pointer-coarse:py-3">Back to sign in</Link>
+        <Link to="/login" className="block text-sm font-medium text-brand-700 underline pointer-coarse:py-3">Back to sign in</Link>
       </div>
     </div>
   );

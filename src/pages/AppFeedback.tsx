@@ -95,7 +95,7 @@ export default function AppFeedback() {
       ) : notes.isError ? (
         <div role="alert" className="space-y-2 text-sm">
           <p className="text-critical">Feedback couldn't be loaded.</p>
-          <button type="button" className="text-brand-600 underline pointer-coarse:min-h-11" onClick={() => { void notes.refetch(); }}>
+          <button type="button" className="font-medium text-brand-700 underline pointer-coarse:min-h-11" onClick={() => { void notes.refetch(); }}>
             Try again
           </button>
         </div>

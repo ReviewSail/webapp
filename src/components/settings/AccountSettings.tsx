@@ -9,7 +9,7 @@ import { businessName, NAME_MAX, personName } from '../../lib/names';
 import { BUSINESS_CONTACT, businessNameProblem } from '../../lib/hostWording';
 import { SUPPORT_EMAIL } from '../../lib/support';
 import { CardHeader } from '../ui/Card';
-import { Button } from '../ui/Button';
+import { Button, buttonClass } from '../ui/Button';
 import { useToast } from '../ui/Toast';
 import { AppearanceSettings } from './AppearanceSettings';
 import { DangerZone } from './DangerZone';
@@ -243,7 +243,7 @@ function HelpAndData({ admin }: { admin: boolean }) {
       )}
       <a
         href={mailto}
-        className="mt-5 inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-card px-3.5 text-sm font-medium text-ink hover:bg-canvas pointer-coarse:min-h-11"
+        className={buttonClass({ variant: 'secondary', className: 'mt-5' })}
       >
         <Mail className="h-4 w-4" aria-hidden="true" />
         Email us

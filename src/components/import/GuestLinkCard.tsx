@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy, Link2 } from 'lucide-react';
 import { guestLinkPath } from '../../lib/guestLink';
+import { Button } from '../ui/Button';
 
 /**
  * The host's guest details link. Pasted into a direct-booking confirmation, it
@@ -49,11 +50,11 @@ export default function GuestLinkCard({ code, onReset }: { code?: string | null;
       <p className="text-sm text-ink-muted mb-4">Only for guests who book with you directly.</p>
       <code className="block text-xs text-ink bg-canvas border border-line rounded-lg px-3 py-2 break-all">{link}</code>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <button type="button" onClick={copyLink}
-          className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-ink border border-line rounded-lg hover:bg-canvas transition-colors">
+        <Button variant="secondary" size="sm" type="button" onClick={copyLink}
+          >
           {copied ? <Check size={15} className="text-positive" /> : <Copy size={15} />}
           {copied ? 'Copied' : 'Copy link'}
-        </button>
+        </Button>
         <a href={link} target="_blank" rel="noreferrer" className={quiet}>Open it</a>
         {!confirming && <button type="button" className={quiet} onClick={() => { setConfirming(true); setError(''); }}>Make a new link</button>}
       </div>

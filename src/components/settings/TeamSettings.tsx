@@ -13,6 +13,7 @@ import { hasPlan, PLAN_PRICE, startPlanLabel, TRIAL_DAYS } from '../../lib/plan'
 import { Card, CardHeader } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { useToast } from '../ui/Toast';
+import { Button } from '../ui/Button';
 
 interface Member {
   id: string;
@@ -62,9 +63,6 @@ const BENEFITS = [
     body: 'Each person signs in as themselves. Remove someone in one click.',
   },
 ];
-
-const primaryButton =
-  'inline-flex items-center justify-center space-x-2 bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-50';
 
 export function TeamSettings() {
   const { user } = useAuth();
@@ -348,21 +346,19 @@ export function TeamSettings() {
                   </div>
                   <div className="flex items-center space-x-2 shrink-0">
                     {onPlan && (
-                      <button
+                      <Button variant="secondary" size="sm"
                         onClick={() => handleResend(invite)}
                         disabled={isBusy}
-                        className="text-xs font-semibold text-ink-muted hover:text-ink bg-muted hover:bg-line py-1.5 px-3 rounded-lg transition-colors disabled:opacity-50 pointer-coarse:min-h-11"
                       >
                         {isBusy ? 'Working…' : 'Resend'}
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button variant="dangerOutline" size="sm"
                       onClick={() => handleRevoke(invite)}
                       disabled={isBusy}
-                      className="text-xs font-semibold text-critical hover:text-critical hover:bg-critical-soft py-1.5 px-3 rounded-lg transition-colors disabled:opacity-50 pointer-coarse:min-h-11"
                     >
                       Revoke
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
@@ -400,10 +396,10 @@ export function TeamSettings() {
                 <option value="admin">Admin</option>
               </select>
             </div>
-            <button type="submit" disabled={sending || !inviteEmail.trim()} className={primaryButton}>
+            <Button type="submit" disabled={sending || !inviteEmail.trim()}>
               {sending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               <span>{sending ? 'Sending…' : 'Send invite'}</span>
-            </button>
+            </Button>
           </form>
           <ul className="space-y-1 text-xs text-ink-muted">
             {ROLES.map((r) => (
@@ -435,19 +431,17 @@ export function TeamSettings() {
               show them nothing until someone invites them again.
             </p>
             <div className="flex justify-end space-x-2">
-              <button
+              <Button variant="secondary"
                 onClick={() => setConfirmRemove(null)}
-                className="bg-muted text-ink font-semibold py-2.5 px-4 rounded-xl hover:bg-line transition-colors"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button variant="danger"
                 onClick={() => handleRemove(confirmRemove)}
                 disabled={busyId === confirmRemove.id}
-                className="bg-critical text-white font-semibold py-2.5 px-4 rounded-xl hover:bg-critical transition-colors disabled:opacity-50"
               >
                 {busyId === confirmRemove.id ? 'Removing…' : 'Remove access'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -497,10 +491,10 @@ function usePlanAction(status: SubscriptionStatus) {
   };
 
   const button = (
-    <button onClick={run} disabled={busy} className={`${primaryButton} shrink-0`}>
+    <Button onClick={run} disabled={busy}>
       {busy && <RefreshCw className="h-4 w-4 animate-spin" />}
       <span>{busy ? (trial ? 'Starting…' : 'Opening…') : label}</span>
-    </button>
+    </Button>
   );
   return { button, settingUp, trialEnded: status === 'canceled' && !hasStripePlan };
 }

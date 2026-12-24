@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { decodeRequestId } from '../lib/shortLink';
 import { supabase } from '../integrations/supabase/client';
+import { Button } from '../components/ui/Button';
 
 /**
  * Opting out is now authorised by the request id in the link rather than by a
@@ -63,7 +64,7 @@ export default function Unsubscribe() {
         <div className="max-w-md w-full space-y-6 bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center">
           <h2 className="text-2xl font-extrabold text-slate-900">Stop messages?</h2>
           <p className="text-sm text-slate-600">You won’t get any more messages about your stay, by text or email.</p>
-          <button type="button" onClick={() => setConfirmed(true)} className="btn-primary w-full">Stop messages</button>
+          <Button size="lg" block type="button" onClick={() => setConfirmed(true)}>Stop messages</Button>
         </div>
       </div>
     );
