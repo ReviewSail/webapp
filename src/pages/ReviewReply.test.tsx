@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, expect, it, vi } from 'vitest';
 import ReviewReply from './ReviewReply';
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), active: 'loc-a' }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), active: 'loc-a', status: 'trialing', loading: false }));
 vi.mock('../integrations/supabase/client', () => ({ supabase: { functions: { invoke: mocks.invoke } } }));
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({
-  activeLocationId: mocks.active, locations: [{ id: 'loc-a', name: 'Gransäng Loft House' }, { id: 'loc-b', name: 'Harbour Inn' }],
+  activeLocationId: mocks.active, subscriptionStatus: mocks.status, loading: mocks.loading, locations: [{ id: 'loc-a', name: 'Gransäng Loft House' }, { id: 'loc-b', name: 'Harbour Inn' }],
 }) }));
 
 // supabase-js reports a non-2xx answer as an error whose body sits in context.
@@ -17,7 +17,7 @@ const clipboard = { writeText: vi.fn(), readText: vi.fn() };
 let view: ReturnType<typeof render>;
 
 beforeEach(() => {
-  mocks.active = 'loc-a';
+  Object.assign(mocks, { active: 'loc-a', status: 'trialing', loading: false });
   mocks.invoke.mockReset().mockResolvedValue(answer('Tack för att du bodde hos oss!'));
   clipboard.writeText.mockReset().mockResolvedValue(undefined);
   clipboard.readText.mockReset().mockResolvedValue(REVIEW);
@@ -169,4 +169,19 @@ it('goes on to the next review with an empty box, and ignores a late answer', as
   expect(box()).toHaveFocus();
   await act(async () => { late(answer('Too late')); });
   expect(screen.queryByLabelText('Your reply')).not.toBeInTheDocument();
+});
+
+it.each(['inactive', 'canceled', 'past_due'])('says that replies come with the plan when it is %s, without asking the server', status => {
+  mocks.status = status;
+  view.rerender(<ReviewReply />);
+  expect(screen.getByText('Review replies come with your plan.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Paste the review' })).not.toBeInTheDocument();
+  paste();
+  expect(mocks.invoke).not.toHaveBeenCalled();
+});
+
+it('doesn’t say so while the plan is still loading', () => {
+  Object.assign(mocks, { status: 'inactive', loading: true });
+  view.rerender(<ReviewReply />);
+  expect(screen.queryByText('Review replies come with your plan.')).not.toBeInTheDocument();
 });

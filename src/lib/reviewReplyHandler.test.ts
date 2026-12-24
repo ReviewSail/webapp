@@ -141,6 +141,15 @@ describe('the daily limit on reply drafts', () => {
     expect(deps.draft).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['needs_plan', 403, 'Review replies come with your plan. Start it in Settings, under Billing.'],
+    ['too_fast', 429, 'That’s a lot of replies in one minute. Wait a moment, then try again.'],
+  ])('explains a refusal because of %s, without calling Claude', async (reason, status, error) => {
+    deps.takeAllowance.mockResolvedValue({ allowed: false, limit: 50, reason });
+    expect(await json(await run())).toEqual({ status, body: { code: reason, error } });
+    expect(deps.draft).not.toHaveBeenCalled();
+  });
+
   it('isn’t used up by a request that was refused anyway', async () => {
     await run({ ...valid, reviewText: ' ' });
     await run(valid, '');

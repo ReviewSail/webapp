@@ -153,6 +153,7 @@ beforeAll(async () => {
   await db.exec(file('_overall_limits_and_guest_ratings.sql'));
   await db.exec(file('_resend_to_corrected_address.sql'));
   await db.exec(file('_retry_temporary_refusals.sql'));
+  await db.exec(file('_reply_drafts_by_plan.sql'));
 }, 60_000);
 afterAll(async () => { await db?.close(); });
 
@@ -615,6 +616,47 @@ describe('the rules', () => {
       expect(await take(RIVAL, kind)).toMatchObject({ allowed: false, everyone: true });
       expect(await value('SELECT count(*)::int FROM private.account_actions')).toBe(2);
       expect(await notice()).toMatchObject({ kind: 'limit_reached', limit });
+    });
+    describe('reply drafts, by plan', () => {
+      /** Drafts already written by an account, spread out so none is in the last minute. */
+      const drafted = (account: string, count: number) => db.query(
+        `INSERT INTO private.account_actions(account_id,kind,created_at) SELECT $1,'reply_draft',now()-interval '1 hour' FROM generate_series(1,$2)`, [account, count]);
+
+      it.each(['inactive', 'canceled', 'past_due'])('writes none for an account that is %s', async status => {
+        await plan(HOST, status);
+        expect(await take(HOST, 'reply_draft')).toEqual({ allowed: false, limit: 0, reason: 'needs_plan' });
+        expect(await value('SELECT count(*)::int FROM private.account_actions')).toBe(0);
+        // Only drafts need a plan.
+        expect(await take(HOST, 'app_feedback')).toMatchObject({ allowed: true });
+      });
+      it.each([['trialing', 20], ['active', 50]])('writes for an account that is %s up to %i in 24 hours', async (status, limit) => {
+        await plan(HOST, status);
+        await drafted(HOST, limit - 1);
+        expect(await take(HOST, 'reply_draft')).toEqual({ allowed: true, limit });
+        expect(await take(HOST, 'reply_draft')).toEqual({ allowed: false, limit });
+      });
+      it('writes 6 in a minute, then asks to wait', async () => {
+        for (let n = 0; n < 6; n += 1) expect(await take(HOST, 'reply_draft')).toMatchObject({ allowed: true });
+        expect(await take(HOST, 'reply_draft')).toEqual({ allowed: false, limit: 50, reason: 'too_fast' });
+        expect(await take(RIVAL, 'reply_draft')).toMatchObject({ allowed: true });
+        await db.exec(`UPDATE private.account_actions SET created_at=created_at-interval '61 seconds'`);
+        expect(await take(HOST, 'reply_draft')).toMatchObject({ allowed: true });
+      });
+      it('keeps room for paying hosts when trials have used their share, and tells ReviewSail', async () => {
+        await overall('trial_reply_drafts_per_day', 10);
+        await plan(RIVAL, 'trialing');
+        await drafted(HOST, 20);
+        await drafted(RIVAL, 9);
+        expect(await take(RIVAL, 'reply_draft')).toMatchObject({ allowed: true });
+        expect(await take(RIVAL, 'reply_draft')).toEqual({ allowed: false, limit: 20, everyone: true });
+        expect(await notice()).toMatchObject({ kind: 'limit_reached', limit: 'all_trial_drafts_today' });
+        expect(await take(HOST, 'reply_draft')).toMatchObject({ allowed: true });
+      });
+      it('starts with half of all drafts for trials', async () => {
+        const columns = await one<{ trial: string; all: string }>(`SELECT max(column_default) FILTER (WHERE column_name='trial_reply_drafts_per_day') AS trial,
+          max(column_default) FILTER (WHERE column_name='reply_drafts_per_day') AS all FROM information_schema.columns WHERE table_name='overall_limits'`);
+        expect(columns).toEqual({ trial: '150', all: '300' });
+      });
     });
     it('is out of everyone’s reach but the sender’s', async () => {
       for (const role of ['anon', 'authenticated', 'service_role']) {

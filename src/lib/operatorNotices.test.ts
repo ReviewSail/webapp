@@ -49,6 +49,7 @@ describe('what ReviewSail is emailed', () => {
     ['all_texts_month', 'texts in 30 days', 'email instead'],
     ['all_invites_today', 'team invitations', 'try again tomorrow'],
     ['all_drafts_today', 'reply drafts', 'try again tomorrow'],
+    ['all_trial_drafts_today', 'reply drafts for free trials', 'Paying hosts are not affected'],
     ['all_notes_today', 'app feedback notes', 'try again tomorrow'],
   ])('says when ReviewSail itself is at a limit, without blaming one host: %s', (limit, words, effect) => {
     const email = composeOperatorNotice({ ...about, kind: 'limit_reached', limit })!;

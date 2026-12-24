@@ -14,8 +14,8 @@ export type ReplyDeps = {
   getUserId(authorization: string): Promise<string | null>;
   /** The property as the signed-in user may see it, or null. */
   property(authorization: string, locationId: string): Promise<{ name: string; accountId: string } | null>;
-  /** Counts one draft against the account's daily limit; not allowed once it is used up, or once ReviewSail's own limit is (`everyone`). */
-  takeAllowance(accountId: string): Promise<{ allowed: boolean; limit: number; everyone?: boolean }>;
+  /** Counts one draft against the account's daily limit. Not allowed without a plan or too fast (`reason`), once the limit is used up, or once ReviewSail's own is (`everyone`). */
+  takeAllowance(accountId: string): Promise<{ allowed: boolean; limit: number; everyone?: boolean; reason?: 'needs_plan' | 'too_fast' }>;
   draft(request: DraftRequest): Promise<DraftResult>;
 };
 
@@ -94,6 +94,12 @@ export function createReplyHandler(config: { apiKey?: string }, deps: ReplyDeps)
     try {
       // Every draft costs ReviewSail money, so each account gets a limited number a day.
       const allowance = await deps.takeAllowance(property.accountId);
+      if (!allowance.allowed && allowance.reason === 'needs_plan') {
+        return reply(403, { code: 'needs_plan', error: 'Review replies come with your plan. Start it in Settings, under Billing.' });
+      }
+      if (!allowance.allowed && allowance.reason === 'too_fast') {
+        return reply(429, { code: 'too_fast', error: 'That’s a lot of replies in one minute. Wait a moment, then try again.' });
+      }
       if (!allowance.allowed) {
         return reply(429, { code: 'daily_limit', error: allowance.everyone
           ? 'ReviewSail can’t write more drafts today. Try again tomorrow.'
