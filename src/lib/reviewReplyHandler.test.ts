@@ -76,6 +76,7 @@ describe('review reply drafts', () => {
   it('turns provider trouble into a short message to try again', async () => {
     deps.draft.mockRejectedValue(new DraftFailure('busy'));
     expect(await json(await run())).toMatchObject({ status: 503, body: { code: 'busy' } });
+    expect((await json(await run())).body.error).toBe('Too many replies are being written right now. Try again in a minute.');
     deps.draft.mockRejectedValue(new DraftFailure('key_rejected'));
     expect(await json(await run())).toMatchObject({ status: 503, body: { code: 'not_configured' } });
   });
@@ -94,6 +95,11 @@ describe('the instructions Claude gets', () => {
     expect(prompt.system).toMatch(/same language as the review/i);
     expect(prompt.system).toMatch(/refunds?, discounts?|compensation/i);
     expect(prompt.system).toMatch(/never ask .* change/i);
+  });
+
+  it('fits a review from any booking site, not only Google', () => {
+    expect(prompt.system).toContain('Google, Booking.com or Airbnb');
+    expect(prompt.system).toContain('- Name the site the review is on, unless the guest did.');
   });
 
   it('follows the chosen tone', () => {
