@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import ReviewReply from './ReviewReply';
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), active: 'loc-a', status: 'trialing', loading: false, sites: null as string[] | null }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), active: 'loc-a', status: 'trialing', loading: false, sites: null as string[] | null, google: '', page: '' }));
 vi.mock('../integrations/supabase/client', () => ({ supabase: { functions: { invoke: mocks.invoke } } }));
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({
-  activeLocationId: mocks.active, subscriptionStatus: mocks.status, loading: mocks.loading, locations: [{ id: 'loc-a', name: 'Gransäng Loft House', bookingSites: mocks.sites }, { id: 'loc-b', name: 'Harbour Inn' }],
+  activeLocationId: mocks.active, subscriptionStatus: mocks.status, loading: mocks.loading, locations: [{ id: 'loc-a', name: 'Gransäng Loft House', bookingSites: mocks.sites, googlePlaceUrl: mocks.google, bookingPageUrl: mocks.page }, { id: 'loc-b', name: 'Harbour Inn' }],
 }) }));
 
 // supabase-js reports a non-2xx answer as an error whose body sits in context.
@@ -15,14 +16,15 @@ const answer = (draft: string) => ({ data: { draft }, error: null });
 const REVIEW = 'Underbart loft, bastun var fantastisk.';
 const clipboard = { writeText: vi.fn(), readText: vi.fn() };
 let view: ReturnType<typeof render>;
+const ui = () => <MemoryRouter><ReviewReply /></MemoryRouter>;
 
 beforeEach(() => {
-  Object.assign(mocks, { active: 'loc-a', status: 'trialing', loading: false, sites: null });
+  Object.assign(mocks, { active: 'loc-a', status: 'trialing', loading: false, sites: null, google: '', page: '' });
   mocks.invoke.mockReset().mockResolvedValue(answer('Tack för att du bodde hos oss!'));
   clipboard.writeText.mockReset().mockResolvedValue(undefined);
   clipboard.readText.mockReset().mockResolvedValue(REVIEW);
   Object.assign(navigator, { clipboard });
-  view = render(<ReviewReply />);
+  view = render(ui());
 });
 
 const box = () => screen.getByLabelText('The guest’s review') as HTMLTextAreaElement;
@@ -36,16 +38,17 @@ const reply = () => screen.findByLabelText('Your reply');
 it('asks for nothing but the review', () => {
   expect(screen.getByRole('heading', { level: 1, name: 'Review replies' })).toBeInTheDocument();
   expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
-  expect(screen.getByText(/Google, Booking\.com or Airbnb/)).toBeInTheDocument();
-  expect(screen.getByText(/same language/)).toBeInTheDocument();
+  expect(screen.getByText(/you decide what gets posted/)).toBeInTheDocument();
 });
 
-it('shows an example, signed by this property, until there is a reply', async () => {
-  const example = screen.getByRole('figure', { name: 'Example' });
-  expect(within(example).getByText(/Gransäng Loft House/)).toBeInTheDocument();
+it('keeps a place for the reply under the review, in the property’s name', async () => {
+  const place = screen.getByRole('region', { name: 'The reply' });
+  expect(within(place).getByText('Gransäng Loft House')).toBeInTheDocument();
+  expect(within(place).getByText(/Your reply appears here, in the guest’s language/)).toBeInTheDocument();
+  expect(screen.queryByText('Example')).not.toBeInTheDocument();
   paste();
   await reply();
-  expect(screen.queryByRole('figure', { name: 'Example' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Your reply appears here/)).not.toBeInTheDocument();
 });
 
 it('writes the reply as soon as a review is pasted, once', async () => {
@@ -103,38 +106,59 @@ it('copies the reply and says where it goes', async () => {
   fireEvent.change(await reply(), { target: { value: 'Tack, Anna!' } });
   press('Copy reply');
   await waitFor(() => expect(clipboard.writeText).toHaveBeenCalledWith('Tack, Anna!'));
-  expect(await screen.findByText('Copied. Now paste it under the review.')).toBeInTheDocument();
+  expect(await screen.findByText('Copied. Now post it under the review.')).toBeInTheDocument();
 });
 
-const siteLinks = () => within(screen.getByRole('list', { name: 'Open your reviews' })).getAllByRole('link');
+const links = (list: string) => within(screen.getByRole('list', { name: list })).getAllByRole('link').map(link => {
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  return [link.textContent, link.getAttribute('href')];
+});
+const READ = 'Open your reviews';
+const POST = 'Post your reply';
 
-it('opens the places the reviews are, before there is one to answer', () => {
-  expect(siteLinks().map(link => [link.textContent, link.getAttribute('href')])).toEqual([
-    ['Google', 'https://www.google.com/maps/search/?api=1&query=Grans%C3%A4ng%20Loft%20House'],
-    ['Booking.com', 'https://admin.booking.com/'],
+it('opens the property’s own reviews', () => {
+  Object.assign(mocks, { google: 'https://g.page/r/CVNbTYof7at3EBM/review', page: 'https://www.booking.com/hotel/se/gransang-loft-house.html' });
+  view.rerender(ui());
+  expect(links(READ)).toEqual([
+    ['Google', 'https://www.google.com/search?q=Grans%C3%A4ng%20Loft%20House#lrd=0x0:0x77abed1f8a4d5b53,1,,,'],
+    ['Booking.com', 'https://www.booking.com/hotel/se/gransang-loft-house.html#tab-reviews'],
     ['Airbnb', 'https://www.airbnb.com/progress/reviews'],
   ]);
-  for (const link of siteLinks()) {
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  }
+  expect(screen.queryByRole('link', { name: 'Add your Booking.com page' })).not.toBeInTheDocument();
+});
+
+it('asks for the Booking.com page while it only knows the sign-in', () => {
+  expect(links(READ)[1]).toEqual(['Booking.com', 'https://admin.booking.com/']);
+  expect(screen.getByRole('link', { name: 'Add your Booking.com page' })).toHaveAttribute('href', '/settings?tab=locations#booking-page');
 });
 
 it('leaves out a site this property doesn’t take guests from', () => {
-  mocks.sites = ['booking_com', 'direct'];
-  view.rerender(<ReviewReply />);
-  expect(siteLinks().map(link => link.textContent)).toEqual(['Google', 'Booking.com']);
+  mocks.sites = ['airbnb', 'direct'];
+  view.rerender(ui());
+  expect(links(READ).map(([name]) => name)).toEqual(['Google', 'Airbnb']);
+  expect(screen.queryByRole('link', { name: 'Add your Booking.com page' })).not.toBeInTheDocument();
 });
 
-it('puts the way back to the review beside a copied reply, and not before', async () => {
+it('keeps the reviews one press away for the next one', async () => {
   paste();
   await reply();
-  expect(screen.queryByRole('list', { name: 'Open your reviews' })).not.toBeInTheDocument();
+  expect(links(READ)).toHaveLength(3);
+});
+
+it('opens where a copied reply is posted, and not before', async () => {
+  paste();
+  await reply();
+  expect(screen.queryByRole('list', { name: POST })).not.toBeInTheDocument();
   press('Copy reply');
-  await screen.findByText('Copied. Now paste it under the review.');
-  expect(siteLinks()).toHaveLength(3);
+  await screen.findByText('Copied. Now post it under the review.');
+  expect(links(POST)).toEqual([
+    ['Google', 'https://business.google.com/reviews'],
+    ['Booking.com', 'https://admin.booking.com/'],
+    ['Airbnb', 'https://www.airbnb.com/progress/reviews'],
+  ]);
   fireEvent.change(screen.getByLabelText('Your reply'), { target: { value: 'Tack!' } });
-  expect(screen.queryByRole('list', { name: 'Open your reviews' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('list', { name: POST })).not.toBeInTheDocument();
 });
 
 it('changes the tone afterwards, offering only the other ones', async () => {
@@ -176,7 +200,7 @@ it('offers a new reply once the review or the property is another one', async ()
   await reply();
   expect(screen.queryByRole('button', { name: 'Write a reply' })).not.toBeInTheDocument();
   mocks.active = 'loc-b';
-  view.rerender(<ReviewReply />);
+  view.rerender(ui());
   press('Write a reply');
   await waitFor(() => expect(sent(1).locationId).toBe('loc-b'));
 });
@@ -204,7 +228,7 @@ it('goes on to the next review with an empty box, and ignores a late answer', as
 
 it.each(['inactive', 'canceled', 'past_due'])('says that replies come with the plan when it is %s, without asking the server', status => {
   mocks.status = status;
-  view.rerender(<ReviewReply />);
+  view.rerender(ui());
   expect(screen.getByText('Review replies come with your plan.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Paste the review' })).not.toBeInTheDocument();
   paste();
@@ -213,6 +237,6 @@ it.each(['inactive', 'canceled', 'past_due'])('says that replies come with the p
 
 it('doesn’t say so while the plan is still loading', () => {
   Object.assign(mocks, { status: 'inactive', loading: true });
-  view.rerender(<ReviewReply />);
+  view.rerender(ui());
   expect(screen.queryByText('Review replies come with your plan.')).not.toBeInTheDocument();
 });

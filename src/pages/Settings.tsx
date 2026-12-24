@@ -7,8 +7,10 @@ import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
 import { formatHourInZone } from '../lib/timezones';
 import { PropertyLocationPicker } from '../components/settings/PropertyLocationPicker';
 import { BookingSitesField } from '../components/settings/BookingSitesField';
+import { BookingPageField } from '../components/settings/BookingPageField';
 import { MapListingsField, useScrollHere } from '../components/settings/MapListingsField';
 import { bookingSitesKey, takesSite, type BookingSite } from '../lib/bookingSites';
+import { bookingPage } from '../lib/reviewPages';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useReviewSail, type Location } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
@@ -63,6 +65,7 @@ function savedForm(loc: Location) {
     recoveryEmail: loc.recoveryEmail ?? '',
     whatsappPhone: loc.whatsappPhone ?? '',
     sites: bookingSitesKey(loc.bookingSites),
+    bookingUrl: loc.bookingPageUrl ?? '',
   };
 }
 
@@ -139,6 +142,7 @@ export default function SettingsPage() {
   const [recoveryEmail, setRecoveryEmail] = useState(activeLoc?.recoveryEmail ?? '');
   const [whatsappPhone, setWhatsappPhone] = useState(activeLoc?.whatsappPhone ?? '');
   const [sites, setSites] = useState<BookingSite[] | null>(activeLoc?.bookingSites ?? null);
+  const [bookingUrl, setBookingUrl] = useState(activeLoc?.bookingPageUrl ?? '');
 
   // Assessed live so the manager sees where guests will land before saving.
   const googleAssessment = useMemo(() => assessGoogleReviewUrl(googleUrl), [googleUrl]);
@@ -163,6 +167,7 @@ export default function SettingsPage() {
       setRecoveryEmail(saved.recoveryEmail);
       setWhatsappPhone(saved.whatsappPhone);
       setSites(activeLoc.bookingSites ?? null);
+      setBookingUrl(saved.bookingUrl);
     }
   }, [activeLoc]);
   // Another property's messages start closed.
@@ -170,7 +175,7 @@ export default function SettingsPage() {
 
   const form: ReturnType<typeof savedForm> = {
     googleUrl, sendHour, timezone, enableEmail, enableSms, senderName, midstayEnabled,
-    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone, sites: bookingSitesKey(sites),
+    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone, sites: bookingSitesKey(sites), bookingUrl,
   };
   const saved = activeLoc ? savedForm(activeLoc) : null;
   const unsaved = !!saved && (Object.keys(saved) as (keyof typeof saved)[]).some(k => saved[k] !== form[k]);
@@ -295,6 +300,12 @@ export default function SettingsPage() {
       toast.error(googleAssessment.message || 'Fix the Google review link first.');
       return;
     }
+    // Only what the host can see on the page may stop the save.
+    const booking = bookingPage(takesSite(sites, 'booking_com') ? bookingUrl : saved?.bookingUrl ?? '');
+    if (booking.problem) {
+      toast.error(booking.problem);
+      return;
+    }
     if (!senderNameOk(senderName)) {
       toast.error('Fix the text sender name first.');
       return;
@@ -320,6 +331,7 @@ export default function SettingsPage() {
         recoveryEmail,
         whatsappPhone: normalizedWhatsApp || '',
         bookingSites: sites,
+        bookingPageUrl: booking.url,
       });
       toast.success('Settings saved.');
     } catch (err: any) {
@@ -492,6 +504,7 @@ export default function SettingsPage() {
                 </div>
                 <PropertyLocationPicker timezone={timezone} onChange={setTimezone} onPendingChange={setZonePending} />
                 <BookingSitesField sites={sites} onChange={setSites} />
+                {takesSite(sites, 'booking_com') && <BookingPageField value={bookingUrl} onChange={setBookingUrl} wanted={hash === '#booking-page'} />}
               </SettingsGroup>
               <SettingsGroup title="Get found on maps" note="Where guests can find you besides the booking sites." scrollHere={hash === '#maps'}>
                 <MapListingsField onGoogle={!!googleUrl.trim() && googleAssessment.kind !== 'invalid'} timezone={timezone} name={activeLoc?.name ?? ''} />

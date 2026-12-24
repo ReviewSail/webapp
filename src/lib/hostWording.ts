@@ -39,6 +39,7 @@ const BY_CONSTRAINT: Record<string, string> = {
   locations_name_no_contact_details: NAME_CONTACT,
   locations_name_length: NAME_LENGTH,
   locations_google_link: 'Paste your Google review link. Other websites can’t be used.',
+  locations_booking_page: 'Paste the address of your property’s own page on Booking.com.',
   message_templates_no_contact_details: WORDING_CONTACT,
   message_templates_length: 'This message is too long. Shorten it and save again.',
 };
