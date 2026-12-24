@@ -57,10 +57,10 @@ export function checkinPreview(wording: string | undefined, locationName: string
 const CHECKIN_SUBJECT = composeCheckinEmail({ firstName: '', locationName: '', question: '', helpUrl: NO_LINK }).subject;
 const SHARE_SUBJECT = composeShareEmail({ firstName: '', locationName: '', googleUrl: NO_LINK, alreadyReviewedUrl: NO_LINK, unsubscribeUrl: NO_LINK }).subject;
 
-/** Every message a guest gets, in order, by the subject they see. */
+/** Every message a guest gets, in order, by the subject they see, and what it is for. */
 export function guestTimeline({ checkin, google, arrival, timezone }: {
   checkin: CheckinChoice; google: boolean; arrival: string; timezone: string;
-}): { when: string; what: string }[] {
+}): { when: string; what: string; why: string }[] {
   const late = arrivalWaitsForMorning(arrival, timezone);
   const onArrival = late ? 'Morning after arrival' : 'Arrival day';
   const checkins = {
@@ -69,8 +69,9 @@ export function guestTimeline({ checkin, google, arrival, timezone }: {
     both: late ? [onArrival] : [onArrival, 'Day after arrival'],
   }[checkin];
   return [
-    ...checkins.map(when => ({ when, what: CHECKIN_SUBJECT })),
-    { when: 'Checkout day', what: inviteSubject() },
-    google ? { when: 'Next morning', what: SHARE_SUBJECT } : { when: '3 days later', what: inviteSubject(true) },
+    ...checkins.map(when => ({ when, what: CHECKIN_SUBJECT, why: 'You hear about a problem while you can still fix it.' })),
+    { when: 'Checkout day', what: inviteSubject(), why: 'Their answer comes to you, in private.' },
+    google ? { when: 'Next morning', what: SHARE_SUBJECT, why: 'One tap takes them to your Google reviews.' }
+      : { when: '3 days later', what: inviteSubject(true), why: 'Only for guests who haven’t answered.' },
   ];
 }

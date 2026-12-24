@@ -15,7 +15,7 @@ import { SetupReady } from '../components/dashboard/SetupReady';
 import type { PageFrame } from '../components/Layout';
 import { ComingUp } from '../components/dashboard/ComingUp';
 import { GettingStarted } from '../components/dashboard/GettingStarted';
-import { gettingStarted } from '../lib/gettingStarted';
+import { NEEDED, gettingStarted } from '../lib/gettingStarted';
 import { limitNotice } from '../lib/sendingLimits';
 import { SUPPORT_EMAIL } from '../lib/support';
 import { useSetupReady } from '../lib/setupFocus';
@@ -81,6 +81,8 @@ export default function Dashboard() {
     : help ? `Also ${help} ${plural(help)} from your help page.`
     : earlier ? `Also ${earlier} ${plural(earlier)} from guests asked before these 30 days.` : null;
   const showSteps = steps.some(step => !step.done);
+  // For a new host the first step still needed is the page's heading, on its own picture.
+  const stepIsHeading = !summary.hasActivity && steps.some(step => !step.done && NEEDED.includes(step.key));
   const limit = admin ? limitNotice(sendingLimits) : null;
   const attention = [
     ...(limit ? [{ ...limit, href: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Our sending limit')}`, action: 'Ask for more' }] : []),
@@ -119,14 +121,14 @@ export default function Dashboard() {
   );
   return (
     <div className="space-y-6 sm:space-y-7">
-      <PageHeader title="Overview" description={ready ? status : undefined} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
+      {!stepIsHeading && <PageHeader title="Overview" description={ready ? status : undefined} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />}
       {accessDenied}
       {checkout}
       {needsAttention}
 
       {/* Staff: says that an administrator is setting the property up. */}
       <OnboardingWizard />
-      {showSteps && <GettingStarted items={steps} location={activeLoc} />}
+      {showSteps && <GettingStarted items={steps} location={activeLoc} heading={stepIsHeading ? 'h1' : 'h2'} />}
 
       {ready && !summary.hasActivity && !showSteps && <section className="max-w-[660px] rounded-xl border border-line bg-card p-6 sm:p-8">
         <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><MessageSquare className="h-5 w-5" aria-hidden="true" /></div>
