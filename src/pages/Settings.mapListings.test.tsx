@@ -14,29 +14,36 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = function () { scrolled(this.getAttribute('aria-label')); };
   fixture.save.mockReset().mockResolvedValue(undefined);
   fixture.state = {
-    locations: [{ id: 'a', name: 'Test property', timezone: 'UTC', googlePlaceUrl: '', preferredSendHour: 10, publicHelpSlug: 'test-property', placeKind: null, mapsDone: false }],
+    locations: [{ id: 'a', name: 'Test property', timezone: 'UTC', googlePlaceUrl: '', preferredSendHour: 10, publicHelpSlug: 'test-property', mapsDone: false }],
     activeLocationId: 'a', orders: [], customers: [], reviewRequests: [], feedbacks: [], digestSetting: null, updateLocationSettings: fixture.save,
   };
 });
 const page = (at = '/settings?tab=locations') => render(<MemoryRouter initialEntries={[at]}><SettingsPage /></MemoryRouter>);
 const maps = () => within(screen.getByRole('region', { name: 'Get found on maps' }));
 
-it('saves the kind of place and the tick with the other settings', async () => {
+it('saves the tick with the other settings', async () => {
   page();
   expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
-  fireEvent.click(maps().getByRole('radio', { name: 'A guesthouse or hotel' }));
-  fireEvent.click(maps().getByRole('checkbox', { name: /My place is listed/ }));
+  fireEvent.click(maps().getByRole('checkbox', { name: /I’m done with maps/ }));
   expect(screen.getByText('Unsaved changes')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-  await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ placeKind: 'lodging', mapsDone: true })));
+  await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ mapsDone: true })));
 });
 
-it('shows the saved answer', () => {
-  Object.assign(fixture.state.locations[0], { placeKind: 'lodging', mapsDone: true });
+it('shows the saved tick', () => {
+  Object.assign(fixture.state.locations[0], { mapsDone: true });
   page();
-  expect(maps().getByRole('radio', { name: 'A guesthouse or hotel' })).toBeChecked();
-  expect(maps().getByRole('checkbox', { name: /My place is listed/ })).toBeChecked();
+  expect(maps().getByRole('checkbox', { name: /I’m done with maps/ })).toBeChecked();
   expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+});
+
+it('sees from the review link that the place is on Google Maps', () => {
+  page();
+  expect(maps().getByRole('heading', { name: 'Start with Google Maps' })).toBeVisible();
+  fireEvent.change(screen.getByPlaceholderText('https://g.page/r/.../review'), { target: { value: 'https://g.page/r/example/review' } });
+  expect(maps().getByRole('heading', { name: 'You’re on Google Maps' })).toBeVisible();
+  fireEvent.change(screen.getByPlaceholderText('https://g.page/r/.../review'), { target: { value: 'not a link' } });
+  expect(maps().getByRole('heading', { name: 'Start with Google Maps' })).toBeVisible();
 });
 
 it('opens at the maps step from the Overview’s reminder, and nowhere else', () => {

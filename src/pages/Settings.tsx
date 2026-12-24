@@ -9,7 +9,6 @@ import { PropertyLocationPicker } from '../components/settings/PropertyLocationP
 import { BookingSitesField } from '../components/settings/BookingSitesField';
 import { MapListingsField, useScrollHere } from '../components/settings/MapListingsField';
 import { bookingSitesKey, takesSite, type BookingSite } from '../lib/bookingSites';
-import type { PlaceKind } from '../lib/mapListings';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useReviewSail, type Location } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
@@ -64,7 +63,6 @@ function savedForm(loc: Location) {
     recoveryEmail: loc.recoveryEmail ?? '',
     whatsappPhone: loc.whatsappPhone ?? '',
     sites: bookingSitesKey(loc.bookingSites),
-    placeKind: loc.placeKind ?? null,
     mapsDone: loc.mapsDone ?? false,
   };
 }
@@ -142,7 +140,6 @@ export default function SettingsPage() {
   const [recoveryEmail, setRecoveryEmail] = useState(activeLoc?.recoveryEmail ?? '');
   const [whatsappPhone, setWhatsappPhone] = useState(activeLoc?.whatsappPhone ?? '');
   const [sites, setSites] = useState<BookingSite[] | null>(activeLoc?.bookingSites ?? null);
-  const [placeKind, setPlaceKind] = useState<PlaceKind | null>(activeLoc?.placeKind ?? null);
   const [mapsDone, setMapsDone] = useState(activeLoc?.mapsDone ?? false);
 
   // Assessed live so the manager sees where guests will land before saving.
@@ -168,7 +165,6 @@ export default function SettingsPage() {
       setRecoveryEmail(saved.recoveryEmail);
       setWhatsappPhone(saved.whatsappPhone);
       setSites(activeLoc.bookingSites ?? null);
-      setPlaceKind(saved.placeKind);
       setMapsDone(saved.mapsDone);
     }
   }, [activeLoc]);
@@ -177,7 +173,7 @@ export default function SettingsPage() {
 
   const form: ReturnType<typeof savedForm> = {
     googleUrl, sendHour, timezone, enableEmail, enableSms, senderName, midstayEnabled,
-    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone, sites: bookingSitesKey(sites), placeKind, mapsDone,
+    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone, sites: bookingSitesKey(sites), mapsDone,
   };
   const saved = activeLoc ? savedForm(activeLoc) : null;
   const unsaved = !!saved && (Object.keys(saved) as (keyof typeof saved)[]).some(k => saved[k] !== form[k]);
@@ -327,7 +323,6 @@ export default function SettingsPage() {
         recoveryEmail,
         whatsappPhone: normalizedWhatsApp || '',
         bookingSites: sites,
-        placeKind,
         mapsDone,
       });
       toast.success('Settings saved.');
@@ -503,7 +498,7 @@ export default function SettingsPage() {
                 <BookingSitesField sites={sites} onChange={setSites} />
               </SettingsGroup>
               <SettingsGroup title="Get found on maps" note="Where guests can find you besides the booking sites." scrollHere={hash === '#maps'}>
-                <MapListingsField kind={placeKind} onKindChange={setPlaceKind} done={mapsDone} onDoneChange={setMapsDone} timezone={timezone} name={activeLoc?.name ?? ''} />
+                <MapListingsField onGoogle={!!googleUrl.trim() && googleAssessment.kind !== 'invalid'} done={mapsDone} onDoneChange={setMapsDone} timezone={timezone} name={activeLoc?.name ?? ''} />
               </SettingsGroup>
               <SettingsGroup title="During the stay" note="A short check-in while guests are there, so a problem reaches you before it reaches a review.">
                 <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}
