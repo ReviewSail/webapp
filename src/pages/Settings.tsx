@@ -87,8 +87,8 @@ function secondMessageWindow(hour: number) {
 function SettingsGroup({ title, note, scrollHere = false, children }: { title: string; note: string; scrollHere?: boolean; children: ReactNode }) {
   const here = useScrollHere<HTMLElement>(scrollHere);
   return (
-    <section ref={here} aria-label={title} className="scroll-mt-4 border-t border-line p-6 first:border-t-0 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8">
-      <div className="mb-5 md:mb-0">
+    <section ref={here} aria-label={title} className="scroll-mt-4 border-t border-line p-6 first:border-t-0 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
+      <div className="mb-5 lg:mb-0">
         <h3 className="text-base font-semibold text-ink">{title}</h3>
         <p className="mt-0.5 text-xs text-ink-muted">{note}</p>
       </div>
@@ -503,7 +503,7 @@ export default function SettingsPage() {
                 <BookingSitesField sites={sites} onChange={setSites} />
               </SettingsGroup>
               <SettingsGroup title="Get found on maps" note="Where guests can find you besides the booking sites." scrollHere={hash === '#maps'}>
-                <MapListingsField kind={placeKind} onKindChange={setPlaceKind} done={mapsDone} onDoneChange={setMapsDone} timezone={timezone} />
+                <MapListingsField kind={placeKind} onKindChange={setPlaceKind} done={mapsDone} onDoneChange={setMapsDone} timezone={timezone} name={activeLoc?.name ?? ''} />
               </SettingsGroup>
               <SettingsGroup title="During the stay" note="A short check-in while guests are there, so a problem reaches you before it reaches a review.">
                 <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}
