@@ -30,18 +30,21 @@ export const corsHeaders = {
 const TONES: Record<ReplyTone, string> = {
   warm: 'Warm and personal, like a host who remembers the stay. 3 to 5 sentences.',
   professional: 'Polite and professional, friendly but a little more formal. 3 to 5 sentences.',
-  short: 'Brief and friendly: 2 to 3 short sentences.',
+  short: 'Friendly and very brief: at most 2 short sentences and 30 words in all, before the sign-off. This limit comes before everything else; leave out whatever does not fit.',
 };
 
 export function buildReplyPrompt(input: { property: string; review: string; tone?: ReplyTone; rating?: number | null }): DraftRequest {
   const tone = TONES[input.tone ?? 'warm'] ?? TONES.warm;
+  const complaint = input.tone === 'short'
+    ? 'name it in a few words and apologise once, in the same sentence. Do not make excuses, argue or promise fixes.'
+    : 'name it plainly, apologise once, and do not make excuses or argue. Say it has been noted, and invite them to get in touch directly. Do not invent contact details or promise specific fixes.';
   const system = `You write public replies to guest reviews, left on sites such as Google, Booking.com or Airbnb, for the owner of "${input.property}", a holiday rental. The owner will read your draft, may edit it, and posts it under the property's name.
 
 Write the reply:
 - In the same language as the review. If the review mixes languages, use the main one.
 - Tone: ${tone}
-- Thank the guest. Pick up one or two specific things they mentioned, in your own words.
-- If they were unhappy about something, name it plainly, apologise once, and do not make excuses or argue. Say it has been noted, and invite them to get in touch directly. Do not invent contact details or promise specific fixes.
+- Thank the guest. Pick up ${input.tone === 'short' ? 'one specific thing' : 'one or two specific things'} they mentioned, in your own words.
+- If they were unhappy about something, ${complaint}
 - If a claim seems unfair, stay calm and courteous; do not accuse the guest.
 - End with a short sign-off from the property, for example "Warm regards, ${input.property}".
 

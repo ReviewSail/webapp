@@ -102,8 +102,16 @@ describe('the instructions Claude gets', () => {
     expect(prompt.system).toContain('- Name the site the review is on, unless the guest did.');
   });
 
+  it('keeps a short reply short, even when the guest complained', () => {
+    const { system } = buildReplyPrompt({ property: 'P', review: 'r', tone: 'short' });
+    expect(system).toContain('at most 2 short sentences and 30 words');
+    // The invitation to get in touch is what made short replies long.
+    expect(system).not.toMatch(/get in touch directly/i);
+    expect(system).toMatch(/apologise once/i);
+    expect(buildReplyPrompt({ property: 'P', review: 'r', tone: 'warm' }).system).toMatch(/get in touch directly/i);
+  });
+
   it('follows the chosen tone', () => {
-    expect(buildReplyPrompt({ property: 'P', review: 'r', tone: 'short' }).system).toMatch(/2 to 3 short sentences/i);
     expect(buildReplyPrompt({ property: 'P', review: 'r', tone: 'professional' }).system).toMatch(/professional/i);
     expect(buildReplyPrompt({ property: 'P', review: 'r' }).user).not.toContain('stars');
   });
