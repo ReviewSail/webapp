@@ -6,6 +6,9 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 const idOf = (value: any): string | null => typeof value === 'string' ? value : value?.id ?? null
+// The rules our requests are written for. Without it Stripe uses whatever the
+// account is set to, and an account's newer rules can refuse a request.
+const STRIPE_VERSION = '2026-12-16.endive'
 const ended = (status: string) => ['canceled', 'incomplete_expired'].includes(status)
 
 serve(async (req) => {
@@ -49,12 +52,18 @@ serve(async (req) => {
     const stripe = async (path: string, params?: URLSearchParams, key?: string) => {
       const res = await fetch('https://api.stripe.com/v1/' + path, {
         method: params ? 'POST' : 'GET',
-        headers: { Authorization: `Bearer ${stripeKey}`, ...(params ? {
+        headers: { Authorization: `Bearer ${stripeKey}`, 'Stripe-Version': STRIPE_VERSION, ...(params ? {
           'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': key!,
         } : {}) },
         ...(params ? { body: params.toString() } : {}), signal: AbortSignal.timeout(10000),
       })
-      if (!res.ok) throw new Error('Stripe request failed; retry will keep the same attempt')
+      if (!res.ok) {
+        // Which setting Stripe refused, for the log. Not its message: that can
+        // repeat what the host typed.
+        const refusal = (await res.json().catch(() => null))?.error
+        throw new Error(['Stripe refused', path.replace(/[?/](customer=|cs_|sub_).*/, ''), res.status,
+          refusal?.type, refusal?.code, refusal?.param].filter(Boolean).join(' '))
+      }
       return res.json()
     }
     const record = async (attempt: any, customerId: string, sessionId: string | null = null) => {
@@ -127,10 +136,30 @@ serve(async (req) => {
       // A competing request may already have finished the replacement.
       if (attempt.session_id) return reply(409, { error: 'Checkout changed. Please try again.' })
     }
-    // Stripe may prune idempotency keys after 24 hours. An unknown attempt must
-    // never become a fresh purchase just because time elapsed.
-    const age = Date.now() - new Date(attempt.created_at).getTime()
-    if (!Number.isFinite(age) || age < -60000 || age >= 20 * 60 * 60 * 1000) {
+    // Stripe may prune idempotency keys after 24 hours, so an attempt without an
+    // answer must never become a fresh purchase just because time elapsed: ask
+    // Stripe what it opened for this customer first. Without a customer it can't
+    // have opened anything.
+    const ageOf = (value: any) => Date.now() - new Date(value.created_at).getTime()
+    const LIMIT = 20 * 60 * 60 * 1000
+    if (ageOf(attempt) >= LIMIT) {
+      if (attempt.customer_id) {
+        const opened = await stripe('checkout/sessions?' + new URLSearchParams({ customer: attempt.customer_id, limit: '100' }))
+        if (!Array.isArray(opened.data) || opened.has_more !== false) throw new Error('Checkout history requires review')
+        if (await checkExistingSubscription(attempt)) return reply(409, { error: 'An existing subscription needs attention. Use Manage Billing.' })
+        const open = opened.data.find((s: any) => s.status === 'open')
+        if (open) {
+          sessionIdentity(open, attempt)
+          await record(attempt, attempt.customer_id, open.id)
+          return reply(200, { url: checkoutUrl(open) })
+        }
+      }
+      attempt = await prepare(attempt.operation_id)
+      if (attempt.blocked) return reply(409, { error: 'A subscription already exists. Use Manage Billing.' })
+      if (attempt.session_id) return reply(409, { error: 'Checkout changed. Please try again.' })
+    }
+    const age = ageOf(attempt)
+    if (!Number.isFinite(age) || age < -60000 || age >= LIMIT) {
       return reply(409, { error: 'This checkout needs review before another can be started. No new purchase was created.' })
     }
     let customerId = attempt.customer_id
@@ -150,7 +179,7 @@ serve(async (req) => {
       return reply(409, { error: 'An existing subscription needs attention. Use Manage Billing instead of purchasing again.' })
     }
     const params = new URLSearchParams({
-      'payment_method_types[0]': 'card', mode: 'subscription', customer: customerId,
+      'allowed_payment_method_types[0]': 'card', mode: 'subscription', customer: customerId,
       client_reference_id: member.account_id,
       'metadata[account_id]': member.account_id,
       'subscription_data[metadata][account_id]': member.account_id,
@@ -161,7 +190,7 @@ serve(async (req) => {
       'line_items[0][price_data][recurring][interval]': 'month',
       'line_items[0][quantity]': '1',
       success_url: attempt.snapshot.app_url + '/dashboard?checkout_success=true',
-      cancel_url: attempt.snapshot.app_url + '/settings',
+      cancel_url: attempt.snapshot.app_url + '/settings?tab=billing',
       expires_at: String(Math.floor(new Date(attempt.created_at).getTime() / 1000) + 23 * 60 * 60),
     })
     // One free trial per account. It starts by itself when setup is finished
@@ -177,7 +206,9 @@ serve(async (req) => {
       params.set('subscription_data[trial_settings][end_behavior][missing_payment_method]', 'cancel')
       params.set('payment_method_collection', attempt.trial_used === true ? 'always' : 'if_required')
     }
-    const session = await stripe('checkout/sessions', params, 'reviewsail-checkout-' + attempt.operation_id)
+    // Stripe repeats its first answer to a key, a refusal included. Raise the
+    // number when the request above changes, or a refused host stays refused.
+    const session = await stripe('checkout/sessions', params, 'reviewsail-checkout-v2-' + attempt.operation_id)
     if (typeof session.id !== 'string' || !session.id.startsWith('cs_')) throw new Error('Invalid checkout response')
     sessionIdentity(session, attempt)
     await record(attempt, customerId, session.id)

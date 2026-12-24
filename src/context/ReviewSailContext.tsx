@@ -53,6 +53,7 @@ export type Location = {
   preferredSendHour: number;
   recoveryEmail: string;
   whatsappPhone?: string;
+  createdAt?: string;
   photoPath?: string | null;
   photoUrl?: string;
   /** The channel manager the host said they use at setup; nothing connects to it yet. */
@@ -268,7 +269,7 @@ const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undef
 const COLUMNS = {
   accounts: 'subscription_status, stripe_customer_id, stripe_subscription_id, plan_name, current_period_end, cancel_at_period_end',
   locations:
-    'id, name, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready, guest_link_code, booking_sites, sender_approvals ( sender_name, property_name, state )',
+    'id, name, created_at, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready, guest_link_code, booking_sites, sender_approvals ( sender_name, property_name, state )',
   messageTemplates: 'location_id, type, template_text',
   customers: 'id, first_name, last_name, email, phone',
   orders: 'id, customer_id, location_id, checkout_date, checkin_date, expected_arrival, midstay_sent, midstay_sent_at, source, status',
@@ -410,6 +411,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
           publicHelpSlug: l.public_help_slug,
           guestLinkCode: l.guest_link_code ?? null,
           whatsappPhone: l.whatsapp_phone || '',
+          createdAt: l.created_at,
           photoPath: l.photo_path,
           photoUrl: propertyPhotoUrl(l.photo_path),
           channelManager: l.channel_manager ?? null,

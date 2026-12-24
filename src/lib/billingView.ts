@@ -1,5 +1,6 @@
 import { addDays, differenceInCalendarDays } from 'date-fns';
 import { localToday, stayDateInput } from './stayDates';
+import { propertyToday, safeTimezone } from './timezones';
 import type { Location, Order, SubscriptionStatus } from '../context/ReviewSailContext';
 
 /**
@@ -17,19 +18,30 @@ export type BillingView =
 /** How many reminder days before a trial ends without a card. */
 export const TRIAL_REMINDER_DAYS = 3;
 
-const dateOf = (iso: string | null): Date | null => {
-  if (!iso) return null;
-  const date = new Date(iso);
-  return Number.isFinite(date.getTime()) ? date : null;
+/**
+ * The calendar day of a moment at the property, as noon on that day here, so
+ * formatting and counting give the property's date wherever the host is.
+ */
+const dayOf = (when: Date | string | null, timezone?: string): Date | null => {
+  const date = when ? new Date(when) : null;
+  if (!date || !Number.isFinite(date.getTime())) return null;
+  const [year, month, day] = (timezone ? propertyToday(safeTimezone(timezone), date) : localToday(date)).slice(0, 10).split('-').map(Number);
+  return new Date(year, month - 1, day, 12);
 };
 
-export function billingView({ status, currentPeriodEnd, cancelAtPeriodEnd, now }: {
+/** Where billing days are counted: at the host's first property, as in the reminder email (claim_trial_reminder_v1). */
+export const billingTimezone = (locations: Pick<Location, 'timezone' | 'createdAt'>[]): string | undefined =>
+  [...locations].sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))[0]?.timezone;
+
+export function billingView({ status, currentPeriodEnd, cancelAtPeriodEnd, now, timezone }: {
   status: SubscriptionStatus;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   now: Date;
+  /** Where days are counted; the host's own calendar without it. */
+  timezone?: string;
 }): BillingView {
-  const end = dateOf(currentPeriodEnd);
+  const end = dayOf(currentPeriodEnd, timezone);
   switch (status) {
     case 'past_due':
       return { kind: 'past_due' };
@@ -37,8 +49,8 @@ export function billingView({ status, currentPeriodEnd, cancelAtPeriodEnd, now }
       return {
         kind: 'trial',
         endsOn: end,
-        // Calendar days on the host's own calendar: "ends today", not "0.4 days".
-        daysLeft: end ? Math.max(0, differenceInCalendarDays(end, now)) : null,
+        // Calendar days: "ends today", not "0.4 days".
+        daysLeft: end ? Math.max(0, differenceInCalendarDays(end, dayOf(now, timezone)!)) : null,
         cancelled: cancelAtPeriodEnd,
       };
     case 'active':
@@ -62,10 +74,6 @@ export const trialEndingSoon = (view: BillingView, cardOnFile: boolean | null): 
 /** "today", "tomorrow" or "in 3 days". */
 export const whenDaysLeft = (daysLeft: number): string =>
   daysLeft <= 0 ? 'today' : daysLeft === 1 ? 'tomorrow' : `in ${daysLeft} days`;
-
-/** "last day", "1 day left" or "14 days left". */
-export const trialDaysWords = (daysLeft: number): string =>
-  daysLeft <= 0 ? 'last day' : daysLeft === 1 ? '1 day left' : `${daysLeft} days left`;
 
 export type StayCount = { count: number; properties: string[] };
 

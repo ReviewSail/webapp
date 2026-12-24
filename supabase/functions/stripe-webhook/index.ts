@@ -85,6 +85,9 @@ const mapStatus = (status: string): string => {
   if (['incomplete', 'incomplete_expired', 'paused'].includes(status)) return 'inactive'
   throw new Error('Unrecognized Stripe subscription status')
 }
+// Plans made under Stripe's newer rules ("flexible") get an end date when the
+// host cancels; older ones get the yes or no.
+const cancelled = (subscription: any): boolean => !!subscription.cancel_at_period_end || subscription.cancel_at != null
 const periodEndOf = (subscription: any): string | null => {
   const ends = subscription.current_period_end != null
     ? [subscription.current_period_end]
@@ -196,7 +199,7 @@ serve(async (req) => {
         p_event_id: event.id, p_event_type: event.type, p_account_id: account.id,
         p_customer_id: customerId, p_subscription_id: subscriptionId,
         p_expected_revision: account.billing_revision, p_status: mapStatus(current.status),
-        p_period_end: periodEndOf(current), p_cancel_at_period_end: !!current.cancel_at_period_end,
+        p_period_end: periodEndOf(current), p_cancel_at_period_end: cancelled(current),
         p_allow_replacement: allowReplacement,
       })
       if (applyError) throw new Error('Billing transaction failed')

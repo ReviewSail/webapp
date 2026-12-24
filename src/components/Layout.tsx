@@ -12,6 +12,7 @@ import { isAdmin } from '../lib/roles';
 import { cn } from '../lib/utils';
 import { clearSetupReady, deferSetup, isFirstSetup, propertyLabel, saveSetupSoFar, setupDeferred, useSetupReady } from '../lib/setupFocus';
 import { PropertyClock } from './PropertyClock';
+import { PlanBar } from './PlanBar';
 import { AccountClosingBanner, StaffClosingNotice } from './AccountClosing';
 import { useAccountDeletion } from '../lib/accountDeletion';
 
@@ -154,6 +155,7 @@ export function Layout() {
           {accountMenu}
         </header>
         {signOutAlert}
+        {!closing && <PlanBar />}
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-4 md:p-8"><div className="mx-auto max-w-6xl">{page}</div></main>
       </div>
     </div>

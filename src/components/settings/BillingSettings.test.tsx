@@ -60,19 +60,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const heading = () => screen.getByRole('heading', { level: 2 });
+const heading = () => screen.getAllByRole('heading', { level: 2 })[0];
 const page = () => document.body.textContent ?? '';
+/** The price beside the plan, as "when: what". */
+const price = () => screen.getAllByRole('term').map(term => `${term.textContent}: ${term.nextElementSibling?.textContent}`);
 
 describe('Billing before a plan', () => {
   it('leads with the outcome, the benefits, the price once and one way to start: the free trial', async () => {
     render(<BillingSettings />);
     expect(heading()).toHaveTextContent('More Google reviews, without messaging every guest yourself');
     expect(screen.getAllByRole('listitem')).toHaveLength(4);
-    expect(screen.getByText('Your co-host and cleaners get their own sign-in')).toBeInTheDocument();
-    expect(screen.getByText('$15 a month after the trial')).toBeInTheDocument();
+    expect(screen.getByText('Co-hosts and cleaners get their own sign-in.')).toBeInTheDocument();
+    expect(price()).toEqual(['First 14 days: $0', 'After that: $15 a month']);
     expect(page().match(/\$15/g)).toHaveLength(1);
     expect(page()).not.toMatch(/Premium Pro/);
-    expect(screen.getByText('No card needed · Cancel anytime')).toBeInTheDocument();
+    expect(screen.getByText('No card needed. Cancel anytime.')).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Start your 14-day free trial' }));
@@ -129,12 +131,11 @@ describe('Billing during the free trial', () => {
   it('counts the days left and asks for a card, saying what stops without one', async () => {
     mock.state.cardOnFile = false;
     render(<BillingSettings />);
-    expect(heading()).toHaveTextContent('Free trial · 9 days left');
-    expect(screen.getByText('Ends Dec 25, 2026.')).toBeInTheDocument();
-    expect(screen.getByText('Add a card to keep messages going.')).toBeInTheDocument();
-    expect(page()).toContain('Without one, your plan stops on Dec 25 and guests stop getting check-ins and “How was your stay?” messages.');
-    expect(page()).toContain('2 stays at Gransäng check out after that.');
-    expect(screen.getByText('$15 a month from Dec 25 · Cancel anytime')).toBeInTheDocument();
+    expect(heading()).toHaveTextContent('9 days left of your free trial');
+    expect(screen.getByText('Ends Friday, December 25')).toBeInTheDocument();
+    expect(page()).toContain('Add a card so your guests keep getting their messages. Without one, they stop on Dec 25. 2 stays at Gransäng check out after that.');
+    expect(price()).toEqual(['Today: $0', 'From Dec 25: $15 a month']);
+    expect(screen.getByText('You pay nothing today. Cancel anytime.')).toBeInTheDocument();
     expect(page()).not.toMatch(/Renews|Active/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add a card' }));
@@ -145,7 +146,6 @@ describe('Billing during the free trial', () => {
   it('takes the card at checkout while the trial has nothing at Stripe', async () => {
     Object.assign(mock.state, { hasStripePlan: false, cardOnFile: false });
     render(<BillingSettings />);
-    expect(heading()).toHaveTextContent('Free trial · 9 days left');
     fireEvent.click(screen.getByRole('button', { name: 'Add a card' }));
     await waitFor(() => expect(mock.subscribe).toHaveBeenCalledOnce());
     expect(mock.openBillingPortal).not.toHaveBeenCalled();
@@ -157,28 +157,32 @@ describe('Billing during the free trial', () => {
     expect(screen.getByRole('button', { name: 'Add a card' })).toBeInTheDocument();
   });
 
-  it('turns to a reminder in the last 3 days', () => {
-    mock.state.currentPeriodEnd = at(12, 18);
-    render(<BillingSettings />);
-    expect(heading()).toHaveTextContent('Free trial · 2 days left');
-    expect(screen.getByText('Your trial ends in 2 days.')).toBeInTheDocument();
-    expect(page()).toContain('Add a card so guests keep getting their messages. 3 stays at Gransäng check out after Dec 18.');
-  });
-
   it('says so on the last day', () => {
     mock.state.currentPeriodEnd = at(12, 16);
     mock.state.orders = [stay('one', '2026-12-17')];
     render(<BillingSettings />);
-    expect(heading()).toHaveTextContent('Free trial · last day');
-    expect(screen.getByText('Your trial ends today.')).toBeInTheDocument();
-    expect(page()).toContain('1 stay at Gransäng checks out after Dec 16.');
+    expect(heading()).toHaveTextContent('Last day of your free trial');
+    expect(page()).toContain('Without one, they stop today. 1 stay at Gransäng checks out after that.');
+    // Stripe gives whole days, so a card added now is first charged tomorrow.
+    expect(price()).toEqual(['Today: $0', 'From tomorrow: $15 a month']);
+    cleanup();
+    Object.assign(mock.state, { cardOnFile: true });
+    render(<BillingSettings />);
+    expect(price()).toEqual(['From today: $15 a month']);
+  });
+
+  it('gives the end on the property’s calendar, like the reminder email', () => {
+    Object.assign(mock.state, { currentPeriodEnd: '2026-12-26T23:15:00Z', locations: [{ id: 'g', name: 'Gransäng', onboardingComplete: true, timezone: 'Europe/Stockholm' }] });
+    render(<BillingSettings />);
+    expect(screen.getByText('Ends Sunday, December 27')).toBeInTheDocument();
   });
 
   it('goes quiet once a card is saved', async () => {
     mock.state.cardOnFile = true;
     render(<BillingSettings />);
-    expect(heading()).toHaveTextContent('Free trial · 9 days left');
-    expect(screen.getByText('Your card is saved. Your plan carries on at $15 a month from Dec 25.')).toBeInTheDocument();
+    expect(heading()).toHaveTextContent('9 days left of your free trial');
+    expect(screen.getByText('Your card is saved. Your plan carries on by itself on Dec 25.')).toBeInTheDocument();
+    expect(price()).toEqual(['Today: $0', 'From Dec 25: $15 a month']);
     expect(screen.queryByRole('button', { name: 'Add a card' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Manage billing' }));
     await waitFor(() => expect(mock.openBillingPortal).toHaveBeenCalledWith(undefined));
@@ -200,7 +204,7 @@ describe('Billing on the paid plan', () => {
     mock.state.currentPeriodEnd = at(1, 25, 2027);
     render(<BillingSettings />);
     expect(heading()).toHaveTextContent('Your plan is active');
-    expect(screen.getByText('$15 a month for every property and your team · Next payment Jan 25, 2027.')).toBeInTheDocument();
+    expect(price()).toEqual(['Next payment: Jan 25, 2027', 'Your plan: $15 a month']);
     expect(screen.getByText('Change your card, get invoices, or cancel.')).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toHaveLength(1);
     mock.openBillingPortal.mockResolvedValue({ success: false, error: 'no_customer' });
@@ -215,6 +219,7 @@ describe('Billing on the paid plan', () => {
     render(<BillingSettings />);
     expect(heading()).toHaveTextContent('Your plan ends Jan 25, 2027');
     expect(screen.getByText('Messages keep going until then. After that, guests stop getting them.')).toBeInTheDocument();
+    expect(price()).toEqual(['After Jan 25, 2027: $0']);
     expect(screen.getByRole('button', { name: 'Keep my plan' })).toBeInTheDocument();
   });
 
@@ -224,7 +229,8 @@ describe('Billing on the paid plan', () => {
     render(<BillingSettings />);
     expect(heading()).toHaveTextContent('Your plan ended Dec 1');
     expect(screen.getByText('Sending is paused. 3 upcoming stays at Gransäng won’t get their messages.')).toBeInTheDocument();
-    expect(screen.getByText('Charged today · Cancel anytime')).toBeInTheDocument();
+    expect(price()).toEqual(['Today: $15', 'After that: $15 a month']);
+    expect(screen.getByText('Cancel anytime.')).toBeInTheDocument();
     expect(page()).not.toMatch(/free trial/i);
     fireEvent.click(screen.getByRole('button', { name: 'Restart for $15 a month' }));
     await waitFor(() => expect(mock.subscribe).toHaveBeenCalledOnce());
@@ -246,7 +252,7 @@ describe('Billing on the paid plan', () => {
     mock.state.subscriptionStatus = 'past_due';
     render(<BillingSettings />);
     expect(heading()).toHaveTextContent('Payment failed');
-    expect(screen.getByText('Update your card to keep messages going. Stripe will try again in the meantime.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing goes to guests until it’s fixed. Update your card to start again.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Update card' }));
     await waitFor(() => expect(mock.openBillingPortal).toHaveBeenCalledOnce());
     expect(mock.subscribe).not.toHaveBeenCalled();

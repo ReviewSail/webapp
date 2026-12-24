@@ -37,10 +37,10 @@ const table = (style: string, rows: string) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;${style}">${rows}</table>`;
 
 /**
- * Looks like the Overview: a picture, the deep blue panel and one white button.
- * The picture is the host's own property, or the cottage by the lake, which has
- * our name in its sky. Everything it says is text, so it still works in a mail
- * app that blocks pictures.
+ * The host's own property with the message its guests get on top, as on the
+ * Overview, then one thing to do. Without a saved picture it is the cottage by
+ * the lake. Everything it says is text, so it still works in a mail app that
+ * blocks pictures: the picture is then plain blue.
  */
 export function composeTrialReminder({ endsOn, property, appUrl, photoUrl }: { endsOn?: string; property?: string; appUrl: string; photoUrl?: string }):
   { subject: string; text: string; html: string } | null {
@@ -48,48 +48,41 @@ export function composeTrialReminder({ endsOn, property, appUrl, photoUrl }: { e
   if (!day) return null;
   const billingUrl = `${appUrl}/settings?tab=billing`;
   const subject = `Your free trial ends on ${day.weekday} ${day.date}`;
-  const lead = `Add a card and ReviewSail keeps writing to your guests${property ? ` at ${property}` : ''}.`;
-  const choices = [
-    // Must match the price on the marketing site and at checkout.
-    { title: 'With a card', words: 'It’s $15 a month after the trial, for all your properties. Cancel anytime.' },
-    { title: 'Without a card', words: `Messages to guests stop on ${day.date}. Your account and bookings stay.` },
-  ];
-  const unbroken = day.date.replace(' ', '&nbsp;');
+  const lead = `Add a card and your guests${property ? ` at ${property}` : ''} keep getting their messages.`;
+  // Must match the price on the marketing site and at checkout.
+  const price = '$15 a month after the trial, for all your properties. Cancel anytime.';
+  const without = `Without a card, messages to guests stop on ${day.date}. Your account and bookings stay.`;
   const footer = ['This is the only email we send about your trial ending.', 'Questions? Email hello@reviewsail.com.'];
+  const unbroken = day.date.replace(' ', '&nbsp;');
 
-  const picture = (src: string, alt: string, corners: string) =>
-    `<img src="${escapeHtml(src)}" width="560" alt="${alt}" style="display:block;width:100%;height:auto;border:0;border-radius:${corners}">`;
-  const top = photoUrl
-    ? `<tr><td style="padding:18px 32px;font-size:20px;font-weight:700;line-height:24px;color:#ffffff">`
-      + `<img src="${escapeHtml(appUrl)}/email/logo.png" width="131" height="24" alt="ReviewSail" style="display:block;border:0"></td></tr>`
-      + `<tr><td style="padding:0">${picture(photoUrl, '', '0')}</td></tr>`
-    : `<tr><td style="padding:0;font-size:22px;font-weight:700;line-height:1.3;color:#ffffff">`
-      + `${picture(`${appUrl}/email/lake-house.jpg`, 'ReviewSail', '20px 20px 0 0')}</td></tr>`;
-
-  // Side by side where there is room, one above the other on a phone.
-  const choice = ({ title, words }: { title: string; words: string }) =>
-    `<div class="choice" style="display:inline-block;width:100%;max-width:248px;vertical-align:top">`
-    + `<p style="margin:0;padding:0 16px 22px 0;font-size:15px;line-height:1.5;color:#4a5a70">`
-    + `<strong style="display:block;margin:0 0 4px;font-size:16px;color:#0b1f3a">${title}</strong>${words.replace(day.date, unbroken)}</p></div>`;
+  const picture = escapeHtml(photoUrl || `${appUrl}/email/lake-house.jpg`).replace(/'/g, '%27');
+  // The words are the sender's own (inviteSubject in process-reviews).
+  const message = table('background-color:#f6f8fb;border-radius:18px', '<tr>'
+    + `<td width="38" style="padding:13px 0 13px 14px"><img src="${escapeHtml(appUrl)}/email/message.png" width="38" height="38" alt="" style="display:block;border:0"></td>`
+    + `<td style="padding:13px 16px 13px 12px;font-size:15px;line-height:1.35;color:#0b1f3a">`
+    + `<strong>${escapeHtml(property || 'Your property')}</strong> <span style="color:#5b6b80;font-size:13px">&nbsp;Checkout day</span><br>How was your stay?</td></tr>`);
 
   return {
     subject,
-    text: [subject, lead, `Add a card: ${billingUrl}`, ...choices.map(({ title, words }) => `${title}\n${words}`), footer.join('\n')].join('\n\n'),
+    text: [subject, lead, `Add a card: ${billingUrl}`, price, without, footer.join('\n')].join('\n\n'),
     html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`
       + `<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><title>${subject}</title>`
-      + `<style>@media (max-width:520px){.choice{max-width:100%!important}}</style></head>`
+      + `<style>@media (max-width:520px){.picture{height:300px!important}.words{padding:28px 22px 24px!important}.rest{padding:20px 22px 26px!important}.title{font-size:27px!important}.press{display:block!important;text-align:center}}</style></head>`
       + `<body style="margin:0;padding:0;background-color:#e9eff6">`
-      + table(`background-color:#e9eff6;${FONT}`, `<tr><td align="center" style="padding:24px 12px 32px">`
+      + table(`background-color:#e9eff6;${FONT}`, `<tr><td align="center" style="padding:28px 12px 36px">`
         + `<div style="max-width:560px;margin:0 auto;text-align:left">`
-        + table('background-color:#00306b;border-radius:20px;overflow:hidden',
-          top
-          + `<tr><td style="padding:${photoUrl ? 28 : 20}px 32px 36px;color:#ffffff">`
-          + `<h1 style="margin:0;font-size:30px;line-height:1.18;letter-spacing:-0.6px;font-weight:700;color:#ffffff">Your free trial ends on ${day.weekday}&nbsp;${unbroken}</h1>`
-          + `<p style="margin:12px 0 24px;font-size:17px;line-height:1.5;color:#d5e6f5">${escapeHtml(lead)}</p>`
-          + `<a href="${escapeHtml(billingUrl)}" style="display:inline-block;background-color:#ffffff;color:#00306b;text-decoration:none;font-size:16px;font-weight:700;line-height:20px;padding:15px 28px;border-radius:12px">Add a card</a>`
-          + `</td></tr>`
-          + `<tr><td style="padding:28px 32px 6px;background-color:#ffffff;border-radius:0 0 20px 20px;font-size:0">${choices.map(choice).join('')}</td></tr>`)
-        + `<p style="margin:20px 32px 0;font-size:13px;line-height:1.6;color:#5b6b80">${footer.join('<br>')}</p>`
+        + `<p style="margin:0 0 18px 4px;font-size:20px;font-weight:700;line-height:24px;color:#00306b">`
+        + `<img src="${escapeHtml(appUrl)}/email/logo.png" width="131" height="24" alt="ReviewSail" style="display:block;border:0"></p>`
+        + table('background-color:#ffffff;border-radius:20px;overflow:hidden',
+          `<tr><td class="picture" height="360" valign="bottom" bgcolor="#00306b" style="height:360px;padding:14px;vertical-align:bottom;border-radius:20px 20px 0 0;`
+          + `background-color:#00306b;background-image:url('${picture}');background-position:${photoUrl ? 'center' : 'right'};background-size:cover;background-repeat:no-repeat">${message}</td></tr>`
+          + `<tr><td class="words" style="padding:34px 36px 30px">`
+          + `<h1 class="title" style="margin:0;font-size:32px;line-height:1.16;letter-spacing:-0.8px;font-weight:700;color:#00306b">Your free trial ends on ${day.weekday}&nbsp;${unbroken}</h1>`
+          + `<p style="margin:14px 0 26px;font-size:17px;line-height:1.5;color:#33445c">${escapeHtml(lead)}</p>`
+          + `<a class="press" href="${escapeHtml(billingUrl)}" style="display:inline-block;background-color:#0071c2;color:#ffffff;text-decoration:none;font-size:17px;font-weight:700;line-height:22px;padding:15px 34px;border-radius:12px">Add a card</a>`
+          + `<p style="margin:14px 0 0;font-size:14px;line-height:1.5;color:#5b6b80">${price}</p></td></tr>`
+          + `<tr><td class="rest" style="padding:20px 36px 28px;border-top:1px solid #e1e8f0;border-radius:0 0 20px 20px;font-size:15px;line-height:1.55;color:#33445c">${without.replace(day.date, unbroken)}</td></tr>`)
+        + `<p style="margin:20px 4px 0;font-size:13px;line-height:1.6;color:#5b6b80">${footer.join('<br>')}</p>`
         + `</div></td></tr>`)
       + `</body></html>`,
   };

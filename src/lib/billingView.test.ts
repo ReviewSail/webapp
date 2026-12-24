@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  billingView, staysAfter, staysWords, trialEndingSoon, upcomingStays, upcomingStaysWords, trialDaysWords, whenDaysLeft,
+  billingTimezone, billingView, staysAfter, staysWords, trialEndingSoon, upcomingStays, upcomingStaysWords, whenDaysLeft,
 } from './billingView';
 import type { Order } from '../context/ReviewSailContext';
 
@@ -33,6 +33,26 @@ describe('billingView', () => {
   });
 });
 
+describe('where the days are counted', () => {
+  // A quarter past midnight in Stockholm is still the evening before in New York.
+  const end = '2026-12-26T23:15:00Z';
+  const days = (timezone: string) => {
+    const seen = billingView({ status: 'trialing', currentPeriodEnd: end, cancelAtPeriodEnd: false, now: new Date('2026-12-24T01:00:00Z'), timezone });
+    return seen.kind === 'trial' && [seen.endsOn?.getMonth(), seen.endsOn?.getDate(), seen.daysLeft];
+  };
+  it('uses the property’s own calendar, as the reminder email does', () => {
+    expect(days('Europe/Stockholm')).toEqual([11, 27, 3]);
+    expect(days('America/New_York')).toEqual([11, 26, 3]);
+  });
+  it('takes the first property the host added, and copes with an unknown time zone', () => {
+    expect(billingTimezone([
+      { timezone: 'UTC', createdAt: '2026-12-20T00:00:00Z' }, { timezone: 'Europe/Stockholm', createdAt: '2026-12-01T00:00:00Z' },
+    ])).toBe('Europe/Stockholm');
+    expect(billingTimezone([])).toBeUndefined();
+    expect(days('Mars/Base')).toEqual([11, 26, 2]);
+  });
+});
+
 describe('trialEndingSoon', () => {
   const lastDays = view('trialing', at(19));
   it('reminds in the last 3 days unless a card is saved', () => {
@@ -47,7 +67,6 @@ describe('trialEndingSoon', () => {
   });
   it('words the days left', () => {
     expect([0, 1, 2].map(whenDaysLeft)).toEqual(['today', 'tomorrow', 'in 2 days']);
-    expect([0, 1, 2].map(trialDaysWords)).toEqual(['last day', '1 day left', '2 days left']);
   });
 });
 
