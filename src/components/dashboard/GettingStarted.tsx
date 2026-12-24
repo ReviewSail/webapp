@@ -104,7 +104,7 @@ function GuestMessages({ location, tested }: { location: Location; tested: boole
 
 const LATER: Record<'google' | 'maps' | 'photo' | 'test' | 'booking', { icon: LucideIcon; why: string; href?: string }> = {
   google: { icon: Star, why: 'Guests get a button to review you on Google.', href: '/settings?tab=locations' },
-  maps: { icon: MapPin, why: 'See if your place can be listed, and where.', href: '/settings?tab=locations#maps' },
+  maps: { icon: MapPin, why: 'So guests also find you outside the booking sites.', href: '/settings?tab=locations#maps' },
   photo: { icon: Camera, why: 'Guests see it on their page and in their emails.', href: '/settings?tab=locations' },
   test: { icon: MailOpen, why: 'We email you the message guests get after checkout.' },
   booking: { icon: MailCheck, why: 'Approve ours there, or it may hold them back.' },
@@ -144,10 +144,10 @@ function LaterRow({ item }: { item: GettingStartedItem }) {
   const [saving, setSaving] = useState(false);
   const [showHow, setShowHow] = useState(false);
   const { icon: Icon, why, href } = LATER[item.key as keyof typeof LATER];
-  const markBookingReady = async () => {
+  const tickOff = async (done: { bookingComReady: true } | { mapsDone: true }) => {
     if (!activeLocationId || saving) return;
     setSaving(true);
-    try { await updateLocationSettings(activeLocationId, { bookingComReady: true }); }
+    try { await updateLocationSettings(activeLocationId, done); }
     catch { toast.error('We couldn’t save that. Try again.'); }
     finally { setSaving(false); }
   };
@@ -163,14 +163,19 @@ function LaterRow({ item }: { item: GettingStartedItem }) {
   const small = 'inline-flex min-h-9 items-center text-[15px] font-semibold text-brand-700 hover:underline disabled:opacity-50 pointer-coarse:min-h-11';
   return (
     <li>
-      {href ? <Link to={href} className={row}>{words}</Link>
+      {href ? <Link to={href} className={cn(row, item.key === 'maps' && 'pb-1')}>{words}</Link>
         : item.key === 'test' ? <button type="button" onClick={test.sendTest} disabled={test.busy} className={row}>{words}</button>
         : <button type="button" aria-expanded={showHow} onClick={() => setShowHow(open => !open)} className={row}>{words}</button>}
+      {/* Nothing here can see the maps, so the host says when they are done. */}
+      {item.key === 'maps' && <div className="flex flex-wrap gap-x-5 pb-3 pl-10">
+        <button type="button" onClick={() => tickOff({ mapsDone: true })} disabled={saving} className={small}>I’ve done this</button>
+        <button type="button" onClick={() => tickOff({ mapsDone: true })} disabled={saving} className={small}>Not for me</button>
+      </div>}
       {item.key === 'booking' && showHow && <div className="pb-4 pl-10 text-[15px] leading-normal text-ink-muted">
         <p>In your Booking.com extranet’s messaging settings, approve emails from reviewsail.com and links to app.reviewsail.com. Otherwise Booking.com may hold the messages back.</p>
         <div className="mt-2 flex flex-wrap gap-x-5">
-          <button type="button" onClick={markBookingReady} disabled={saving} className={small}>I’ve done this</button>
-          <button type="button" onClick={markBookingReady} disabled={saving} className={small}>I don’t use Booking.com</button>
+          <button type="button" onClick={() => tickOff({ bookingComReady: true })} disabled={saving} className={small}>I’ve done this</button>
+          <button type="button" onClick={() => tickOff({ bookingComReady: true })} disabled={saving} className={small}>I don’t use Booking.com</button>
         </div>
       </div>}
     </li>

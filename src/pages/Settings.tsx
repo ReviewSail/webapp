@@ -63,7 +63,6 @@ function savedForm(loc: Location) {
     recoveryEmail: loc.recoveryEmail ?? '',
     whatsappPhone: loc.whatsappPhone ?? '',
     sites: bookingSitesKey(loc.bookingSites),
-    mapsDone: loc.mapsDone ?? false,
   };
 }
 
@@ -140,7 +139,6 @@ export default function SettingsPage() {
   const [recoveryEmail, setRecoveryEmail] = useState(activeLoc?.recoveryEmail ?? '');
   const [whatsappPhone, setWhatsappPhone] = useState(activeLoc?.whatsappPhone ?? '');
   const [sites, setSites] = useState<BookingSite[] | null>(activeLoc?.bookingSites ?? null);
-  const [mapsDone, setMapsDone] = useState(activeLoc?.mapsDone ?? false);
 
   // Assessed live so the manager sees where guests will land before saving.
   const googleAssessment = useMemo(() => assessGoogleReviewUrl(googleUrl), [googleUrl]);
@@ -165,7 +163,6 @@ export default function SettingsPage() {
       setRecoveryEmail(saved.recoveryEmail);
       setWhatsappPhone(saved.whatsappPhone);
       setSites(activeLoc.bookingSites ?? null);
-      setMapsDone(saved.mapsDone);
     }
   }, [activeLoc]);
   // Another property's messages start closed.
@@ -173,7 +170,7 @@ export default function SettingsPage() {
 
   const form: ReturnType<typeof savedForm> = {
     googleUrl, sendHour, timezone, enableEmail, enableSms, senderName, midstayEnabled,
-    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone, sites: bookingSitesKey(sites), mapsDone,
+    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone, sites: bookingSitesKey(sites),
   };
   const saved = activeLoc ? savedForm(activeLoc) : null;
   const unsaved = !!saved && (Object.keys(saved) as (keyof typeof saved)[]).some(k => saved[k] !== form[k]);
@@ -323,7 +320,6 @@ export default function SettingsPage() {
         recoveryEmail,
         whatsappPhone: normalizedWhatsApp || '',
         bookingSites: sites,
-        mapsDone,
       });
       toast.success('Settings saved.');
     } catch (err: any) {
@@ -498,7 +494,7 @@ export default function SettingsPage() {
                 <BookingSitesField sites={sites} onChange={setSites} />
               </SettingsGroup>
               <SettingsGroup title="Get found on maps" note="Where guests can find you besides the booking sites." scrollHere={hash === '#maps'}>
-                <MapListingsField onGoogle={!!googleUrl.trim() && googleAssessment.kind !== 'invalid'} done={mapsDone} onDoneChange={setMapsDone} timezone={timezone} name={activeLoc?.name ?? ''} />
+                <MapListingsField onGoogle={!!googleUrl.trim() && googleAssessment.kind !== 'invalid'} timezone={timezone} name={activeLoc?.name ?? ''} />
               </SettingsGroup>
               <SettingsGroup title="During the stay" note="A short check-in while guests are there, so a problem reaches you before it reaches a review.">
                 <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}
