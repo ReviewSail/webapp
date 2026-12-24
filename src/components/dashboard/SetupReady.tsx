@@ -4,6 +4,7 @@ import type { Location, SubscriptionStatus } from '../../context/ReviewSailConte
 import { onlyAirbnb, takesSite } from '../../lib/bookingSites';
 import { hasPlan } from '../../lib/plan';
 import { clearSetupReady } from '../../lib/setupFocus';
+import { buttonClass } from '../ui/Button';
 
 /** Shown once, right after setup: what happens now, one next step, and what can wait. */
 export function SetupReady({ location, status, hadPlan, confirmingPlan }: {
@@ -37,7 +38,7 @@ export function SetupReady({ location, status, hadPlan, confirmingPlan }: {
         </h1>
         <p role="status" className="mt-3 text-lg leading-normal text-[#d5e6f5]">{words}</p>
         <Link to="/import" onClick={clearSetupReady}
-          className="mt-6 inline-flex h-[52px] items-center rounded-[10px] bg-white px-6 text-[17px] font-bold text-[#00306b] transition-colors hover:bg-[#d5e6f5] focus-visible:ring-offset-[#00306b] max-sm:w-full max-sm:justify-center">
+          className={buttonClass({ variant: 'onNavy', size: 'lg', className: 'mt-6 max-sm:w-full' })}>
           Add my first booking
         </Link>
       </section>

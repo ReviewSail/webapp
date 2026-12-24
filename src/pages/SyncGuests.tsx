@@ -36,6 +36,7 @@ import { phoneExample } from '../lib/phoneExample';
 import { propertyToday } from '../lib/timezones';
 import { AIRBNB_KEPT, isAirbnbStay, looksLikeAirbnb } from '../lib/airbnb';
 import { takesSite, type BookingSite } from '../lib/bookingSites';
+import { Button } from '../components/ui/Button';
 
 /**
  * How the guest booked decides what the host can do, so the page asks that
@@ -316,10 +317,9 @@ export default function SyncGuests() {
             : isAirbnbStay(formData.source) && <p className="mt-1 text-xs text-ink-muted">{AIRBNB_KEPT}</p>}
         </div>
 
-        <button
+        <Button size="lg" block
           type="submit"
           disabled={loading || !activeLocationId}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           {loading ? (
             <>
@@ -332,7 +332,7 @@ export default function SyncGuests() {
               Add guest
             </>
           )}
-        </button>
+        </Button>
       </form>
     </div>
   );
@@ -404,22 +404,20 @@ export default function SyncGuests() {
             <p className="text-sm text-ink-muted">{upload.intro}</p>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
               <CsvImportWizard actions={<>
-                <button
+                <Button variant="secondary" size="sm"
                   type="button"
                   onClick={() => { setOpenSection(takesSite(sites, 'booking_com') ? 'booking' : 'expedia'); setIsGuideOpen(true); }}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 transition-colors pointer-coarse:min-h-11"
                 >
                   <BookOpen size={15} />
                   How to download your list
-                </button>
-                <button
+                </Button>
+                <Button variant="secondary" size="sm"
                   type="button"
                   onClick={handleDownloadTemplate}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-ink border border-line rounded-lg hover:bg-canvas transition-colors pointer-coarse:min-h-11"
                 >
                   <Download size={15} />
                   Download template
-                </button>
+                </Button>
               </>} />
               {manualForm}
             </div>
@@ -588,12 +586,11 @@ export default function SyncGuests() {
             </div>
 
             <div className="border-t border-line px-6 py-4 flex justify-end">
-              <button
+              <Button
                 onClick={() => setIsGuideOpen(false)}
-                className="px-4 py-2 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 transition-colors"
               >
                 Got it
-              </button>
+              </Button>
             </div>
           </div>
         </div>

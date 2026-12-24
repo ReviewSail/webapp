@@ -15,6 +15,7 @@ import {
   CHECKIN_WORDING, checkinText, composeText, fillCheckin, isStandardText, MAX_SEGMENTS, ownCheckinWording, REVIEWSAIL_SENDER,
   sayWhichProperty, standardText, textSender,
 } from '../../../supabase/functions/process-reviews/textRules';
+import { Button } from '../ui/Button';
 
 /**
  * Settings → Messages: what a guest gets, in the order they get it, shown filled
@@ -344,11 +345,11 @@ function Channel({ label, icon, editLabel, meter, locationName, open, onOpen, ed
           <span className="truncate">{label}</span>
         </span>
         {!open && (
-          <button type="button" onClick={onOpen} aria-label={editLabel}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-ink-muted hover:border-brand-500 hover:text-brand-700 pointer-coarse:min-h-11">
-            <Pencil className="h-3 w-3" aria-hidden="true" />
+          <Button variant="secondary" size="sm" type="button" onClick={onOpen} aria-label={editLabel}
+            >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             Edit
-          </button>
+          </Button>
         )}
       </div>
       {children}
@@ -483,14 +484,14 @@ function Editor({ name, value, setValue, tokens, linkName, meter, locationName, 
         {notes && <p className="text-[11px] text-ink-faint">{notes}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button type="button" onClick={onSave} disabled={saving}
-          className="bg-brand-600 text-white text-sm font-semibold py-2 px-4 rounded-xl hover:bg-brand-700 transition-colors disabled:opacity-60 pointer-coarse:min-h-11">
+        <Button type="button" onClick={onSave} disabled={saving}
+          >
           {saving ? 'Saving…' : 'Save'}
-        </button>
-        <button type="button" onClick={onCancel}
-          className="bg-card text-ink text-sm font-semibold py-2 px-4 rounded-xl border border-line hover:bg-canvas transition-colors pointer-coarse:min-h-11">
+        </Button>
+        <Button variant="secondary" type="button" onClick={onCancel}
+          >
           Cancel
-        </button>
+        </Button>
         {value !== standard && (
           <button type="button" onClick={() => { setValue(standard); field.current?.focus(); }}
             className="ml-auto text-xs font-medium text-brand-700 hover:underline pointer-coarse:min-h-11">

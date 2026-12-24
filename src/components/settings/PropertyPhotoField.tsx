@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { useReviewSail } from '../../context/ReviewSailContext';
+import { buttonClass } from '../ui/Button';
 
 type Props = { property: { id: string; name: string; photoUrl?: string } };
 
@@ -36,8 +37,8 @@ export function PropertyPhotoField({ property }: Props) {
           className="mb-2 aspect-[3/2] w-full max-w-sm rounded-xl border border-line object-cover" />
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line bg-canvas px-4 text-sm font-semibold text-ink focus-within:ring-2 focus-within:ring-brand-500 hover:border-brand-500">
-          <ImagePlus className="h-4 w-4 text-brand-600" aria-hidden="true" />
+        <label className={buttonClass({ variant: 'secondary', className: 'cursor-pointer focus-within:ring-2 focus-within:ring-brand-500' })}>
+          <ImagePlus className="h-4 w-4" aria-hidden="true" />
           {busy ? 'Saving photo…' : property.photoUrl ? 'Change photo' : 'Add a photo'}
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
             disabled={busy} onChange={choose} />

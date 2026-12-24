@@ -309,8 +309,6 @@ function PropertySetup({ location }: { location: Location }) {
   }, [returnedPaid]);
   const labelClass = 'mb-1.5 block text-sm font-semibold text-ink';
   const inputClass = 'h-12 w-full rounded-[10px] border border-brand-200 bg-card px-3.5 text-base text-ink placeholder:text-ink-muted aria-[invalid=true]:border-critical';
-  const primaryClass = 'h-12 rounded-[10px] bg-[hsl(206_100%_31%)] px-[22px] text-base font-semibold hover:bg-[hsl(216_100%_29%)]';
-  const quietClass = 'h-12 rounded-[10px] px-3.5 text-base font-semibold text-brand-700 hover:text-brand-800';
   // Nobody to message: no promises about messages, and no trial to pay for them.
   const airbnbOnly = onlyAirbnb(sites);
   const google = hasLink(googleUrl);
@@ -329,7 +327,7 @@ function PropertySetup({ location }: { location: Location }) {
   const alertClass = 'rounded-lg bg-critical-soft p-3 text-sm text-critical';
   const problemId = (field: Field) => problems[field] ? `setup-error-${field}` : undefined;
   const problemNote = (field: Field) => problems[field] ? <p id={problemId(field)} role="alert" className={cn(alertClass, 'mt-1.5')}>{problems[field]}</p> : null;
-  const back = step > 1 && <Button type="button" variant="ghost" className={quietClass} onClick={() => moveTo(step - 1)}>Back</Button>;
+  const back = step > 1 && <Button type="button" variant="ghost" size="lg" onClick={() => moveTo(step - 1)}>Back</Button>;
   return (
     <section className="setup flex-1 bg-canvas" aria-label="Property setup">
       {/* noValidate: the messages beside the fields say more than the browser's own. */}
@@ -405,18 +403,18 @@ function PropertySetup({ location }: { location: Location }) {
           action={step !== 1 ? undefined : <div aria-live="polite" className="text-center text-[15px] text-ink">
             {test === 'sent' ? <p className="max-w-[328px]"><span className="font-semibold">Sent to {ownEmail}.</span> It can take a minute. Open it on your phone and tap through it.</p>
               : test === 'sending' ? <p>Sending now. It can take up to 10 seconds.</p>
-              : <Button type="button" variant="secondary" disabled={saving} onClick={sendTest} className="h-11 w-full rounded-[10px] border-brand-700 px-[18px] text-[15px] font-semibold text-brand-700 sm:w-auto">Email me this message</Button>}
+              : <Button type="button" variant="secondary" disabled={saving} onClick={sendTest} className="max-sm:w-full">Email me this message</Button>}
           </div>} />
         <fieldset disabled={saving} className="setup-actions min-w-0">
           {error && <p role="alert" className={cn(alertClass, 'mb-3')}>{error}</p>}
           <div role="group" aria-label={step === LAST ? 'Finish setup' : 'Next step'} className="flex flex-wrap items-center gap-2">
-            {step < LAST ? <Button type="submit" loading={saving && !test} className={cn(primaryClass, 'max-sm:w-full')}>Continue</Button>
-              : <Button type="button" onClick={needsPlan ? startPlan : finish} loading={saving} className={cn(primaryClass, 'max-sm:w-full')}>
+            {step < LAST ? <Button type="submit" loading={saving && !test} size="lg" className="max-sm:w-full">Continue</Button>
+              : <Button type="button" onClick={needsPlan ? startPlan : finish} loading={saving} size="lg" className="max-sm:w-full">
                 {needsPlan ? startPlanLabel(subscriptionStatus, hasStripePlan) : 'Finish setup'}
               </Button>}
             {back}
-            {step === 2 && !google && <Button type={googleUrl.trim() ? 'button' : 'submit'} variant="ghost" className={quietClass} onClick={googleUrl.trim() ? () => moveTo(3) : undefined}>Add it later</Button>}
-            {step === LAST && needsPlan && <Button type="button" variant="ghost" className={quietClass} onClick={finish}>Not yet</Button>}
+            {step === 2 && !google && <Button type={googleUrl.trim() ? 'button' : 'submit'} variant="ghost" size="lg" onClick={googleUrl.trim() ? () => moveTo(3) : undefined}>Add it later</Button>}
+            {step === LAST && needsPlan && <Button type="button" variant="ghost" size="lg" onClick={finish}>Not yet</Button>}
           </div>
         </fieldset>
       </form>

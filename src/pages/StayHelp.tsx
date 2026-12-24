@@ -9,6 +9,7 @@ import { supabase } from '../integrations/supabase/client';
 import { WhatsAppLink } from '../components/WhatsAppLink';
 import { PropertyHero } from '../components/guest/PropertyHero';
 import { propertyPhotoUrl } from '../lib/propertyPhoto';
+import { Button } from '../components/ui/Button';
 
 type Mode = 'property' | 'request';
 // Urgent problems come first. Keep choice labels to one line on a phone (38 characters).
@@ -426,9 +427,9 @@ function ReportForm({
               {error}
             </p>
           )}
-          <button disabled={busy || !message.trim()} className="btn-primary min-h-11 w-full">
+          <Button size="lg" block disabled={busy || !message.trim()}>
             {busy ? 'Sending…' : uncertain ? 'Retry same report' : 'Send to host'}
-          </button>
+          </Button>
           {mode === 'property' && <p className="text-center text-xs text-ink-muted">No contact details needed.</p>}
         </form>
       )}

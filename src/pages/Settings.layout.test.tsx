@@ -57,7 +57,7 @@ it('drops the property list and the old card title', () => {
   page();
   expect(screen.queryByRole('heading', { name: 'Your properties' })).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Harbour Inn settings' })).not.toBeInTheDocument();
-  expect(screen.queryByText('Changes apply when you choose Save Settings.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Changes apply when you choose Save settings.')).not.toBeInTheDocument();
 });
 
 it('with no property, offers only the add form', () => {
@@ -72,7 +72,7 @@ it('with no property, offers only the add form', () => {
 
 it('keeps the help code out of the save area', () => {
   page();
-  const save = screen.getByRole('button', { name: 'Save Settings' });
+  const save = screen.getByRole('button', { name: 'Save settings' });
   const help = screen.getByRole('heading', { name: /Guest help link/ });
   expect(save.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Delete this property' })).toBeVisible();

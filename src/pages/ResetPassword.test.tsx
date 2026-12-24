@@ -35,7 +35,7 @@ function fill(password = 'A-new-password-123', confirmation = password) {
   fireEvent.change(screen.getByLabelText('New Password'), { target: { value: password } });
   fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: confirmation } });
 }
-function submit() { fireEvent.submit(screen.getByRole('button', { name: 'Update Password' }).closest('form')!); }
+function submit() { fireEvent.submit(screen.getByRole('button', { name: 'Update password' }).closest('form')!); }
 
 it('does not render or submit password fields until recovery is confirmed', () => {
   mocks.state = { status: 'checking' }; show();
@@ -74,7 +74,7 @@ it.each([['seven77', 'seven77', 'at least 8'], ['long-enough', 'different-value'
   expect(screen.getByRole('alert')).toHaveTextContent(message); expect(mocks.updateUser).not.toHaveBeenCalled();
 });
 it('changes the verified recovery account once, then explicitly signs out before navigating', async () => {
-  show(); fill(); const form = screen.getByRole('button', { name: 'Update Password' }).closest('form')!;
+  show(); fill(); const form = screen.getByRole('button', { name: 'Update password' }).closest('form')!;
   fireEvent.submit(form); fireEvent.submit(form);
   expect(await screen.findByText('Password Updated!')).toBeInTheDocument();
   expect(mocks.getUser).toHaveBeenCalledOnce();

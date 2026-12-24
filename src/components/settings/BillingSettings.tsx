@@ -274,7 +274,5 @@ function TrialDays({ left, endsOn, ending }: { left: number; endsOn: Date; endin
 }
 
 function PanelButton({ quiet, ...props }: { quiet?: boolean } & ComponentProps<typeof Button>) {
-  return <Button size="lg" {...props} className={`h-12 w-full px-6 text-base font-bold shadow-none focus-visible:ring-offset-[#00306b] sm:w-auto ${quiet
-    ? 'border border-[#7fa6d1] bg-transparent text-white hover:bg-white/10 active:bg-white/15'
-    : 'bg-white text-[#00306b] hover:bg-[#d5e6f5] active:bg-[#d5e6f5]'}`} />;
+  return <Button size="lg" variant={quiet ? 'onNavyQuiet' : 'onNavy'} {...props} className="max-sm:w-full" />;
 }

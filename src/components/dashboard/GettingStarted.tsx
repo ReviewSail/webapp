@@ -12,6 +12,7 @@ import { isUsableReviewUrl } from '../../lib/googleReviewUrl';
 import { onlyAirbnb } from '../../lib/bookingSites';
 import { cn } from '../../lib/utils';
 import { WideLake } from './GuestPhone';
+import { Button, buttonClass } from '../ui/Button';
 
 /**
  * Shown to administrators after setup. The picture on top holds only what a
@@ -61,8 +62,7 @@ function NextStep({ items, location, heading: Heading }: { items: GettingStarted
         <p className="mt-3 max-w-[34ch] text-pretty text-[17px] leading-normal text-[#e3eefa]">{of(items[0]).why}</p>
         {/* One thing to press first; the other stays quieter. */}
         <div className="mt-6 flex flex-wrap gap-3">{items.map((item, index) => (
-          <Link key={item.key} to={of(item).href} className={cn('inline-flex h-12 items-center justify-center rounded-xl px-6 text-base font-bold transition-colors focus-visible:ring-offset-[#00306b] max-sm:w-full',
-            index === 0 ? 'bg-white text-[#00306b] hover:bg-[#d5e6f5]' : 'border border-[#a9c4e2] bg-[#00306b] text-white hover:bg-[#0a3f82]')}>{of(item).action}</Link>
+          <Link key={item.key} to={of(item).href} className={buttonClass({ variant: index === 0 ? 'onNavy' : 'onNavyQuiet', size: 'lg', className: 'max-sm:w-full' })}>{of(item).action}</Link>
         ))}</div>
       </div>
     </section>
@@ -82,8 +82,8 @@ function GuestMessages({ location, tested }: { location: Location; tested: boole
     <section className={PANEL} aria-labelledby="starter-messages-heading">
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 id="starter-messages-heading" className="text-xl font-semibold tracking-tight">What each guest gets</h2>
-        {!tested && <button type="button" onClick={sendTest} disabled={busy}
-          className="inline-flex h-10 items-center rounded-lg border border-line px-4 text-[15px] font-semibold text-brand-700 transition-colors hover:border-brand-300 hover:bg-canvas disabled:opacity-50 pointer-coarse:h-11">{busy ? 'Sending…' : 'Email me a test'}</button>}
+        {!tested && <Button variant="secondary" type="button" onClick={sendTest} disabled={busy}
+          >{busy ? 'Sending…' : 'Email me a test'}</Button>}
       </div>
       <ol className="mt-6">{messages.map(({ when, what, why }) => (
         <li key={when} className="starter-message">

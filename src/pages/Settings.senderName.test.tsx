@@ -63,7 +63,7 @@ it('says on a trial that texts need a paid plan, and what guests get instead', (
 it('refuses a review link that is not Google’s', async () => {
   renderWith({});
   fireEvent.change(screen.getByPlaceholderText('https://g.page/r/.../review'), { target: { value: 'https://evil.example/login' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   await Promise.resolve();
   expect(fixture.state.updateLocationSettings).not.toHaveBeenCalled();
   expect(fixture.toast.error).toHaveBeenCalledWith(expect.stringMatching(/isn't a Google link/));
@@ -77,7 +77,7 @@ it('shows the stored sender name', () => {
 it('saves a valid sender name with the other settings', async () => {
   renderWith({});
   fireEvent.change(field(), { target: { value: 'Loft 22' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   await vi.waitFor(() => expect(fixture.state.updateLocationSettings)
     .toHaveBeenCalledWith('a', expect.objectContaining({ smsSenderName: 'Loft 22' })));
 });
@@ -87,7 +87,7 @@ it('explains and refuses a name phones cannot show', async () => {
   fireEvent.change(field(), { target: { value: 'Gransäng Loft' } });
   expect(screen.getByText('Use up to 11 plain letters, digits or spaces, with no å, ä or ö.')).toBeInTheDocument();
   expect(field()).toHaveAttribute('aria-invalid', 'true');
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   await Promise.resolve();
   expect(fixture.state.updateLocationSettings).not.toHaveBeenCalled();
 });

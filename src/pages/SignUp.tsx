@@ -78,7 +78,6 @@ export function SignUp({ emailRedirectTo, onSignIn }: { emailRedirectTo: string;
 
   const label = 'mb-1.5 block text-sm font-semibold text-ink';
   const input = 'h-12 w-full rounded-[10px] border border-brand-200 bg-card px-3.5 text-base text-ink aria-[invalid=true]:border-critical';
-  const primary = 'h-12 rounded-[10px] bg-[hsl(206_100%_31%)] px-[22px] text-base font-semibold hover:bg-[hsl(216_100%_29%)]';
   const title = 'text-[26px] font-bold leading-[1.15] tracking-[-0.02em] text-ink outline-none sm:text-[30px]';
   const link = 'font-medium text-brand-700 underline';
   const alert = 'rounded-lg bg-critical-soft p-3 text-sm text-critical';
@@ -103,8 +102,8 @@ export function SignUp({ emailRedirectTo, onSignIn }: { emailRedirectTo: string;
             {error && <p role="alert" className={alert}>{error}</p>}
             {sentAgain && <p role="status" className="text-[15px] font-semibold text-positive">Sent again.</p>}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" loading={busy} onClick={() => { void sendAgain(); }} className={primary}>Send it again</Button>
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setSentTo(''); setError(''); }} className="h-12 rounded-[10px] px-3.5 text-base font-semibold text-brand-700">Use another email</Button>
+              <Button type="button" size="lg" loading={busy} onClick={() => { void sendAgain(); }}>Send it again</Button>
+              <Button type="button" variant="ghost" size="lg" disabled={busy} onClick={() => { setSentTo(''); setError(''); }}>Use another email</Button>
             </div>
           </div> : <form noValidate onSubmit={event => { void create(event); }} className="space-y-5" aria-busy={busy}>
             <div>
@@ -126,7 +125,7 @@ export function SignUp({ emailRedirectTo, onSignIn }: { emailRedirectTo: string;
               {problem('password') ?? <p id="signup-password-note" className="mt-1.5 text-sm text-ink-muted">At least 8 characters.</p>}
             </div>
             {error && <p role="alert" className={alert}>{error}</p>}
-            <Button type="submit" loading={busy} className={cn(primary, 'w-full')}>Create account</Button>
+            <Button type="submit" size="lg" block loading={busy}>Create account</Button>
             <p className="text-sm text-ink-muted">By creating an account you agree to the <a href="https://reviewsail.com/terms" target="_blank" rel="noopener noreferrer" className={link}>Terms</a> and <a href="https://reviewsail.com/privacy" target="_blank" rel="noopener noreferrer" className={link}>Privacy Policy</a>.</p>
           </form>}
           <div className="mt-8 space-y-3 border-t border-line pt-5 text-[15px]">

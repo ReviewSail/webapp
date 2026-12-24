@@ -24,7 +24,7 @@ it('asks where guests book with the property, and saves the answer with the rest
   expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
   fireEvent.click(within(question()).getByRole('checkbox', { name: /Booking\.com/ }));
   expect(screen.getByText('Unsaved changes')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ bookingSites: ['booking_com'] })));
 });
 

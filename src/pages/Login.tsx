@@ -17,11 +17,13 @@ import { inboxLoginPath, inboxSignInDestination } from '../lib/inboxSignIn';
  */
 const authAppearance = (dark: boolean) => ({
   theme: ThemeSupa,
+  // The ready-made form's button, in the shape of our own large one (ui/Button).
+  style: { button: { height: '3rem', fontSize: '1rem', fontWeight: 600, letterSpacing: '-0.01em', borderColor: 'transparent' } },
   variables: {
     default: {
       colors: {
-        brand: dark ? '#1E90E8' : '#0071C2',
-        brandAccent: dark ? '#3AA5F5' : '#005AA0',
+        brand: '#0071C2',
+        brandAccent: '#005EA7',
         brandButtonText: '#FFFFFF',
         inputBackground: dark ? '#141F2E' : '#FFFFFF',
         inputBorder: dark ? '#28374B' : '#E2E8F0',
@@ -35,7 +37,7 @@ const authAppearance = (dark: boolean) => ({
         anchorTextColor: dark ? '#9BADC7' : '#5A6B85',
         anchorTextHoverColor: dark ? '#E8EEF7' : '#0B1B33',
       },
-      radii: { borderRadiusButton: '0.5rem', inputBorderRadius: '0.5rem' },
+      radii: { borderRadiusButton: '0.75rem', inputBorderRadius: '0.625rem' },
       fonts: {
         bodyFontFamily: 'inherit',
         buttonFontFamily: 'inherit',
@@ -97,8 +99,8 @@ export default function Login() {
           theme={dark ? 'dark' : 'light'}
         />
         <div className="space-y-3 text-center text-sm">
-          <Link to="/reset-password" className="block text-brand-600 underline pointer-coarse:py-3">Forgot your password?</Link>
-          <button type="button" className="text-brand-600 underline pointer-coarse:min-h-11" onClick={() => setView('sign_up')}>
+          <Link to="/reset-password" className="block font-medium text-brand-700 underline pointer-coarse:py-3">Forgot your password?</Link>
+          <button type="button" className="font-medium text-brand-700 underline pointer-coarse:min-h-11" onClick={() => setView('sign_up')}>
             Create an account
           </button>
         </div>

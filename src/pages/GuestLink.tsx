@@ -3,6 +3,7 @@ import { Navigate, useParams } from 'react-router-dom';
 import { supabase } from '../integrations/supabase/client';
 import { guestPagePath, isGuestLinkCode } from '../lib/shortLink';
 import FeedbackGate from './FeedbackGate';
+import { Button } from '../components/ui/Button';
 
 /**
  * /r/:code, the link in every guest message. A text writes it as
@@ -34,7 +35,7 @@ export default function GuestLink() {
     {target.isPending ? <p role="status" className="text-sm text-ink-muted">Opening…</p>
       : target.isError ? <div className="space-y-3 text-center">
         <p role="alert">This link didn’t open. Please try again.</p>
-        <button onClick={() => void target.refetch()} disabled={target.isFetching} className="btn-primary">Try again</button>
+        <Button size="lg" onClick={() => void target.refetch()} disabled={target.isFetching}>Try again</Button>
       </div>
         : <p role="alert" className="text-sm text-ink-muted">This link is not valid.</p>}
   </main>;

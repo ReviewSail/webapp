@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { GUEST_LINK_CODE, guestStayIssues, type GuestStayForm, type GuestStayIssues } from '../lib/guestLink';
+import { Button } from '../components/ui/Button';
 
 /**
  * The guest details link (/stay/:code). A host pastes it into a direct-booking
@@ -134,7 +135,7 @@ function StayForm({ code, name }: { code: string; name: string }) {
         {field('checkout', 'Check-out', { type: 'date' })}
       </div>
       {error && <p role="alert" className="text-sm text-critical">{error}</p>}
-      <button type="submit" disabled={busy} className="btn-primary min-h-11 w-full">Send my details</button>
+      <Button size="lg" block type="submit" disabled={busy}>Send my details</Button>
     </form>
   );
 }

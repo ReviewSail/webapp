@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Compass } from 'lucide-react';
+import { buttonClass } from '../components/ui/Button';
 
 /**
  * vercel.json rewrites every unmatched path to index.html, so without a catch-all
@@ -20,7 +21,7 @@ export default function NotFound() {
         </div>
         <Link
           to="/dashboard"
-          className="inline-flex items-center bg-brand-600 text-white font-semibold py-2.5 px-5 rounded-xl hover:bg-brand-700 transition-colors"
+          className={buttonClass({ size: 'lg' })}
         >
           Go to your dashboard
         </Link>

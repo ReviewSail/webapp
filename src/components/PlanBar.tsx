@@ -5,13 +5,14 @@ import { isAdmin } from '../lib/roles';
 import { cn } from '../lib/utils';
 import { startPlanLabel } from '../lib/plan';
 import { billingTimezone, billingView, trialEndingSoon, whenDaysLeft } from '../lib/billingView';
+import { buttonClass } from './ui/Button';
 
 type Bar = { lead: string; more: string; action: string; tone: 'quiet' | 'loud' | 'failed' };
 
 const TONES = {
-  quiet: { bar: 'border-b border-line bg-brand-50 text-ink', action: 'text-brand-700 hover:underline' },
-  loud: { bar: 'bg-[#00306b] text-white', action: 'rounded-lg bg-white px-4 text-[#00306b] hover:bg-[#d5e6f5] focus-visible:ring-offset-[#00306b]' },
-  failed: { bar: 'bg-[#a3231a] text-white', action: 'rounded-lg bg-white px-4 text-[#a3231a] hover:bg-[#fbe4e2] focus-visible:ring-offset-[#a3231a]' },
+  quiet: { bar: 'border-b border-line bg-brand-50 text-ink', action: 'inline-flex min-h-9 items-center font-semibold text-brand-700 hover:underline pointer-coarse:min-h-11' },
+  loud: { bar: 'bg-[#00306b] text-white', action: buttonClass({ variant: 'onNavy', size: 'sm' }) },
+  failed: { bar: 'bg-[#a3231a] text-white', action: buttonClass({ variant: 'onRed', size: 'sm' }) },
 };
 
 /**
@@ -46,7 +47,7 @@ export function PlanBar() {
       {/* As wide as the page below it (Layout), so the two line up. */}
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <p className="min-w-0"><strong className="font-semibold">{bar.lead}</strong> {bar.more}</p>
-      <Link to="/settings?tab=billing" className={cn('inline-flex min-h-9 shrink-0 items-center font-semibold transition-colors pointer-coarse:min-h-11', tone.action)}>{bar.action}</Link>
+      <Link to="/settings?tab=billing" className={tone.action}>{bar.action}</Link>
       </div>
     </section>
   );

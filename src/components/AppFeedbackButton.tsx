@@ -101,13 +101,12 @@ export function AppFeedbackButton() {
   return (
     <Dialog.Root open={open} onOpenChange={openChange}>
       <Dialog.Trigger asChild>
-        <button
+        <Button block
           type="button"
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-500 px-3 py-2.5 text-sm font-semibold text-white shadow-sm shadow-black/20 ring-1 ring-inset ring-white/15 transition-colors hover:bg-brand-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-300"
         >
           <MessageSquarePlus className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
           Feedback on the app
-        </button>
+        </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-brand-950/50" />
@@ -247,7 +246,7 @@ export function AppFeedbackButton() {
 
               <div className="flex justify-end gap-2">
                 <Dialog.Close asChild>
-                  <Button type="button" variant="ghost">Cancel</Button>
+                  <Button type="button" variant="secondary">Cancel</Button>
                 </Dialog.Close>
                 <Button type="submit" icon={MessageSquarePlus} loading={send.isPending} disabled={!canSendFeedback(kind, message)}>
                   Send feedback
