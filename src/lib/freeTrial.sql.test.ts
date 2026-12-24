@@ -57,8 +57,8 @@ const as = async <T>(uid: string, sql: string) => {
   try { return await one<T>(sql); } finally { await db.exec('RESET ROLE'); }
 };
 const startTrial = async (uid = OWNER) => (await as<{ v: boolean }>(uid, 'SELECT public.start_free_trial() AS v')).v;
-const prepare = async (id = HOST, actor = OWNER) => (await one<{ v: any }>(
-  `SELECT public.prepare_billing_checkout($1, $2, 'owner@example.com', 'https://app.invalid') AS v`, [id, actor])).v;
+const prepare = async (id = HOST, actor = OWNER, over: string | null = null) => (await one<{ v: any }>(
+  `SELECT public.prepare_billing_checkout($1, $2, 'owner@example.com', 'https://app.invalid', $3) AS v`, [id, actor, over])).v;
 const daysFromNow = (when: Date | null) => (when!.getTime() - Date.now()) / 86_400_000;
 
 beforeAll(async () => {
@@ -72,6 +72,7 @@ beforeAll(async () => {
     await db.exec(deletion.slice(start, deletion.indexOf('$$;', start) + 3));
   }
   await db.exec(migration());
+  await db.exec(read(readdirSync(folder).find(name => name.endsWith('_restart_unanswered_checkout.sql'))!));
 }, 60_000);
 afterAll(() => db.close());
 beforeEach(async () => {
@@ -204,6 +205,18 @@ describe('adding a card', () => {
   });
   it('says when an account never had the trial', async () => {
     expect(await prepare()).toMatchObject({ trial_used: false, trial_days: 0 });
+  });
+  it('starts an attempt Stripe never answered over, but only an old one, and only when asked', async () => {
+    await finishSetup();
+    const first = await prepare();
+    expect((await prepare(HOST, OWNER, first.operation_id)).operation_id).toBe(first.operation_id);
+    await db.exec(`UPDATE public.billing_checkout_attempts SET created_at = now() - interval '21 hours'`);
+    expect((await prepare()).operation_id).toBe(first.operation_id);
+    const next = await prepare(HOST, OWNER, first.operation_id);
+    expect(next.operation_id).not.toBe(first.operation_id);
+    expect(Date.now() - Date.parse(next.created_at)).toBeLessThan(60_000);
+    // A second press at the same moment names the old one: it changes nothing.
+    expect((await prepare(HOST, OWNER, first.operation_id)).operation_id).toBe(next.operation_id);
   });
   it('still refuses a second plan', async () => {
     expect(await prepare(PAYING, PAYER)).toEqual({ blocked: true });

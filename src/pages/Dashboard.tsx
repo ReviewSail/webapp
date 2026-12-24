@@ -20,7 +20,6 @@ import { limitNotice } from '../lib/sendingLimits';
 import { SUPPORT_EMAIL } from '../lib/support';
 import { useSetupReady } from '../lib/setupFocus';
 import { cn } from '../lib/utils';
-import { billingView, trialDaysWords, trialEndingSoon, whenDaysLeft } from '../lib/billingView';
 
 // Stripe tells ReviewSail about a new plan separately, often a few seconds
 // after the host is back. Ask every 3 seconds for half a minute, then stop.
@@ -29,7 +28,7 @@ const PLAN_CHECK_MS = 3_000;
 
 export default function Dashboard() {
   const { role } = useAuth();
-  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, hasStripePlan, cardOnFile, sendingLimits, messageEvents, loading, dashboardLoading, dashboardError, refreshData, refreshPlan } = useReviewSail();
+  const { activeLocationId, locations, reviewRequests, orders, customers, feedbacks, subscriptionStatus, hasStripePlan, sendingLimits, messageEvents, loading, dashboardLoading, dashboardError, refreshData, refreshPlan } = useReviewSail();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [now, setNow] = useState(() => new Date());
@@ -82,10 +81,6 @@ export default function Dashboard() {
     : help ? `Also ${help} ${plural(help)} from your help page.`
     : earlier ? `Also ${earlier} ${plural(earlier)} from guests asked before these 30 days.` : null;
   const showSteps = steps.some(step => !step.done);
-  // In a free trial's last days without a card, sending stops when it ends.
-  const billing = billingView({ status: subscriptionStatus, currentPeriodEnd: currentPeriodEnd ?? null, cancelAtPeriodEnd: !!cancelAtPeriodEnd, now });
-  const trialEnds = admin && billing.kind === 'trial' && billing.daysLeft !== null && trialEndingSoon(billing, cardOnFile ?? null) ? whenDaysLeft(billing.daysLeft) : null;
-  const trialLeft = admin && billing.kind === 'trial' && billing.daysLeft !== null ? trialDaysWords(billing.daysLeft) : null;
   const limit = admin ? limitNotice(sendingLimits) : null;
   const attention = [
     ...(limit ? [{ ...limit, href: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Our sending limit')}`, action: 'Ask for more' }] : []),
@@ -94,8 +89,6 @@ export default function Dashboard() {
     ...(ready && admin && !showSteps && !activeLoc.photoPath ? [{ title: 'Add a photo of your property', description: 'Guests see it on your review page and in their emails.', href: '/settings?tab=locations', action: 'Add a photo' }] : []),
     ...(ready && !channelsEnabled ? [{ title: 'Email and text messages are off', description: 'Turn one on so guests get their messages.', href: '/settings?tab=locations', action: admin ? 'Open settings' : 'Ask your administrator', adminOnlyAction: !admin }] : []),
     ...(ready && channelsEnabled && summary.missingContact > 0 ? [{ title: `${summary.missingContact} ${summary.missingContact === 1 ? 'guest has' : 'guests have'} no email or phone yet`, description: 'Add their contact details so their message can go out.', href: '/guests?filter=contact', action: 'Check guests' }] : []),
-    ...(admin && subscriptionStatus === 'past_due' ? [{ title: 'Your payment needs attention', description: 'Review billing to check whether automated sending can continue.', href: '/settings?tab=billing', action: 'Review billing' }] : []),
-    ...(trialEnds ? [{ title: `Your free trial ends ${trialEnds}`, description: 'Add a card so guests keep getting their messages.', href: '/settings?tab=billing', action: 'Add a card' }] : []),
   ];
   // One short line: is sending on, and when do messages go.
   // Without a plan, the getting-started panel says what is missing.
@@ -126,10 +119,7 @@ export default function Dashboard() {
   );
   return (
     <div className="space-y-6 sm:space-y-7">
-      <PageHeader title="Overview" description={ready && (status || trialLeft) ? <>
-        {status && <p>{status}</p>}
-        {trialLeft && <p><Link to="/settings?tab=billing" className="font-medium text-brand-700 hover:underline">Free trial: {trialLeft}</Link></p>}
-      </> : undefined} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
+      <PageHeader title="Overview" description={ready ? status : undefined} action={ready && summary.hasActivity ? <Button size="lg" icon={FileUp} onClick={() => navigate('/import')}>Add guests</Button> : undefined} />
       {accessDenied}
       {checkout}
       {needsAttention}

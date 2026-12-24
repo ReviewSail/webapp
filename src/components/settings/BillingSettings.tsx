@@ -1,29 +1,29 @@
-import { useState } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { AlertTriangle, CheckCircle2, CirclePause, Clock, CreditCard, Sparkles, type LucideIcon } from 'lucide-react';
+import { BellRing, CreditCard, MessageCircle, Star, Users, type LucideIcon } from 'lucide-react';
 import { useReviewSail } from '../../context/ReviewSailContext';
 import { useToast } from '../ui/Toast';
 import { Button } from '../ui/Button';
 import { PLAN_PRICE_MONTHLY, TRIAL_DAYS } from '../../lib/plan';
 import {
-  billingView, staysAfter, staysWords, trialDaysWords, trialEndingSoon, upcomingStays, upcomingStaysWords, whenDaysLeft,
+  billingTimezone, billingView, staysAfter, staysWords, trialEndingSoon, upcomingStays, upcomingStaysWords,
   type StayCount,
 } from '../../lib/billingView';
 
-const BENEFITS = [
-  'Every guest gets a “How was your stay?” message after checkout',
-  'A one-tap link takes them straight to your Google review page',
-  'Check-ins during the stay, so you hear about a problem while you can still fix it',
-  'Your co-host and cleaners get their own sign-in',
+const INCLUDED: { icon: LucideIcon; title: string; words: string }[] = [
+  { icon: MessageCircle, title: '“How was your stay?”', words: 'Every guest is asked after checkout, by text or email.' },
+  { icon: Star, title: 'More Google reviews', words: 'One tap takes a guest to your review page.' },
+  { icon: BellRing, title: 'Check-ins during the stay', words: 'Hear about a problem while you can still fix it.' },
+  { icon: Users, title: 'Your whole team', words: 'Co-hosts and cleaners get their own sign-in.' },
 ];
 
 /** "Dec 25, 2026", for a date on its own line. */
 const fullDay = (date: Date) => format(date, 'MMM d, yyyy');
 
 /**
- * Settings → Billing: one card for where the account stands, with one clear
- * action. The free trial starts by itself when setup is finished; during it this
+ * Settings → Billing: where the account stands, with one clear action, what it
+ * costs beside it and what the plan includes below. The free trial starts by itself when setup is finished; during it this
  * asks for a card, because without one sending stops when the trial ends.
  */
 export function BillingSettings() {
@@ -36,7 +36,7 @@ export function BillingSettings() {
   const [busy, setBusy] = useState<'checkout' | 'trial' | 'portal' | 'card' | null>(null);
 
   const now = new Date();
-  const view = billingView({ status: subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, now });
+  const view = billingView({ status: subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, now, timezone: billingTimezone(locations) });
   /** "Dec 25", with the year only when it isn't this year. */
   const shortDay = (date: Date) => format(date, date.getFullYear() === now.getFullYear() ? 'MMM d' : 'MMM d, yyyy');
 
@@ -88,54 +88,30 @@ export function BillingSettings() {
   // trial to someone who is already paying.
   if (loading) {
     return (
-      <div role="status" className="h-48 animate-pulse rounded-2xl border border-line bg-card">
+      <div role="status" className="h-72 animate-pulse rounded-[20px] bg-line/50">
         <span className="sr-only">Loading billing…</span>
       </div>
     );
   }
 
-  const manageButton = (label = 'Manage billing') => (
-    <Button variant="secondary" onClick={() => portal()} loading={busy === 'portal'}>{label}</Button>
-  );
+  const busyPortal = busy === 'portal';
+  const keepPlan = <PanelButton onClick={() => portal()} loading={busyPortal}>Keep my plan</PanelButton>;
+  const manage = <PanelButton onClick={() => portal()} loading={busyPortal}>Manage billing</PanelButton>;
 
   switch (view.kind) {
     case 'start': {
       const upcoming = upcomingStays(orders, locations, now);
       const setUp = locations.some(location => location.onboardingComplete);
       return (
-        <BillingCard
-          icon={Sparkles}
-          tone="brand"
+        <Plan
           title="More Google reviews, without messaging every guest yourself"
-          body="ReviewSail checks in during each stay and asks every guest how it went, by text or email."
-        >
-          <ul className="mt-5 space-y-2.5">
-            {BENEFITS.map((benefit) => (
-              <li key={benefit} className="flex items-start gap-2.5 text-sm text-ink">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-positive" aria-hidden="true" />
-                <span>{benefit}</span>
-              </li>
-            ))}
-          </ul>
-          {upcoming.count > 0 && (
-            <Note lead={`${upcomingStaysWords(upcoming)}.`}>Nothing goes to these guests until your trial starts.</Note>
-          )}
-          <p className="mt-5 text-sm text-ink-muted">
-            <span className="font-semibold text-ink">{PLAN_PRICE_MONTHLY} after the trial</span>, for your whole
-            account: every property and your team.
-          </p>
-          <div className="mt-5">
-            {setUp ? <>
-              <Button size="lg" onClick={beginTrial} loading={busy === 'trial'} className="w-full sm:w-auto">
-                Start your {TRIAL_DAYS}-day free trial
-              </Button>
-              <p className="mt-2 text-xs text-ink-faint">No card needed · Cancel anytime</p>
-            </> : <>
-              <Button size="lg" onClick={() => navigate('/dashboard')} className="w-full sm:w-auto">Finish setting up</Button>
-              <p className="mt-2 text-xs text-ink-faint">Your {TRIAL_DAYS}-day free trial starts by itself then. No card needed.</p>
-            </>}
-          </div>
-        </BillingCard>
+          body={upcoming.count > 0 && <><span className="font-semibold text-white">{upcomingStaysWords(upcoming)}.</span> Nothing goes to these guests until your trial starts.</>}
+          action={setUp
+            ? <PanelButton onClick={beginTrial} loading={busy === 'trial'}>Start your {TRIAL_DAYS}-day free trial</PanelButton>
+            : <PanelButton onClick={() => navigate('/dashboard')}>Finish setting up</PanelButton>}
+          note={setUp ? 'No card needed. Cancel anytime.' : `Your ${TRIAL_DAYS}-day free trial starts by itself then. No card needed.`}
+          price={[[`First ${TRIAL_DAYS} days`, '$0'], ['After that', PLAN_PRICE_MONTHLY]]}
+        />
       );
     }
 
@@ -143,177 +119,162 @@ export function BillingSettings() {
       const { endsOn, daysLeft } = view;
       if (view.cancelled) {
         return (
-          <BillingCard
-            icon={AlertTriangle}
-            tone="caution"
+          <Plan
             title={endsOn ? `Your free trial ends ${shortDay(endsOn)}` : 'Your free trial is ending'}
             body={`You cancelled it, so messages stop ${endsOn ? 'then' : 'when it ends'}. Keep your plan to keep them going.`}
-          >
-            <Actions>
-              <Button size="lg" onClick={() => portal()} loading={busy === 'portal'} className="w-full sm:w-auto">Keep my plan</Button>
-            </Actions>
-          </BillingCard>
+            action={keepPlan}
+            price={[[endsOn ? `After ${shortDay(endsOn)}` : 'After the trial', '$0']]}
+          />
         );
       }
 
-      const title = daysLeft === null ? 'Free trial'
-        : `Free trial · ${trialDaysWords(daysLeft)}`;
+      const title = daysLeft === null ? 'Your free trial'
+        : daysLeft === 0 ? 'Last day of your free trial' : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left of your free trial`;
+      const lastDay = daysLeft === 0;
+      // Stripe gives whole days, so a card added on the last day is charged from tomorrow.
+      const price: Price = lastDay && cardOnFile ? [['From today', PLAN_PRICE_MONTHLY]]
+        : [['Today', '$0'], [lastDay ? 'From tomorrow' : endsOn ? `From ${shortDay(endsOn)}` : 'After the trial', PLAN_PRICE_MONTHLY]];
+      const ending = trialEndingSoon(view, cardOnFile);
+      const days = endsOn && daysLeft !== null && <TrialDays left={daysLeft} endsOn={endsOn} ending={ending} />;
 
       if (cardOnFile === true) {
         return (
-          <BillingCard
-            icon={CheckCircle2}
-            tone="positive"
+          <Plan
             title={title}
-            body={`Your card is saved. Your plan carries on at ${PLAN_PRICE_MONTHLY}${endsOn ? ` from ${shortDay(endsOn)}` : ' when the trial ends'}.`}
-          >
-            <Actions>{manageButton()}</Actions>
-          </BillingCard>
+            days={days}
+            body={`Your card is saved. Your plan carries on by itself ${endsOn ? `on ${shortDay(endsOn)}` : 'when the trial ends'}.`}
+            action={manage}
+            price={price}
+          />
         );
       }
 
-      const ending = trialEndingSoon(view, cardOnFile);
       const after: StayCount = endsOn ? staysAfter(orders, locations, endsOn) : { count: 0, properties: [] };
-      const checkOut = after.count === 1 ? 'checks out' : 'check out';
+      const stops = !endsOn ? 'when the trial ends' : lastDay ? 'today' : `on ${shortDay(endsOn)}`;
       return (
-        <BillingCard icon={Clock} tone={ending ? 'caution' : 'positive'} title={title} body={endsOn ? `Ends ${fullDay(endsOn)}.` : undefined}>
-          {ending && daysLeft !== null ? (
-            <Note tone="caution" lead={`Your trial ends ${whenDaysLeft(daysLeft)}.`}>
-              Add a card so guests keep getting their messages.
-              {after.count > 0 && endsOn && ` ${staysWords(after)} ${checkOut} after ${shortDay(endsOn)}.`}
-            </Note>
-          ) : (
-            <Note lead="Add a card to keep messages going.">
-              Without one, your plan stops {endsOn ? `on ${shortDay(endsOn)}` : 'when the trial ends'} and guests stop
-              getting check-ins and “How was your stay?” messages.
-              {after.count > 0 && ` ${staysWords(after)} ${checkOut} after that.`}
-            </Note>
-          )}
-          <div className="mt-5">
-            <Button size="lg" icon={CreditCard} onClick={() => (hasStripePlan ? portal(true) : startPlan())} loading={busy === 'card' || busy === 'checkout'} className="w-full sm:w-auto">
-              Add a card
-            </Button>
-            <p className="mt-2 text-xs text-ink-faint">
-              {PLAN_PRICE_MONTHLY}{endsOn ? ` from ${shortDay(endsOn)}` : ' after the trial'} · Cancel anytime
-            </p>
-          </div>
-        </BillingCard>
+        <Plan
+          title={title}
+          days={days}
+          body={<>
+            Add a card so your guests keep getting their messages. Without one, they stop {stops}.
+            {after.count > 0 && ` ${staysWords(after)} ${after.count === 1 ? 'checks out' : 'check out'} after that.`}
+          </>}
+          action={<PanelButton icon={CreditCard} onClick={() => (hasStripePlan ? portal(true) : startPlan())} loading={busy === 'card' || busy === 'checkout'}>Add a card</PanelButton>}
+          note="You pay nothing today. Cancel anytime."
+          price={price}
+        />
       );
     }
 
     case 'active':
       return (
-        <BillingCard
-          icon={CheckCircle2}
-          tone="positive"
+        <Plan
           title="Your plan is active"
-          body={`${PLAN_PRICE_MONTHLY} for every property and your team${view.renewsOn ? ` · Next payment ${fullDay(view.renewsOn)}` : ''}.`}
-        >
-          <Actions note="Change your card, get invoices, or cancel.">{manageButton()}</Actions>
-        </BillingCard>
+          body="Your guests get their messages, at every property you have."
+          action={manage}
+          note="Change your card, get invoices, or cancel."
+          price={[...(view.renewsOn ? [['Next payment', fullDay(view.renewsOn)] as [string, string]] : []), ['Your plan', PLAN_PRICE_MONTHLY]]}
+        />
       );
 
     case 'cancelling':
       return (
-        <BillingCard
-          icon={AlertTriangle}
-          tone="caution"
+        <Plan
           title={view.endsOn ? `Your plan ends ${shortDay(view.endsOn)}` : 'Your plan is set to end'}
           body={`Messages keep going until ${view.endsOn ? 'then' : 'the end of this billing period'}. After that, guests stop getting them.`}
-        >
-          <Actions>
-            <Button size="lg" onClick={() => portal()} loading={busy === 'portal'} className="w-full sm:w-auto">Keep my plan</Button>
-          </Actions>
-        </BillingCard>
+          action={keepPlan}
+          price={[[view.endsOn ? `After ${shortDay(view.endsOn)}` : 'After that', '$0']]}
+        />
       );
 
     case 'ended': {
       const upcoming = upcomingStays(orders, locations, now);
       const what = hasStripePlan ? 'plan' : 'free trial';
       return (
-        <BillingCard
-          icon={CirclePause}
-          tone="caution"
+        <Plan
           title={view.endedOn ? `Your ${what} ended ${shortDay(view.endedOn)}` : `Your ${what} has ended`}
           body={`Sending is paused.${upcoming.count > 0 ? ` ${staysWords(upcoming, { upcoming: true })} won’t get their messages.` : ''}`}
-        >
-          <div className="mt-5">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              {/* No second trial: checkout charges a returning account from day one. */}
-              <Button size="lg" onClick={startPlan} loading={busy === 'checkout'} className="w-full sm:w-auto">
-                {hasStripePlan ? 'Restart' : 'Start'} for {PLAN_PRICE_MONTHLY}
-              </Button>
-              {hasStripePlan && <Button variant="ghost" onClick={() => portal()} loading={busy === 'portal'}>Past invoices</Button>}
-            </div>
-            <p className="mt-2 text-xs text-ink-faint">Charged today · Cancel anytime</p>
-          </div>
-        </BillingCard>
+          action={<>
+            {/* No second trial: checkout charges a returning account from day one. */}
+            <PanelButton onClick={startPlan} loading={busy === 'checkout'}>{hasStripePlan ? 'Restart' : 'Start'} for {PLAN_PRICE_MONTHLY}</PanelButton>
+            {hasStripePlan && <PanelButton quiet onClick={() => portal()} loading={busyPortal}>Past invoices</PanelButton>}
+          </>}
+          note="Cancel anytime."
+          price={[['Today', '$15'], ['After that', PLAN_PRICE_MONTHLY]]}
+        />
       );
     }
 
     case 'past_due':
       return (
-        <BillingCard
-          icon={AlertTriangle}
-          tone="critical"
+        <Plan
           title="Payment failed"
-          body="Update your card to keep messages going. Stripe will try again in the meantime."
-        >
-          <Actions>
-            <Button size="lg" icon={CreditCard} onClick={() => portal()} loading={busy === 'portal'} className="w-full sm:w-auto">
-              Update card
-            </Button>
-          </Actions>
-        </BillingCard>
+          body="Nothing goes to guests until it’s fixed. Update your card to start again."
+          action={<PanelButton icon={CreditCard} onClick={() => portal()} loading={busyPortal}>Update card</PanelButton>}
+          price={[['Your plan', PLAN_PRICE_MONTHLY]]}
+        />
       );
   }
 }
 
-const tones = {
-  brand: { chip: 'bg-brand-50 text-brand-700', border: 'border-line' },
-  positive: { chip: 'bg-positive-soft text-positive', border: 'border-line' },
-  caution: { chip: 'bg-caution-soft text-caution', border: 'border-line' },
-  critical: { chip: 'bg-critical-soft text-critical', border: 'border-critical/25' },
-};
+/** What is paid when: "Today", "$0". */
+type Price = [when: string, amount: string][];
 
-function BillingCard({ icon: Icon, tone, title, body, children }: {
-  icon: LucideIcon;
-  tone: keyof typeof tones;
-  title: string;
-  body?: string;
-  children: React.ReactNode;
+/** The Overview's blue panel: where the plan stands and what to do, beside the price. */
+function Plan({ title, days, body, action, note, price }: {
+  title: string; days?: ReactNode; body?: ReactNode; action: ReactNode; note?: string; price: Price;
 }) {
-  const t = tones[tone];
   return (
-    <section aria-labelledby="billing-title" className={`rounded-2xl border ${t.border} bg-card p-4 shadow-sm sm:p-6`}>
-      <div className="flex items-start gap-3.5">
-        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${t.chip}`}>
-          <Icon className="h-5 w-5" aria-hidden="true" />
+    <div className="space-y-8">
+      <section aria-labelledby="billing-title" className="grid overflow-hidden rounded-[20px] bg-[#00306b] text-white lg:grid-cols-[minmax(0,1fr)_268px]">
+        <div className="px-6 py-7 sm:p-9">
+          <h2 id="billing-title" className="max-w-[20ch] text-balance text-[27px] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[32px]">{title}</h2>
+          {days}
+          {body && <p className="mt-5 max-w-[52ch] text-pretty text-[16px] leading-relaxed text-[#d5e6f5]">{body}</p>}
+          <div className="mt-7 flex flex-wrap gap-3">{action}</div>
+          {note && <p className="mt-3 text-sm text-[#a9c4e2]">{note}</p>}
         </div>
-        <div className="min-w-0">
-          <h2 id="billing-title" className="text-lg font-bold leading-snug text-ink">{title}</h2>
-          {body && <p className="mt-1 text-sm text-ink-muted">{body}</p>}
-        </div>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** One bold lead-in, then what it means for this host. */
-function Note({ lead, tone, children }: { lead: string; tone?: 'caution'; children: React.ReactNode }) {
-  return (
-    <p className={`mt-5 rounded-xl px-4 py-3 text-sm leading-relaxed text-ink-muted ${tone === 'caution' ? 'bg-caution-soft' : 'bg-canvas'}`}>
-      <span className={`font-semibold ${tone === 'caution' ? 'text-caution' : 'text-ink'}`}>{lead}</span> {children}
-    </p>
-  );
-}
-
-function Actions({ note, children }: { note?: string; children: React.ReactNode }) {
-  return (
-    <div className="mt-5">
-      {children}
-      {note && <p className="mt-2 text-xs text-ink-faint">{note}</p>}
+        <dl className="flex flex-wrap gap-x-10 gap-y-6 bg-[#0a3f82] px-6 py-6 sm:px-9 lg:flex-col lg:justify-center lg:px-8">
+          {price.map(([when, amount]) => <div key={when}>
+            <dt className="text-sm text-[#bcd3ec]">{when}</dt>
+            <dd className="tnum mt-0.5 text-[22px] font-bold tracking-[-0.02em]">{amount}</dd>
+          </div>)}
+        </dl>
+      </section>
+      <section aria-labelledby="included-title">
+        <h2 id="included-title" className="text-lg font-semibold tracking-tight text-ink">Included, for every property</h2>
+        <ul className="mt-4 grid gap-x-10 gap-y-6 sm:grid-cols-2">
+          {INCLUDED.map(({ icon: Icon, title: name, words }) => <li key={name} className="flex gap-3.5">
+            <Icon className="mt-0.5 h-6 w-6 shrink-0 text-brand-700" strokeWidth={1.7} aria-hidden="true" />
+            <div>
+              <h3 className="text-base font-semibold text-ink">{name}</h3>
+              <p className="mt-0.5 text-pretty text-[15px] leading-normal text-ink-muted">{words}</p>
+            </div>
+          </li>)}
+        </ul>
+      </section>
     </div>
   );
+}
+
+/** The trial as its 14 days: those gone are dim, those left are lit. The title says the number. */
+function TrialDays({ left, endsOn, ending }: { left: number; endsOn: Date; ending: boolean }) {
+  // The last day is still a day to use.
+  const lit = Math.min(TRIAL_DAYS, Math.max(1, left));
+  return (
+    <div className="mt-6 max-w-[460px]">
+      <div className="flex gap-1 sm:gap-1.5" aria-hidden="true">
+        {Array.from({ length: TRIAL_DAYS }, (_, day) => (
+          <span key={day} className={`h-7 flex-1 rounded-[5px] ${day < TRIAL_DAYS - lit ? 'bg-white/15' : ending ? 'bg-[#ffc24d]' : 'bg-white'}`} />
+        ))}
+      </div>
+      <p className="mt-2 text-right text-sm font-medium text-[#d5e6f5]">Ends {format(endsOn, 'EEEE, MMMM d')}</p>
+    </div>
+  );
+}
+
+function PanelButton({ quiet, ...props }: { quiet?: boolean } & ComponentProps<typeof Button>) {
+  return <Button size="lg" {...props} className={`h-12 w-full px-6 text-base font-bold shadow-none focus-visible:ring-offset-[#00306b] sm:w-auto ${quiet
+    ? 'border border-[#7fa6d1] bg-transparent text-white hover:bg-white/10 active:bg-white/15'
+    : 'bg-white text-[#00306b] hover:bg-[#d5e6f5] active:bg-[#d5e6f5]'}`} />;
 }
