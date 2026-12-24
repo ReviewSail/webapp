@@ -62,6 +62,8 @@ export type Location = {
   bookingComReady?: boolean;
   /** Where the host says guests book (lib/bookingSites); null when they haven't said. */
   bookingSites?: BookingSite[] | null;
+  /** The property's public page on Booking.com, or '' (lib/reviewPages). */
+  bookingPageUrl?: string;
   /** The host is done with "Get found on maps". */
   mapsDone?: boolean;
 };
@@ -271,7 +273,7 @@ const ReviewSailContext = createContext<ReviewSailContextType | undefined>(undef
 const COLUMNS = {
   accounts: 'subscription_status, stripe_customer_id, stripe_subscription_id, plan_name, current_period_end, cancel_at_period_end',
   locations:
-    'id, name, created_at, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready, guest_link_code, booking_sites, maps_done, sender_approvals ( sender_name, property_name, state )',
+    'id, name, created_at, google_place_url, timezone, enable_email, enable_sms, midstay_enabled, midstay_day, checkin_schedule, usual_arrival, usual_checkout, onboarding_complete, preferred_send_hour, recovery_email, public_help_slug, whatsapp_phone, photo_path, sms_sender_name, channel_manager, booking_com_ready, guest_link_code, booking_sites, booking_page_url, maps_done, sender_approvals ( sender_name, property_name, state )',
   messageTemplates: 'location_id, type, template_text',
   customers: 'id, first_name, last_name, email, phone',
   orders: 'id, customer_id, location_id, checkout_date, checkin_date, expected_arrival, midstay_sent, midstay_sent_at, source, status',
@@ -419,6 +421,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
           channelManager: l.channel_manager ?? null,
           bookingComReady: l.booking_com_ready === true,
           bookingSites: readBookingSites(l.booking_sites),
+          bookingPageUrl: l.booking_page_url || '',
           mapsDone: l.maps_done === true,
           templateText: templateFor('email') || DEFAULT_TEMPLATES.email,
           smsTemplateText: templateFor('sms') || DEFAULT_TEMPLATES.sms,
@@ -993,6 +996,7 @@ export const ReviewSailProvider = ({ children }: { children: ReactNode }) => {
     if (settings.channelManager !== undefined) updateData.channel_manager = settings.channelManager?.trim() || null;
     if (settings.bookingComReady !== undefined) updateData.booking_com_ready = settings.bookingComReady;
     if (settings.bookingSites !== undefined) updateData.booking_sites = readBookingSites(settings.bookingSites);
+    if (settings.bookingPageUrl !== undefined) updateData.booking_page_url = settings.bookingPageUrl || null;
     if (settings.mapsDone !== undefined) updateData.maps_done = settings.mapsDone;
 
     if (Object.keys(updateData).length > 0) {

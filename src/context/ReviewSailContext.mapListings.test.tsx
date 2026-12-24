@@ -41,3 +41,17 @@ it('keeps the maps tick with the property', async () => {
   expect(row.current).toMatchObject({ maps_done: true });
   await waitFor(() => expect(result.current.locations[0]).toMatchObject({ mapsDone: true }));
 });
+
+it('keeps the Booking.com page with the property, and none as nothing', async () => {
+  row.current = { ...row.current, booking_page_url: null };
+  const client = createTestQueryClient();
+  const { result } = renderHook(() => useReviewSail(), { wrapper: ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}><ReviewSailProvider>{children}</ReviewSailProvider></QueryClientProvider>
+  ) });
+  await waitFor(() => expect(result.current.locations[0]).toMatchObject({ bookingPageUrl: '' }));
+  const page = 'https://www.booking.com/hotel/se/loft.html';
+  await act(() => result.current.updateLocationSettings('loft', { bookingPageUrl: page }));
+  await waitFor(() => expect(result.current.locations[0]).toMatchObject({ bookingPageUrl: page }));
+  await act(() => result.current.updateLocationSettings('loft', { bookingPageUrl: '' }));
+  expect(row.current).toMatchObject({ booking_page_url: null });
+});
