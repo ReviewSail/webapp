@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import SettingsPage from './Settings';
@@ -14,28 +14,12 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = function () { scrolled(this.getAttribute('aria-label')); };
   fixture.save.mockReset().mockResolvedValue(undefined);
   fixture.state = {
-    locations: [{ id: 'a', name: 'Test property', timezone: 'UTC', googlePlaceUrl: '', preferredSendHour: 10, publicHelpSlug: 'test-property', mapsDone: false }],
+    locations: [{ id: 'a', name: 'Test property', timezone: 'UTC', googlePlaceUrl: '', preferredSendHour: 10, publicHelpSlug: 'test-property'}],
     activeLocationId: 'a', orders: [], customers: [], reviewRequests: [], feedbacks: [], digestSetting: null, updateLocationSettings: fixture.save,
   };
 });
 const page = (at = '/settings?tab=locations') => render(<MemoryRouter initialEntries={[at]}><SettingsPage /></MemoryRouter>);
 const maps = () => within(screen.getByRole('region', { name: 'Get found on maps' }));
-
-it('saves the tick with the other settings', async () => {
-  page();
-  expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
-  fireEvent.click(maps().getByRole('checkbox', { name: /I’m done with maps/ }));
-  expect(screen.getByText('Unsaved changes')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-  await waitFor(() => expect(fixture.save).toHaveBeenCalledWith('a', expect.objectContaining({ mapsDone: true })));
-});
-
-it('shows the saved tick', () => {
-  Object.assign(fixture.state.locations[0], { mapsDone: true });
-  page();
-  expect(maps().getByRole('checkbox', { name: /I’m done with maps/ })).toBeChecked();
-  expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
-});
 
 it('sees from the review link that the place is on Google Maps', () => {
   page();

@@ -29,7 +29,7 @@ export function gettingStarted({ location, orders, paid, status = null, hadPlan 
       }]),
     { key: 'guests', label: 'Add your first booking', done: stays.some(order => order.source !== 'reviewsail_test') },
     { key: 'google', label: 'Add your Google review link', done: isUsableReviewUrl(location.googlePlaceUrl ?? '') },
-    // The host ticks this off in Settings: nothing here can see the other maps.
+    // The host ticks this off themself: nothing in ReviewSail can see the other maps.
     { key: 'maps', label: 'Get found on maps', done: location.mapsDone === true },
     { key: 'photo', label: 'Add a photo of your place', done: !!location.photoPath },
     { key: 'test', label: 'See what guests get', done: stays.some(order => order.source === 'reviewsail_test') },

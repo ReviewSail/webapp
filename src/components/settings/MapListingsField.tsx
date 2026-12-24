@@ -7,12 +7,11 @@ const TEXT_LINK = 'font-medium text-brand-700 underline underline-offset-2';
 
 /**
  * Google Maps leads, and the other free maps follow as a way to reach more
- * guests. The tick is saved with the other settings.
+ * guests. Nothing to save: the Overview's reminder has its own button.
  */
-export function MapListingsField({ onGoogle, done, onDoneChange, timezone, name }: {
+export function MapListingsField({ onGoogle, timezone, name }: {
   /** The host has given a Google link, so the place is on Google Maps. */
   onGoogle: boolean;
-  done: boolean; onDoneChange: (done: boolean) => void;
   timezone: string;
   /** The property's name, shown on the pin and looked up on Google Maps. */
   name: string;
@@ -53,10 +52,6 @@ export function MapListingsField({ onGoogle, done, onDoneChange, timezone, name 
           In the US you can also claim your place on <a href={MAPQUEST_URL} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>MapQuest</a>. It costs about $150 a year, so do the free ones first.
         </p>}
       </section>
-      <label className="!mt-6 flex cursor-pointer items-start gap-3 text-sm pointer-coarse:min-h-11">
-        <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" checked={done} onChange={event => onDoneChange(event.target.checked)} />
-        <span><span className="block font-medium text-ink">I’m done with maps</span> <span className="block text-ink-muted">Stops the reminder on your Overview.</span></span>
-      </label>
     </>
   );
 }

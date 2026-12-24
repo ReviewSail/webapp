@@ -1,18 +1,17 @@
-import { useState } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { expect, it } from 'vitest';
 import { MapListingsField } from './MapListingsField';
 
-function Field({ onGoogle = false, timezone = 'Europe/Stockholm', name = 'Harbour Inn', onDone = () => {} }: { onGoogle?: boolean; timezone?: string; name?: string; onDone?: (done: boolean) => void }) {
-  const [done, setDone] = useState(false);
-  return <MapListingsField onGoogle={onGoogle} done={done} onDoneChange={value => { setDone(value); onDone(value); }} timezone={timezone} name={name} />;
-}
+const Field = ({ onGoogle = false, timezone = 'Europe/Stockholm', name = 'Harbour Inn' }: { onGoogle?: boolean; timezone?: string; name?: string }) =>
+  <MapListingsField onGoogle={onGoogle} timezone={timezone} name={name} />;
 const links = () => screen.queryAllByRole('link').map(link => link.textContent);
 const blue = () => screen.getAllByRole('link').filter(link => link.className.includes('bg-brand-600')).map(link => link.textContent);
 
 it('starts every host with Google Maps, without asking what kind of place it is', () => {
   render(<Field name="Loft & Lake" />);
   expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  // The reminder on the Overview has its own button, so there is nothing to save here.
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Start with Google Maps' })).toBeVisible();
   expect(blue()).toEqual(['Look up your place']);
   expect(screen.getByRole('link', { name: 'Look up your place' })).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=Loft%20%26%20Lake');
@@ -58,11 +57,4 @@ it('offers MapQuest, with its cost, only for a place in the US', () => {
   unmount();
   render(<Field timezone="America/Toronto" />);
   expect(links()).not.toContain('MapQuest');
-});
-
-it('lets the host stop the reminder', () => {
-  const onDone = vi.fn();
-  render(<Field onDone={onDone} />);
-  fireEvent.click(screen.getByRole('checkbox', { name: /I’m done with maps/ }));
-  expect(onDone).toHaveBeenCalledWith(true);
 });

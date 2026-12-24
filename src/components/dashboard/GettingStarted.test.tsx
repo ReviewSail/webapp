@@ -43,3 +43,13 @@ it('takes the host from the reminder straight to the maps step in Settings', () 
   render(<MemoryRouter><GettingStarted items={[{ key: 'maps', label: 'Get found on maps', done: false }]} location={{ id: 'a', name: 'Harbour Inn', timezone: 'UTC' } as Location} /></MemoryRouter>);
   expect(screen.getByRole('link', { name: /^Get found on maps/ })).toHaveAttribute('href', '/settings?tab=locations#maps');
 });
+
+it('lets the host stop the maps reminder right there, saved at once', async () => {
+  render(<MemoryRouter><GettingStarted items={[{ key: 'maps', label: 'Get found on maps', done: false }]} location={{ id: 'a', name: 'Harbour Inn', timezone: 'UTC' } as Location} /></MemoryRouter>);
+  for (const name of ['I’ve done this', 'Not for me']) {
+    mock.update.mockClear();
+    fireEvent.click(screen.getByRole('button', { name }));
+    await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', { mapsDone: true }));
+    await waitFor(() => expect(screen.getByRole('button', { name })).toBeEnabled());
+  }
+});
