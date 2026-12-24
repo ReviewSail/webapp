@@ -10,6 +10,7 @@ const config = {
   // Never fall back to guest/digest credentials: their schedules are independent.
   resendKey: Deno.env.get('OWNER_ALERT_RESEND_API_KEY'),
   from: Deno.env.get('OWNER_ALERT_RESEND_FROM_EMAIL'), appUrl: Deno.env.get('APP_URL'),
+  supabaseUrl: Deno.env.get('SUPABASE_URL'),
 };
 // The request handler authenticates cron before this lazy service client is used.
 const rpc = async (name: string, args: Record<string, unknown>) => {

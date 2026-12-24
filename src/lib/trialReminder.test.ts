@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { composeTrialReminder, sendTrialReminder } from '../../supabase/functions/owner-feedback-alerts/trialReminder';
 import { PLAN_PRICE_MONTHLY } from './plan';
 
-const config = { resendKey: 'test-key', from: 'alerts@example.invalid', appUrl: 'https://app.example.invalid' };
+const config = { resendKey: 'test-key', from: 'alerts@example.invalid', appUrl: 'https://app.example.invalid', supabaseUrl: 'https://db.example.invalid' };
 const billing = 'https://app.example.invalid/settings?tab=billing';
 const claim = { token: 'token-a', key: 'key-a', email: 'host@example.invalid', endsOn: '2027-01-06', property: 'Sea Inn' };
 const rpc = vi.fn();
@@ -43,6 +43,17 @@ describe('what the reminder says', () => {
     const [, path] = pictures[0].match(/src="https:\/\/app\.example\.invalid(\/[^"]+)"/)!;
     expect(existsSync(new URL(`../../public${path}`, import.meta.url))).toBe(true);
   });
+  it('shows the property’s own picture when it has one, still with our name on top', () => {
+    const { html } = composeTrialReminder({ endsOn: '2027-01-06', appUrl: origin, photoUrl: 'https://db.example.invalid/a.jpg?x=1&y=2' })!;
+    const [logo, photo, ...others] = html.match(/<img [^>]+>/g)!;
+    expect(others).toEqual([]);
+    expect(logo).toContain('alt="ReviewSail"');
+    const [, path] = logo.match(/src="https:\/\/app\.example\.invalid(\/[^"]+)"/)!;
+    expect(existsSync(new URL(`../../public${path}`, import.meta.url))).toBe(true);
+    expect(photo).toContain('src="https://db.example.invalid/a.jpg?x=1&amp;y=2"');
+    expect(photo).toContain('alt=""');
+    expect(html).not.toContain('lake-house');
+  });
   it('leaves the property out when there are several', () => {
     const email = composeTrialReminder({ endsOn: '2027-01-06', appUrl: origin })!;
     for (const body of [email.text, read(email.html)]) {
@@ -71,8 +82,29 @@ describe('sending it', () => {
     const [url, init] = send.mock.calls[0];
     expect(url).toBe('https://api.resend.com/emails');
     expect(init.headers['Idempotency-Key']).toBe('trial-reminder/key-a');
-    expect(JSON.parse(init.body)).toMatchObject({ from: 'alerts@example.invalid', to: ['host@example.invalid'], subject: 'Your free trial ends on Wednesday 6 January' });
+    expect(JSON.parse(init.body)).toMatchObject({ from: 'ReviewSail <alerts@example.invalid>', to: ['host@example.invalid'], subject: 'Your free trial ends on Wednesday 6 January' });
     expect(rpc).toHaveBeenLastCalledWith('finish_trial_reminder_v1', { p_token: 'token-a', p_sent: true });
+  });
+  it('keeps a sender name that is already set', async () => {
+    await sendTrialReminder({ ...config, from: 'Sail <a@example.invalid>' }, rpc, send);
+    expect(JSON.parse(send.mock.calls[0][1].body).from).toBe('Sail <a@example.invalid>');
+  });
+  it('sends the picture the host saved for the property', async () => {
+    const photo = '00000000-0000-4000-8000-0000000000c1/abc-1.jpg';
+    rpc.mockResolvedValueOnce({ data: { ...claim, photo }, error: null });
+    await sendTrialReminder(config, rpc, send);
+    expect(JSON.parse(send.mock.calls[0][1].body).html).toContain(`src="https://db.example.invalid/storage/v1/object/public/property-photos/${photo}"`);
+  });
+  it.each([
+    ['there is none', {}, {}],
+    ['its path is not one of ours', { photo: '../secret.jpg' }, {}],
+    ['the storage address is missing', { photo: '00000000-0000-4000-8000-0000000000c1/abc-1.jpg' }, { supabaseUrl: undefined }],
+  ])('sends the cottage when %s', async (_, extra, settings) => {
+    rpc.mockResolvedValueOnce({ data: { ...claim, ...extra }, error: null });
+    expect(await sendTrialReminder({ ...config, ...settings }, rpc, send)).toBe('sent');
+    const { html } = JSON.parse(send.mock.calls[0][1].body);
+    expect(html).toContain('/email/lake-house.jpg');
+    expect(html).not.toContain('property-photos');
   });
   it.each([
     ['refused', () => send.mockResolvedValueOnce(new Response('{}', { status: 422 }))],
