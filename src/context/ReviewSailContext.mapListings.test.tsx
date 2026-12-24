@@ -29,15 +29,15 @@ vi.mock('../integrations/supabase/client', () => ({ supabase: {
     return builder;
   },
 } }));
-beforeEach(() => { row.current = { id: 'loft', name: 'Loft 22', place_kind: null, maps_done: false }; });
+beforeEach(() => { row.current = { id: 'loft', name: 'Loft 22', maps_done: false }; });
 
-it('keeps the kind of place and the maps tick with the property', async () => {
+it('keeps the maps tick with the property', async () => {
   const client = createTestQueryClient();
   const { result } = renderHook(() => useReviewSail(), { wrapper: ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}><ReviewSailProvider>{children}</ReviewSailProvider></QueryClientProvider>
   ) });
-  await waitFor(() => expect(result.current.locations[0]).toMatchObject({ placeKind: null, mapsDone: false }));
-  await act(() => result.current.updateLocationSettings('loft', { placeKind: 'lodging', mapsDone: true }));
-  expect(row.current).toMatchObject({ place_kind: 'lodging', maps_done: true });
-  await waitFor(() => expect(result.current.locations[0]).toMatchObject({ placeKind: 'lodging', mapsDone: true }));
+  await waitFor(() => expect(result.current.locations[0]).toMatchObject({ mapsDone: false }));
+  await act(() => result.current.updateLocationSettings('loft', { mapsDone: true }));
+  expect(row.current).toMatchObject({ maps_done: true });
+  await waitFor(() => expect(result.current.locations[0]).toMatchObject({ mapsDone: true }));
 });

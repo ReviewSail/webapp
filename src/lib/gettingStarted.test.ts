@@ -43,13 +43,10 @@ describe('the getting-started list', () => {
     const list = gettingStarted({ location: { ...location, googlePlaceUrl: 'not a link' }, orders: [], paid: false });
     expect(list.find(item => item.key === 'google')!.done).toBe(false);
   });
-  it('reminds about the maps until the place is listed, or can’t be', () => {
+  it('reminds about the maps until the host is done with them', () => {
     const maps = (changes: Partial<Location>) => gettingStarted({ location: { ...location, ...changes }, orders: [], paid: false }).find(item => item.key === 'maps')!;
     expect(maps({})).toEqual({ key: 'maps', label: 'Get found on maps', done: false });
-    expect(maps({ placeKind: 'lodging' }).done).toBe(false);
-    expect(maps({ placeKind: 'lodging', mapsDone: true }).done).toBe(true);
-    // Google and Apple don't take a private home, so once the host has said so, the rest is optional.
-    expect(maps({ placeKind: 'home' }).done).toBe(true);
+    expect(maps({ mapsDone: true }).done).toBe(true);
   });
   it('offers the free trial only to an account that never had a plan', () => {
     const plan = (status: SubscriptionStatus, hadPlan = true) => gettingStarted({ location, orders: [], paid: false, status, hadPlan }).find(item => item.key === 'plan')!.label;
