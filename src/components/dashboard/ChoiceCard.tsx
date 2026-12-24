@@ -8,7 +8,8 @@ export function ChoiceCard({ group, title, hint, checked, onChoose }: {
   const id = useId();
   return (
     <label className={cn(
-      'block cursor-pointer rounded-xl border-2 px-4 py-3.5 transition-colors',
+      // Relative keeps the hidden radio inside the card; loose, it made the whole window scroll.
+      'relative block cursor-pointer rounded-xl border-2 px-4 py-3.5 transition-colors',
       'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-canvas',
       checked ? 'border-brand-700 bg-brand-50' : 'border-line bg-card hover:border-brand-200',
     )}>

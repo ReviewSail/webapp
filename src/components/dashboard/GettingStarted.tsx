@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, ChevronRight, MailCheck, MailOpen, Star, type LucideIcon } from 'lucide-react';
+import { Camera, ChevronRight, MailCheck, MailOpen, MapPin, Star, type LucideIcon } from 'lucide-react';
 import { useReviewSail, type Location } from '../../context/ReviewSailContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
@@ -102,8 +102,9 @@ function GuestMessages({ location, tested }: { location: Location; tested: boole
   );
 }
 
-const LATER: Record<'google' | 'photo' | 'test' | 'booking', { icon: LucideIcon; why: string; href?: string }> = {
+const LATER: Record<'google' | 'maps' | 'photo' | 'test' | 'booking', { icon: LucideIcon; why: string; href?: string }> = {
   google: { icon: Star, why: 'Guests get a button to review you on Google.', href: '/settings?tab=locations' },
+  maps: { icon: MapPin, why: 'See if your place can be listed, and where.', href: '/settings?tab=locations#maps' },
   photo: { icon: Camera, why: 'Guests see it on their page and in their emails.', href: '/settings?tab=locations' },
   test: { icon: MailOpen, why: 'We email you the message guests get after checkout.' },
   booking: { icon: MailCheck, why: 'Approve ours there, or it may hold them back.' },

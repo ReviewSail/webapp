@@ -2,7 +2,7 @@ import { isUsableReviewUrl } from './googleReviewUrl';
 import { onlyAirbnb, takesSite } from './bookingSites';
 import type { Location, Order, SubscriptionStatus } from '../context/ReviewSailContext';
 
-export type GettingStartedKey = 'plan' | 'guests' | 'google' | 'photo' | 'test' | 'booking';
+export type GettingStartedKey = 'plan' | 'guests' | 'google' | 'maps' | 'photo' | 'test' | 'booking';
 export type GettingStartedItem = { key: GettingStartedKey; label: string; done: boolean };
 
 /** What has to happen before a guest gets a message. The rest can wait. */
@@ -29,6 +29,9 @@ export function gettingStarted({ location, orders, paid, status = null, hadPlan 
       }]),
     { key: 'guests', label: 'Add your first booking', done: stays.some(order => order.source !== 'reviewsail_test') },
     { key: 'google', label: 'Add your Google review link', done: isUsableReviewUrl(location.googlePlaceUrl ?? '') },
+    // The host ticks this off in Settings. For a private home it is
+    // optional: Google and Apple don't take one.
+    { key: 'maps', label: 'Get found on maps', done: location.mapsDone === true || location.placeKind === 'home' },
     { key: 'photo', label: 'Add a photo of your place', done: !!location.photoPath },
     { key: 'test', label: 'See what guests get', done: stays.some(order => order.source === 'reviewsail_test') },
     // Booking.com holds back messages with links it hasn't approved. Nothing in

@@ -10,13 +10,13 @@ describe('the getting-started list', () => {
   it('lists what a guest’s first message needs, then what can wait', () => {
     const list = gettingStarted({ location, orders: [], paid: false });
     expect(list.map(item => [item.key, item.done])).toEqual([
-      ['plan', false], ['guests', false], ['google', false], ['photo', false], ['test', false], ['booking', false],
+      ['plan', false], ['guests', false], ['google', false], ['maps', false], ['photo', false], ['test', false], ['booking', false],
     ]);
     expect(list.find(item => item.key === 'booking')!.label).toBe('Let Booking.com deliver your messages');
   });
   it('ticks each step off from what has actually happened at this property', () => {
     const list = gettingStarted({
-      location: { ...location, onboardingComplete: true, googlePlaceUrl: 'https://g.page/r/example/review', photoPath: 'a/house.jpg', bookingComReady: true },
+      location: { ...location, onboardingComplete: true, googlePlaceUrl: 'https://g.page/r/example/review', photoPath: 'a/house.jpg', bookingComReady: true, mapsDone: true },
       orders: [stay('t', 'a', 'reviewsail_test'), stay('g')], paid: true,
     });
     expect(list.every(item => item.done)).toBe(true);
@@ -33,7 +33,7 @@ describe('the getting-started list', () => {
     expect(keys(null)).toContain('booking');
     expect(keys(['booking_com', 'airbnb'])).toContain('booking');
     expect(keys(['direct', 'airbnb'])).not.toContain('booking');
-    expect(keys(['direct'])).toEqual(['plan', 'guests', 'google', 'photo', 'test']);
+    expect(keys(['direct'])).toEqual(['plan', 'guests', 'google', 'maps', 'photo', 'test']);
   });
   it('asks a host with only Airbnb guests for no plan: they get no messages', () => {
     const list = gettingStarted({ location: { ...location, bookingSites: ['airbnb'] }, orders: [], paid: false });
@@ -42,6 +42,14 @@ describe('the getting-started list', () => {
   it('does not tick a Google link that would not open the review page', () => {
     const list = gettingStarted({ location: { ...location, googlePlaceUrl: 'not a link' }, orders: [], paid: false });
     expect(list.find(item => item.key === 'google')!.done).toBe(false);
+  });
+  it('reminds about the maps until the place is listed, or can’t be', () => {
+    const maps = (changes: Partial<Location>) => gettingStarted({ location: { ...location, ...changes }, orders: [], paid: false }).find(item => item.key === 'maps')!;
+    expect(maps({})).toEqual({ key: 'maps', label: 'Get found on maps', done: false });
+    expect(maps({ placeKind: 'lodging' }).done).toBe(false);
+    expect(maps({ placeKind: 'lodging', mapsDone: true }).done).toBe(true);
+    // Google and Apple don't take a private home, so once the host has said so, the rest is optional.
+    expect(maps({ placeKind: 'home' }).done).toBe(true);
   });
   it('offers the free trial only to an account that never had a plan', () => {
     const plan = (status: SubscriptionStatus, hadPlan = true) => gettingStarted({ location, orders: [], paid: false, status, hadPlan }).find(item => item.key === 'plan')!.label;

@@ -301,7 +301,7 @@ describe('overview once guests are going through', () => {
 
 describe('getting started, once everything is done', () => {
   it('goes away', () => {
-    Object.assign(fixture.state.locations[0], { onboardingComplete: true, photoPath: 'a/house.jpg', googlePlaceUrl: 'https://g.page/r/example/review', bookingComReady: true });
+    Object.assign(fixture.state.locations[0], { onboardingComplete: true, photoPath: 'a/house.jpg', googlePlaceUrl: 'https://g.page/r/example/review', bookingComReady: true, mapsDone: true });
     fixture.state.subscriptionStatus = 'active';
     fixture.state.orders = [{ id: 'test', locationId: 'a', customerId: 'guest', status: 'completed', source: 'reviewsail_test' }, { id: 'stay', locationId: 'a', customerId: 'guest', status: 'completed', source: 'csv' }];
     show();
