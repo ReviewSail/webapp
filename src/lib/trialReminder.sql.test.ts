@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TRIAL_REMINDER_DAYS } from './billingView';
 
 const folder = new URL('../../supabase/migrations/', import.meta.url);
-const migration = () => readFileSync(new URL(readdirSync(folder).find(name => name.endsWith('_trial_reminder_email.sql'))!, folder), 'utf8');
+const migration = (ending: string) => readFileSync(new URL(readdirSync(folder).find(name => name.endsWith(ending))!, folder), 'utf8');
 
 const HOST = '00000000-0000-4000-8000-00000000000a';
 const OWNER = '00000000-0000-4000-8000-0000000000a1';
@@ -16,7 +16,7 @@ const PARTNER = '00000000-0000-4000-8000-0000000000a2';
 const CLEANER = '00000000-0000-4000-8000-0000000000a3';
 const PLACE = '00000000-0000-4000-8000-0000000000c1';
 
-type Claim = { token: string; key: string; email: string; endsOn: string; property?: string } | null;
+type Claim = { token: string; key: string; email: string; endsOn: string; property?: string; photo?: string } | null;
 let db: PGlite;
 const one = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0];
 const claim = async () => (await one<{ v: Claim }>('SELECT public.claim_trial_reminder_v1() AS v')).v;
@@ -41,12 +41,13 @@ beforeAll(async () => {
     CREATE TABLE public.users (id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
       account_id uuid REFERENCES public.accounts(id) ON DELETE CASCADE, role text, email text, created_at timestamptz DEFAULT now());
     CREATE TABLE public.locations (id uuid PRIMARY KEY, account_id uuid REFERENCES public.accounts(id) ON DELETE CASCADE,
-      name text, timezone text, created_at timestamptz DEFAULT now());
+      name text, timezone text, photo_path text, created_at timestamptz DEFAULT now());
     CREATE TABLE public.account_deletions (account_id uuid, state text);
     CREATE TABLE private.known_timezones (name text PRIMARY KEY);
     INSERT INTO private.known_timezones VALUES ('UTC'), ('Europe/Stockholm'), ('Pacific/Auckland');
   `);
-  await db.exec(migration());
+  await db.exec(migration('_trial_reminder_email.sql'));
+  await db.exec(migration('_trial_reminder_photo.sql'));
 }, 60_000);
 afterAll(() => db.close());
 beforeEach(async () => {
@@ -54,6 +55,37 @@ beforeEach(async () => {
   await db.query(`INSERT INTO public.accounts (id, subscription_status, trial_ends_at) VALUES ($1, 'trialing', now() + interval '2 days 23 hours')`, [HOST]);
   await db.query(`INSERT INTO public.locations (id, account_id, name, timezone) VALUES ($1, $2, 'Lakeside Cottage', 'Europe/Stockholm')`, [PLACE, HOST]);
   await person(OWNER, 'admin', 'owner@example.com');
+});
+
+describe('the picture', () => {
+  const photo = (id: string, path: string | null) => db.query('UPDATE public.locations SET photo_path = $2 WHERE id = $1', [id, path]);
+  const SECOND = '00000000-0000-4000-8000-0000000000c2';
+  const THIRD = '00000000-0000-4000-8000-0000000000c3';
+  const place = (id: string, days: number) => db.query(
+    `INSERT INTO public.locations (id, account_id, name, timezone, created_at) VALUES ($1, $2, 'Another', 'UTC', now() + make_interval(days => $3))`, [id, HOST, days]);
+
+  it('is the one saved for the property', async () => {
+    await photo(PLACE, `${PLACE}/a.jpg`);
+    expect(await claim()).toMatchObject({ photo: `${PLACE}/a.jpg`, property: 'Lakeside Cottage' });
+  });
+  it('is left out when none is saved', async () => {
+    expect(await claim()).not.toHaveProperty('photo');
+  });
+  it('is the oldest property’s that has one, when there are several', async () => {
+    await place(THIRD, 2);
+    await place(SECOND, 1);
+    await photo(THIRD, `${THIRD}/c.jpg`);
+    await photo(SECOND, `${SECOND}/b.jpg`);
+    const due = await claim();
+    expect(due).toMatchObject({ photo: `${SECOND}/b.jpg` });
+    expect(due).not.toHaveProperty('property');
+  });
+  it('is never another host’s', async () => {
+    const OTHER = '00000000-0000-4000-8000-00000000000b';
+    await db.query('INSERT INTO public.accounts (id) VALUES ($1)', [OTHER]);
+    await db.query(`INSERT INTO public.locations (id, account_id, photo_path) VALUES ($1, $2, $3)`, [SECOND, OTHER, `${SECOND}/b.jpg`]);
+    expect(await claim()).not.toHaveProperty('photo');
+  });
 });
 
 describe('who is reminded', () => {
