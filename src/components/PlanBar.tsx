@@ -42,9 +42,12 @@ export function PlanBar() {
   if (!bar) return null;
   const tone = TONES[bar.tone];
   return (
-    <section aria-label="Your plan" className={cn('flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 text-[15px] md:px-8', bar.tone === 'quiet' ? 'py-1' : 'py-2.5', tone.bar)}>
+    <section aria-label="Your plan" className={cn('shrink-0 px-4 text-[15px] md:px-8', bar.tone === 'quiet' ? 'py-1' : 'py-2.5', tone.bar)}>
+      {/* As wide as the page below it (Layout), so the two line up. */}
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <p className="min-w-0"><strong className="font-semibold">{bar.lead}</strong> {bar.more}</p>
       <Link to="/settings?tab=billing" className={cn('inline-flex min-h-9 shrink-0 items-center font-semibold transition-colors pointer-coarse:min-h-11', tone.action)}>{bar.action}</Link>
+      </div>
     </section>
   );
 }

@@ -613,71 +613,88 @@
     }
   }
 
-  /* The Overview after setup: what is left to do, beside what guests will get. */
+  /* The Overview after setup: the next step on a wide picture, then what guests get beside what can wait. */
   .starter {
     container-type: inline-size;
   }
-  .starter-panel {
-    display: grid;
+  .starter-hero {
+    position: relative;
     overflow: hidden;
     border-radius: 20px;
     background: #00306b;
     color: #fff;
   }
-  .starter-steps {
-    padding: 28px 22px 30px;
-  }
-  .starter-later {
-    display: grid;
-    gap: 14px;
-  }
-  .guest-scene {
-    display: flex;
+  .starter-picture {
     position: relative;
-    flex-direction: column;
-    justify-content: flex-end;
-    /* The picture grows with the width; the messages stay below the house. */
-    min-height: calc(66cqw + 250px);
-    overflow: hidden;
-    padding: 14px;
-    color: #0b0b0d;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", system-ui, sans-serif;
+    height: clamp(180px, 56cqw, 300px);
   }
-  .guest-scene-title {
-    position: absolute;
-    top: 16px;
-    left: 20px;
-    color: #fff;
-    font-size: 15px;
-    font-weight: 600;
-  }
-  .guest-scene .gp-wallpaper {
+  .starter-picture > * {
     display: block;
     position: absolute;
-    inset: 0 0 auto;
+    inset: 0;
     width: 100%;
-    height: auto;
-    transform: translateY(-29%);
+    height: 100%;
+    object-fit: cover;
   }
-  .guest-scene .gp-notes {
+  .starter-words {
     position: relative;
-    margin: 0;
-    padding: 0;
+    padding: 24px 22px 26px;
   }
-  .guest-scene .gp-sender {
-    overflow: visible;
-    white-space: normal;
+  .starter-title {
+    font-size: clamp(28px, 4.1cqw, 46px);
   }
-  @container (min-width: 640px) {
-    .starter-later { grid-template-columns: 1fr 1fr; }
+  .starter-below {
+    display: grid;
+    gap: 20px;
   }
-  @container (min-width: 680px) {
-    .starter-panel { grid-template-columns: minmax(0, 1fr) clamp(340px, 43cqw, 420px); }
-    .starter-steps {
-      align-self: center;
-      padding: 28px;
+  .starter-message {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    column-gap: 16px;
+    position: relative;
+    padding-bottom: 26px;
+  }
+  .starter-message:last-child { padding-bottom: 0; }
+  /* The stay, from one message to the next. */
+  .starter-message:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    top: 44px;
+    bottom: 6px;
+    left: 18px;
+    width: 2px;
+    border-radius: 1px;
+    background: hsl(var(--line));
+  }
+  @container (min-width: 700px) {
+    .starter-hero {
+      display: flex;
+      align-items: center;
+      min-height: 384px;
     }
-    .guest-scene { min-height: 520px; }
+    .starter-picture {
+      position: absolute;
+      inset: 0;
+      height: auto;
+    }
+    /* A host's own photo keeps to the right, behind solid blue for the words. */
+    .starter-picture > img {
+      left: 42%;
+      width: 58%;
+    }
+    .starter-words {
+      width: 47%;
+      /* Above the treetops, so the words stay on calm sky and hills. */
+      padding: 32px 0 84px 44px;
+    }
+    .starter-hero[data-photo] .starter-words {
+      width: 42%;
+      padding-block: 40px;
+      padding-right: 28px;
+    }
+  }
+  @container (min-width: 880px) {
+    .starter-below:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
   }
 
   /* Beside sign-up: a guest's answer to the check-in, and the alert it puts on the host's phone. */

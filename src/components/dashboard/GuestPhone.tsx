@@ -159,17 +159,6 @@ function Notes({ place, messages }: { place: string; messages: Message[] }) {
   );
 }
 
-/** The lock screen's picture and messages without the phone, for the Overview. */
-export function MessageScene({ place, messages, label }: { place: string; messages: Message[]; label: string }) {
-  return (
-    <figure className="guest-scene" aria-label={label}>
-      <Lake />
-      <figcaption className="guest-scene-title">{label}</figcaption>
-      <Notes place={place} messages={messages} />
-    </figure>
-  );
-}
-
 /** A holiday home by a lake at dusk: the wallpaper. */
 function Lake() {
   return (
@@ -186,11 +175,41 @@ function Lake() {
       <path d="M308 392c-60-4-130-2-206 12 60 6 140 6 206 4z" fill="#0d2036" />
       <House />
       <path d="M20 420h70M34 434h40M12 450h64M104 430h62M116 446h50M96 464h84M196 470h70M262 446h40M284 424h22M236 458h38" stroke="#ffd9b8" strokeOpacity="0.55" strokeWidth="1.5" strokeLinecap="round" />
+      <Jetty />
+    </svg>
+  );
+}
+
+/** The same lake drawn wide, with calm water and hills on the left for words. Its foot is the panel's own blue. */
+export function WideLake() {
+  return (
+    <svg viewBox="-360 232 672 222" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="wide-sky" gradientUnits="userSpaceOnUse" x1="0" y1="206" x2="0" y2="400"><stop offset="0" stopColor="#0c2447" /><stop offset="0.66" stopColor="#2f5f8f" /><stop offset="1" stopColor="#e3a77c" /></linearGradient>
+        <linearGradient id="wide-lake" gradientUnits="userSpaceOnUse" x1="0" y1="398" x2="0" y2="454"><stop offset="0" stopColor="#8d7f83" /><stop offset="0.4" stopColor="#315a84" /><stop offset="1" stopColor="#00306b" /></linearGradient>
+      </defs>
+      <rect x="-800" y="-400" width="1112" height="606" fill="#0c2447" />
+      <rect x="-800" y="206" width="1112" height="194" fill="url(#wide-sky)" />
+      <path d="M-800 330h440c40-8 70-34 120-32s74 38 122 44 70-2 118 26l108-18c32-12 60 6 92-14s72-22 108 4l8 3v59H-800z" fill="#2c4a6e" />
+      <path d="M-800 366h440l14-20 10 13 13-25 14 22 11-16 15 21 16-11 13 17 18-6 12-17 11 15 15-22 13 21 16 7 15-12 11 14 18 3 12-15 10 11 14-19 13 20 20 7 18-4 14 12 22 2 24-8 20 9 44 4 28-10 14-16 10 14 14-22 12 20 12-14 12 18 14-8h8v32H-800z" fill="#132a45" />
+      <rect x="-800" y="398" width="1112" height="456" fill="url(#wide-lake)" />
+      <g opacity="0.3" transform="matrix(1 0 0 -0.55 0 625)"><House /></g>
+      <path d="M312 392c-60-4-134-2-210 12 60 6 144 6 210 4z" fill="#0d2036" />
+      <House />
+      <path d="M-20 412h46M20 422h70M104 430h62M284 424h22M-70 424h38" stroke="#ffd9b8" strokeOpacity="0.45" strokeWidth="1.4" strokeLinecap="round" />
+      <Jetty />
+    </svg>
+  );
+}
+
+/** The jetty in front of the house, with a rowing boat tied to it. */
+function Jetty() {
+  return (
+    <>
       <path d="M198 404h20l9 38h-38z" fill="#5a4a48" /><path d="M196.5 411h23M194.5 419h27M192.5 427h31M190.5 435h35" stroke="#2c2a33" strokeWidth="1.2" />
-      {/* A rowing boat tied to the jetty. */}
       <path d="M224 422l12 5" stroke="#d9cbb8" strokeWidth="0.9" /><path d="M236 439c14 3 32 3 44 0" stroke="#0d2036" strokeOpacity="0.55" strokeWidth="4" strokeLinecap="round" />
       <path d="M233 425q25 7 51-1l-8 14q-17 3-35 0z" fill="#f7f1e8" /><path d="M233 425q25 7 51-1l-2 4q-24 6-47 1z" fill="#9b2d22" /><path d="M250 428l3-3h12l2 3" fill="none" stroke="#7a5a45" strokeWidth="2" />
-    </svg>
+    </>
   );
 }
 

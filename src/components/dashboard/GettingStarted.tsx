@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, Check, MailCheck, MailOpen, Star, type LucideIcon } from 'lucide-react';
+import { Camera, ChevronRight, MailCheck, MailOpen, Star, type LucideIcon } from 'lucide-react';
 import { useReviewSail, type Location } from '../../context/ReviewSailContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
@@ -10,33 +10,36 @@ import { guestTimeline } from '../../lib/guestPreview';
 import { initialCheckin } from '../../lib/checkinChoice';
 import { isUsableReviewUrl } from '../../lib/googleReviewUrl';
 import { onlyAirbnb } from '../../lib/bookingSites';
-import { MessageScene } from './GuestPhone';
+import { cn } from '../../lib/utils';
+import { WideLake } from './GuestPhone';
 
 /**
- * Shown to administrators after setup. The blue panel holds only what a guest's
- * first message still needs, beside those messages; everything that can wait is
- * a card below it. Each part goes away as it is done.
+ * Shown to administrators after setup. The picture on top holds only what a
+ * guest's first message still needs, and is then the page's heading. Below it,
+ * what each guest will get, and what can wait. Each part goes as it is done.
  */
-export function GettingStarted({ items, location }: { items: GettingStartedItem[]; location: Location }) {
-  const needed = items.filter(item => NEEDED.includes(item.key));
+export function GettingStarted({ items, location, heading = 'h1' }: { items: GettingStartedItem[]; location: Location; heading?: 'h1' | 'h2' }) {
+  const needed = items.filter(item => NEEDED.includes(item.key) && !item.done);
   const later = items.filter(item => !NEEDED.includes(item.key) && !item.done);
-  const left = needed.filter(item => !item.done).length;
+  // For a host who has had no guests yet. Airbnb guests get no messages, so there is no promise about them.
+  const messages = needed.some(item => item.key === 'guests') && !onlyAirbnb(location.bookingSites);
+  const waiting = messages ? later.filter(item => item.key !== 'test') : later;
   return (
-    <div className="starter space-y-7">
-      {left > 0 && <NextSteps items={needed} left={left} location={location} />}
-      {later.length > 0 && <section aria-labelledby="starter-later-heading">
-        <h2 id="starter-later-heading" className="text-lg font-semibold tracking-tight">When you have a minute</h2>
-        <ul className="starter-later mt-3">{later.map(item => <LaterCard key={item.key} item={item} />)}</ul>
-      </section>}
+    <div className="starter space-y-5">
+      {needed.length > 0 && <NextStep items={needed} location={location} heading={heading} />}
+      {(messages || waiting.length > 0) && <div className="starter-below">
+        {messages && <GuestMessages location={location} tested={later.length === waiting.length} />}
+        {waiting.length > 0 && <Later items={waiting} />}
+      </div>}
     </div>
   );
 }
 
-function NextSteps({ items, left, location }: { items: GettingStartedItem[]; left: number; location: Location }) {
+function NextStep({ items, location, heading: Heading }: { items: GettingStartedItem[]; location: Location; heading: 'h1' | 'h2' }) {
   const { subscriptionStatus, hasStripePlan } = useReviewSail();
+  const [failedPhoto, setFailedPhoto] = useState('');
+  const photo = location.photoUrl && location.photoUrl !== failedPhoto ? location.photoUrl : null;
   const restarting = subscriptionStatus === 'canceled' || subscriptionStatus === 'past_due';
-  // Nobody to message, so no promise about messages either.
-  const airbnbOnly = onlyAirbnb(location.bookingSites);
   const details = {
     plan: {
       why: subscriptionStatus === 'past_due' ? 'Nothing goes to guests until your payment is fixed.'
@@ -45,59 +48,81 @@ function NextSteps({ items, left, location }: { items: GettingStartedItem[]; lef
       action: restarting ? startPlanLabel(subscriptionStatus, hasStripePlan) : 'Start trial', href: '/settings?tab=billing',
     },
     guests: {
-      why: airbnbOnly ? 'It’s kept here for your records.' : 'ReviewSail writes to that guest at the right time.',
+      why: onlyAirbnb(location.bookingSites) ? 'It’s kept here for your records.' : 'ReviewSail then writes to that guest for you, at the right time.',
       action: 'Add a booking', href: '/import',
     },
   };
-  // One thing to press first; the other stays quieter.
-  const first = items.find(item => !item.done)?.key;
+  const of = (item: GettingStartedItem) => details[item.key as keyof typeof details];
   return (
-    <section className="starter-panel" aria-labelledby="starter-heading">
-      <div className="starter-steps">
-        <h2 id="starter-heading" className="text-balance text-[26px] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[30px]">
-          {airbnbOnly ? 'One step left' : `${left === 1 ? 'One step' : 'Two steps'} until guests hear from you`}
-        </h2>
-        <ul className="mt-6 space-y-5">{items.map(({ key, label, done }) => {
-          const { why, action, href } = details[key as keyof typeof details];
-          return (
-            <li key={key} className="flex gap-3.5">
-              {done
-                ? <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[#00306b]"><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /></span>
-                : <span className="mt-0.5 h-6 w-6 shrink-0 rounded-full border-2 border-[#7fa6d1]" aria-hidden="true" />}
-              <div className="min-w-0">
-                <p className={done ? 'text-lg font-semibold text-[#a9c4e2]' : 'text-lg font-semibold'}>{label}{done && <span className="sr-only"> (done)</span>}</p>
-                {!done && <>
-                  <p className="mt-0.5 text-[15px] leading-normal text-[#d5e6f5]">{why}</p>
-                  <Link to={href} className={`mt-3 inline-flex h-11 items-center rounded-[10px] px-5 text-[15px] font-bold transition-colors focus-visible:ring-offset-[#00306b] ${
-                    key === first ? 'bg-white text-[#00306b] hover:bg-[#d5e6f5]' : 'border border-[#7fa6d1] text-white hover:bg-white/10'}`}>{action}</Link>
-                </>}
-              </div>
-            </li>
-          );
-        })}</ul>
+    <section className="starter-hero" data-photo={photo ? '' : undefined} aria-labelledby="starter-heading">
+      <div className="starter-picture">{photo ? <img src={photo} alt="" onError={() => setFailedPhoto(photo)} /> : <WideLake />}</div>
+      <div className="starter-words">
+        <Heading id="starter-heading" className="starter-title text-balance font-bold leading-[1.06] tracking-[-0.03em]">{items[0].label}</Heading>
+        <p className="mt-3 max-w-[34ch] text-pretty text-[17px] leading-normal text-[#e3eefa]">{of(items[0]).why}</p>
+        {/* One thing to press first; the other stays quieter. */}
+        <div className="mt-6 flex flex-wrap gap-3">{items.map((item, index) => (
+          <Link key={item.key} to={of(item).href} className={cn('inline-flex h-12 items-center justify-center rounded-xl px-6 text-base font-bold transition-colors focus-visible:ring-offset-[#00306b] max-sm:w-full',
+            index === 0 ? 'bg-white text-[#00306b] hover:bg-[#d5e6f5]' : 'border border-[#a9c4e2] bg-[#00306b] text-white hover:bg-[#0a3f82]')}>{of(item).action}</Link>
+        ))}</div>
       </div>
-      {!airbnbOnly && <MessageScene label="What each guest gets, and when" place={location.name} messages={guestTimeline({
-        checkin: initialCheckin(location, true), google: isUsableReviewUrl(location.googlePlaceUrl ?? ''),
-        arrival: location.usualArrival || '16:00', timezone: location.timezone || 'UTC',
-      })} />}
     </section>
   );
 }
 
-const LATER: Record<'google' | 'photo' | 'test' | 'booking', { icon: LucideIcon; why: string }> = {
-  google: { icon: Star, why: 'Guests get a button to review you on Google.' },
-  photo: { icon: Camera, why: 'Guests see it on their page and in their emails.' },
+const PANEL = 'rounded-[20px] border border-line bg-card p-5 sm:p-7';
+
+/** The messages this property's guests get, along their stay. */
+function GuestMessages({ location, tested }: { location: Location; tested: boolean }) {
+  const { busy, sendTest } = useTestEmail();
+  const messages = guestTimeline({
+    checkin: initialCheckin(location, true), google: isUsableReviewUrl(location.googlePlaceUrl ?? ''),
+    arrival: location.usualArrival || '16:00', timezone: location.timezone || 'UTC',
+  });
+  return (
+    <section className={PANEL} aria-labelledby="starter-messages-heading">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 id="starter-messages-heading" className="text-xl font-semibold tracking-tight">What each guest gets</h2>
+        {!tested && <button type="button" onClick={sendTest} disabled={busy}
+          className="inline-flex h-10 items-center rounded-lg border border-line px-4 text-[15px] font-semibold text-brand-700 transition-colors hover:border-brand-300 hover:bg-canvas disabled:opacity-50 pointer-coarse:h-11">{busy ? 'Sending…' : 'Email me a test'}</button>}
+      </div>
+      <ol className="mt-6">{messages.map(({ when, what, why }) => (
+        <li key={when} className="starter-message">
+          <svg width="38" height="38" viewBox="0 0 34 34" aria-hidden="true">
+            <rect width="34" height="34" rx="9" fill="#1a7fe8" /><rect x="6.5" y="9.5" width="21" height="15" rx="2.5" fill="#fff" />
+            <path d="M7.5 11l9.5 7.5 9.5-7.5" fill="none" stroke="#1a7fe8" strokeWidth="1.6" />
+          </svg>
+          <div className="min-w-0">
+            <p className="text-sm text-ink-muted">{when}</p>
+            <p className="text-[17px] font-semibold leading-snug text-ink">{what}</p>
+            <p className="mt-0.5 text-pretty text-[15px] leading-normal text-ink-muted">{why}</p>
+          </div>
+        </li>
+      ))}</ol>
+    </section>
+  );
+}
+
+const LATER: Record<'google' | 'photo' | 'test' | 'booking', { icon: LucideIcon; why: string; href?: string }> = {
+  google: { icon: Star, why: 'Guests get a button to review you on Google.', href: '/settings?tab=locations' },
+  photo: { icon: Camera, why: 'Guests see it on their page and in their emails.', href: '/settings?tab=locations' },
   test: { icon: MailOpen, why: 'We email you the message guests get after checkout.' },
   booking: { icon: MailCheck, why: 'Approve ours there, or it may hold them back.' },
 };
 
-function LaterCard({ item }: { item: GettingStartedItem }) {
-  const { sendTestReviewRequest, activeLocationId, updateLocationSettings } = useReviewSail();
+function Later({ items }: { items: GettingStartedItem[] }) {
+  return (
+    <section className={cn(PANEL, 'pb-2 sm:pb-3')} aria-labelledby="starter-later-heading">
+      <h2 id="starter-later-heading" className="flex min-h-10 items-center text-xl font-semibold tracking-tight">When you have a minute</h2>
+      <ul className="mt-2 divide-y divide-line">{items.map(item => <LaterRow key={item.key} item={item} />)}</ul>
+    </section>
+  );
+}
+
+function useTestEmail() {
+  const { sendTestReviewRequest } = useReviewSail();
   const { session } = useAuth();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
-  const [showHow, setShowHow] = useState(false);
-  const { icon: Icon, why } = LATER[item.key as keyof typeof LATER];
   const sendTest = async () => {
     if (busy) return;
     setBusy(true);
@@ -107,34 +132,46 @@ function LaterCard({ item }: { item: GettingStartedItem }) {
       else toast.error(result.error || 'We couldn’t send the test. Try again in a minute.');
     } finally { setBusy(false); }
   };
+  return { busy, sendTest };
+}
+
+/** The whole row is what you press. */
+function LaterRow({ item }: { item: GettingStartedItem }) {
+  const { activeLocationId, updateLocationSettings } = useReviewSail();
+  const { toast } = useToast();
+  const test = useTestEmail();
+  const [saving, setSaving] = useState(false);
+  const [showHow, setShowHow] = useState(false);
+  const { icon: Icon, why, href } = LATER[item.key as keyof typeof LATER];
   const markBookingReady = async () => {
-    if (!activeLocationId || busy) return;
-    setBusy(true);
+    if (!activeLocationId || saving) return;
+    setSaving(true);
     try { await updateLocationSettings(activeLocationId, { bookingComReady: true }); }
     catch { toast.error('We couldn’t save that. Try again.'); }
-    finally { setBusy(false); }
+    finally { setSaving(false); }
   };
-  const link = 'inline-flex min-h-9 items-center text-[15px] font-semibold text-brand-700 hover:underline disabled:opacity-50 pointer-coarse:min-h-11';
-  const action: ReactNode = item.key === 'test'
-    ? <button type="button" onClick={sendTest} disabled={busy} className={link}>{busy ? 'Sending…' : 'Email me a test'}</button>
-    : item.key === 'booking'
-    ? <button type="button" aria-expanded={showHow} onClick={() => setShowHow(open => !open)} className={link}>Show how</button>
-    : <Link to="/settings?tab=locations" className={link}>{item.key === 'google' ? 'Add link' : 'Add a photo'}</Link>;
+  const row = 'group flex w-full items-center gap-4 py-4 text-left disabled:opacity-50';
+  const words = <>
+    <Icon className="h-6 w-6 shrink-0 text-brand-700" strokeWidth={1.7} aria-hidden="true" />
+    <span className="min-w-0 flex-1">
+      <span className="block text-base font-semibold text-ink group-hover:text-brand-700">{item.label}</span>{' '}
+      <span className="mt-0.5 block text-pretty text-[15px] leading-normal text-ink-muted">{test.busy ? 'Sending…' : why}</span>
+    </span>
+    <ChevronRight className={cn('h-5 w-5 shrink-0 text-ink-faint transition-transform', showHow && 'rotate-90')} aria-hidden="true" />
+  </>;
+  const small = 'inline-flex min-h-9 items-center text-[15px] font-semibold text-brand-700 hover:underline disabled:opacity-50 pointer-coarse:min-h-11';
   return (
-    <li className="flex gap-4 rounded-[14px] border border-line bg-card p-5">
-      <Icon className="mt-0.5 h-6 w-6 shrink-0 text-brand-700" strokeWidth={1.7} aria-hidden="true" />
-      <div className="min-w-0">
-        <h3 className="text-base font-semibold text-ink">{item.label}</h3>
-        <p className="mt-0.5 text-[15px] leading-normal text-ink-muted">{why}</p>
-        <div className="mt-1.5">{action}</div>
-        {item.key === 'booking' && showHow && <div className="mt-2 text-[15px] leading-normal text-ink-muted">
-          <p>In your Booking.com extranet’s messaging settings, approve emails from reviewsail.com and links to app.reviewsail.com. Otherwise Booking.com may hold the messages back.</p>
-          <div className="mt-2 flex flex-wrap gap-x-5">
-            <button type="button" onClick={markBookingReady} disabled={busy} className={link}>I’ve done this</button>
-            <button type="button" onClick={markBookingReady} disabled={busy} className={link}>I don’t use Booking.com</button>
-          </div>
-        </div>}
-      </div>
+    <li>
+      {href ? <Link to={href} className={row}>{words}</Link>
+        : item.key === 'test' ? <button type="button" onClick={test.sendTest} disabled={test.busy} className={row}>{words}</button>
+        : <button type="button" aria-expanded={showHow} onClick={() => setShowHow(open => !open)} className={row}>{words}</button>}
+      {item.key === 'booking' && showHow && <div className="pb-4 pl-10 text-[15px] leading-normal text-ink-muted">
+        <p>In your Booking.com extranet’s messaging settings, approve emails from reviewsail.com and links to app.reviewsail.com. Otherwise Booking.com may hold the messages back.</p>
+        <div className="mt-2 flex flex-wrap gap-x-5">
+          <button type="button" onClick={markBookingReady} disabled={saving} className={small}>I’ve done this</button>
+          <button type="button" onClick={markBookingReady} disabled={saving} className={small}>I don’t use Booking.com</button>
+        </div>
+      </div>}
     </li>
   );
 }
