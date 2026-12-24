@@ -1,75 +1,172 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import ReviewReply from './ReviewReply';
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), active: 'loc-a' }));
 vi.mock('../integrations/supabase/client', () => ({ supabase: { functions: { invoke: mocks.invoke } } }));
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({
-  activeLocationId: 'loc-a', locations: [{ id: 'loc-a', name: 'Gransäng Loft House' }],
+  activeLocationId: mocks.active, locations: [{ id: 'loc-a', name: 'Gransäng Loft House' }, { id: 'loc-b', name: 'Harbour Inn' }],
 }) }));
 
 // supabase-js reports a non-2xx answer as an error whose body sits in context.
 const httpError = (body: unknown) => ({ message: 'Edge Function returned a non-2xx status code',
   context: new Response(JSON.stringify(body), { status: 503 }) });
+const answer = (draft: string) => ({ data: { draft }, error: null });
+const REVIEW = 'Underbart loft, bastun var fantastisk.';
+const clipboard = { writeText: vi.fn(), readText: vi.fn() };
+let view: ReturnType<typeof render>;
 
 beforeEach(() => {
-  mocks.invoke.mockReset().mockResolvedValue({ data: { draft: 'Tack för att du bodde hos oss!' }, error: null });
-  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
-  render(<ReviewReply />);
+  mocks.active = 'loc-a';
+  mocks.invoke.mockReset().mockResolvedValue(answer('Tack för att du bodde hos oss!'));
+  clipboard.writeText.mockReset().mockResolvedValue(undefined);
+  clipboard.readText.mockReset().mockResolvedValue(REVIEW);
+  Object.assign(navigator, { clipboard });
+  view = render(<ReviewReply />);
 });
 
-const paste = (text = 'Underbart loft, bastun var fantastisk.') =>
-  fireEvent.change(screen.getByLabelText('The guest’s review'), { target: { value: text } });
+const box = () => screen.getByLabelText('The guest’s review') as HTMLTextAreaElement;
+const type = (text = REVIEW) => fireEvent.change(box(), { target: { value: text } });
+/** What a browser does: the paste event first, then the text lands in the field. */
+const paste = (text = REVIEW) => { fireEvent.paste(box(), { clipboardData: { getData: () => text } }); type(text); };
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const sent = (call = 0) => mocks.invoke.mock.calls[call][1].body;
+const reply = () => screen.findByLabelText('Your reply');
 
-it('asks only for the review, the stars and a tone: no topic list to fill in', () => {
-  expect(screen.getByRole('heading', { name: 'Review replies' })).toBeInTheDocument();
-  expect(screen.queryByText(/Review Topic/i)).not.toBeInTheDocument();
-  expect(screen.getByRole('radiogroup', { name: 'Stars they gave (optional)' })).toBeInTheDocument();
-  expect(screen.getByRole('radio', { name: 'Warm' })).toBeChecked();
-  expect(screen.getByText(/same language as the review/i)).toBeInTheDocument();
+it('asks for nothing but the review', () => {
+  expect(screen.getByRole('heading', { level: 1, name: 'Review replies' })).toBeInTheDocument();
+  expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+  expect(screen.getByText(/Google, Booking\.com or Airbnb/)).toBeInTheDocument();
+  expect(screen.getByText(/same language/)).toBeInTheDocument();
 });
 
-it('waits for a review before it can write', () => {
-  expect(screen.getByRole('button', { name: 'Write a reply' })).toBeDisabled();
+it('shows an example, signed by this property, until there is a reply', async () => {
+  const example = screen.getByRole('figure', { name: 'Example' });
+  expect(within(example).getByText(/Gransäng Loft House/)).toBeInTheDocument();
   paste();
-  expect(screen.getByRole('button', { name: 'Write a reply' })).toBeEnabled();
+  await reply();
+  expect(screen.queryByRole('figure', { name: 'Example' })).not.toBeInTheDocument();
 });
 
-it('sends the property, review, stars and tone, then shows an editable reply to copy', async () => {
+it('writes the reply as soon as a review is pasted, once', async () => {
   paste();
-  fireEvent.click(screen.getByRole('radio', { name: '5 stars' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'Short' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Write a reply' }));
-  expect(mocks.invoke).toHaveBeenCalledWith('generate-review-reply', { body: {
-    locationId: 'loc-a', reviewText: 'Underbart loft, bastun var fantastisk.', rating: 5, tone: 'short',
-  } });
-  const reply = await screen.findByLabelText('Your reply');
-  expect(reply).toHaveValue('Tack för att du bodde hos oss!');
-  fireEvent.click(screen.getByRole('button', { name: 'Copy reply' }));
-  await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Tack för att du bodde hos oss!'));
-  expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  expect(await reply()).toHaveValue('Tack för att du bodde hos oss!');
+  expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  expect(mocks.invoke).toHaveBeenCalledWith('generate-review-reply', { body: { locationId: 'loc-a', reviewText: REVIEW, tone: 'warm' } });
+});
+
+it('pastes and writes with one button', async () => {
+  press('Paste the review');
+  expect(await reply()).toHaveValue('Tack för att du bodde hos oss!');
+  expect(box()).toHaveValue(REVIEW);
+  expect(sent().reviewText).toBe(REVIEW);
+});
+
+it('says how to go on when the browser won’t hand over what was copied', async () => {
+  clipboard.readText.mockRejectedValue(new Error('denied'));
+  press('Paste the review');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Your browser didn’t allow that. Paste the review into the box instead.');
+  expect(box()).toHaveFocus();
+  expect(mocks.invoke).not.toHaveBeenCalled();
+});
+
+it('says so when nothing was copied', async () => {
+  clipboard.readText.mockResolvedValue('  ');
+  press('Paste the review');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Copy the review first, then press this again.');
+});
+
+it('waits for the button when a review is typed', async () => {
+  type();
+  expect(mocks.invoke).not.toHaveBeenCalled();
+  press('Write a reply');
+  await reply();
+  expect(mocks.invoke).toHaveBeenCalledTimes(1);
+});
+
+it('does not write by itself when text is pasted into the middle of a review', () => {
+  type('Lovely place. ');
+  box().setSelectionRange(14, 14);
+  fireEvent.paste(box(), { clipboardData: { getData: () => 'And the sauna!' } });
+  type('Lovely place. And the sauna!');
+  expect(mocks.invoke).not.toHaveBeenCalled();
+});
+
+it('asks for the words when a link is pasted', async () => {
+  paste('https://maps.app.goo.gl/abc');
+  expect(await screen.findByRole('alert')).toHaveTextContent('That’s a link. Copy the words of the review instead.');
+  expect(mocks.invoke).not.toHaveBeenCalled();
+});
+
+it('copies the reply and says where it goes', async () => {
+  paste();
+  fireEvent.change(await reply(), { target: { value: 'Tack, Anna!' } });
+  press('Copy reply');
+  await waitFor(() => expect(clipboard.writeText).toHaveBeenCalledWith('Tack, Anna!'));
+  expect(await screen.findByText('Copied. Now paste it under the review.')).toBeInTheDocument();
+});
+
+it('changes the tone afterwards, offering only the other ones', async () => {
+  paste();
+  await reply();
+  expect(screen.queryByRole('button', { name: 'Make it warmer' })).not.toBeInTheDocument();
+  mocks.invoke.mockResolvedValue(answer('Tack!'));
+  press('Make it shorter');
+  await waitFor(() => expect(screen.getByLabelText('Your reply')).toHaveValue('Tack!'));
+  expect(sent(1).tone).toBe('short');
+  expect(screen.queryByRole('button', { name: 'Make it shorter' })).not.toBeInTheDocument();
+  press('Make it more formal');
+  await waitFor(() => expect(sent(2).tone).toBe('professional'));
+});
+
+it('keeps the host’s edited reply one press away after another version', async () => {
+  paste();
+  fireEvent.change(await reply(), { target: { value: 'My own words' } });
+  mocks.invoke.mockResolvedValue(answer('Something else'));
+  press('Try another');
+  await waitFor(() => expect(screen.getByLabelText('Your reply')).toHaveValue('Something else'));
+  expect(sent(1).tone).toBe('warm');
+  press('Bring back the last one');
+  expect(screen.getByLabelText('Your reply')).toHaveValue('My own words');
+});
+
+it('keeps the reply when another version fails', async () => {
+  paste();
+  await reply();
+  mocks.invoke.mockResolvedValue({ data: null, error: httpError({ error: 'Busy right now. Try again in a minute.', code: 'busy' }) });
+  press('Make it shorter');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Busy right now. Try again in a minute.');
+  expect(screen.getByLabelText('Your reply')).toHaveValue('Tack för att du bodde hos oss!');
+  expect(screen.getByRole('button', { name: 'Make it shorter' })).toBeInTheDocument();
+});
+
+it('offers a new reply once the review or the property is another one', async () => {
+  paste();
+  await reply();
+  expect(screen.queryByRole('button', { name: 'Write a reply' })).not.toBeInTheDocument();
+  mocks.active = 'loc-b';
+  view.rerender(<ReviewReply />);
+  press('Write a reply');
+  await waitFor(() => expect(sent(1).locationId).toBe('loc-b'));
 });
 
 it('says calmly when drafts are not switched on yet, instead of a raw error', async () => {
   mocks.invoke.mockResolvedValue({ data: null, error: httpError({ error: 'x', code: 'not_configured' }) });
   paste();
-  fireEvent.click(screen.getByRole('button', { name: 'Write a reply' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Reply drafts are not switched on yet.');
-  expect(screen.queryByText(/non-2xx/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/non-2xx|Claude/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Write a reply' })).toBeEnabled();
 });
 
-it('shows the server’s own plain message for other problems', async () => {
-  mocks.invoke.mockResolvedValue({ data: null, error: httpError({ error: 'Claude is busy right now. Try again in a minute.', code: 'busy' }) });
+it('goes on to the next review with an empty box, and ignores a late answer', async () => {
   paste();
-  fireEvent.click(screen.getByRole('button', { name: 'Write a reply' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Claude is busy right now. Try again in a minute.');
-});
-
-it('can start over', async () => {
-  paste();
-  fireEvent.click(screen.getByRole('button', { name: 'Write a reply' }));
-  await screen.findByLabelText('Your reply');
-  fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+  await reply();
+  let late!: (value: unknown) => void;
+  mocks.invoke.mockReturnValue(new Promise(resolve => { late = resolve; }));
+  press('Try another');
+  press('Next review');
+  expect(box()).toHaveValue('');
+  expect(box()).toHaveFocus();
+  await act(async () => { late(answer('Too late')); });
   expect(screen.queryByLabelText('Your reply')).not.toBeInTheDocument();
-  expect(screen.getByLabelText('The guest’s review')).toHaveValue('');
 });
