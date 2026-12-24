@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, expect, it, vi } from 'vitest';
 import ReviewReply from './ReviewReply';
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), active: 'loc-a', status: 'trialing', loading: false }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), active: 'loc-a', status: 'trialing', loading: false, sites: null as string[] | null }));
 vi.mock('../integrations/supabase/client', () => ({ supabase: { functions: { invoke: mocks.invoke } } }));
 vi.mock('../context/ReviewSailContext', () => ({ useReviewSail: () => ({
-  activeLocationId: mocks.active, subscriptionStatus: mocks.status, loading: mocks.loading, locations: [{ id: 'loc-a', name: 'Gransäng Loft House' }, { id: 'loc-b', name: 'Harbour Inn' }],
+  activeLocationId: mocks.active, subscriptionStatus: mocks.status, loading: mocks.loading, locations: [{ id: 'loc-a', name: 'Gransäng Loft House', bookingSites: mocks.sites }, { id: 'loc-b', name: 'Harbour Inn' }],
 }) }));
 
 // supabase-js reports a non-2xx answer as an error whose body sits in context.
@@ -17,7 +17,7 @@ const clipboard = { writeText: vi.fn(), readText: vi.fn() };
 let view: ReturnType<typeof render>;
 
 beforeEach(() => {
-  Object.assign(mocks, { active: 'loc-a', status: 'trialing', loading: false });
+  Object.assign(mocks, { active: 'loc-a', status: 'trialing', loading: false, sites: null });
   mocks.invoke.mockReset().mockResolvedValue(answer('Tack för att du bodde hos oss!'));
   clipboard.writeText.mockReset().mockResolvedValue(undefined);
   clipboard.readText.mockReset().mockResolvedValue(REVIEW);
@@ -106,16 +106,47 @@ it('copies the reply and says where it goes', async () => {
   expect(await screen.findByText('Copied. Now paste it under the review.')).toBeInTheDocument();
 });
 
+const siteLinks = () => within(screen.getByRole('list', { name: 'Open your reviews' })).getAllByRole('link');
+
+it('opens the places the reviews are, before there is one to answer', () => {
+  expect(siteLinks().map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+    ['Google', 'https://www.google.com/maps/search/?api=1&query=Grans%C3%A4ng%20Loft%20House'],
+    ['Booking.com', 'https://admin.booking.com/'],
+    ['Airbnb', 'https://www.airbnb.com/progress/reviews'],
+  ]);
+  for (const link of siteLinks()) {
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  }
+});
+
+it('leaves out a site this property doesn’t take guests from', () => {
+  mocks.sites = ['booking_com', 'direct'];
+  view.rerender(<ReviewReply />);
+  expect(siteLinks().map(link => link.textContent)).toEqual(['Google', 'Booking.com']);
+});
+
+it('puts the way back to the review beside a copied reply, and not before', async () => {
+  paste();
+  await reply();
+  expect(screen.queryByRole('list', { name: 'Open your reviews' })).not.toBeInTheDocument();
+  press('Copy reply');
+  await screen.findByText('Copied. Now paste it under the review.');
+  expect(siteLinks()).toHaveLength(3);
+  fireEvent.change(screen.getByLabelText('Your reply'), { target: { value: 'Tack!' } });
+  expect(screen.queryByRole('list', { name: 'Open your reviews' })).not.toBeInTheDocument();
+});
+
 it('changes the tone afterwards, offering only the other ones', async () => {
   paste();
   await reply();
-  expect(screen.queryByRole('button', { name: 'Make it warmer' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Warmer' })).not.toBeInTheDocument();
   mocks.invoke.mockResolvedValue(answer('Tack!'));
-  press('Make it shorter');
+  press('Shorter');
   await waitFor(() => expect(screen.getByLabelText('Your reply')).toHaveValue('Tack!'));
   expect(sent(1).tone).toBe('short');
-  expect(screen.queryByRole('button', { name: 'Make it shorter' })).not.toBeInTheDocument();
-  press('Make it more formal');
+  expect(screen.queryByRole('button', { name: 'Shorter' })).not.toBeInTheDocument();
+  press('More formal');
   await waitFor(() => expect(sent(2).tone).toBe('professional'));
 });
 
@@ -126,7 +157,7 @@ it('keeps the host’s edited reply one press away after another version', async
   press('Try another');
   await waitFor(() => expect(screen.getByLabelText('Your reply')).toHaveValue('Something else'));
   expect(sent(1).tone).toBe('warm');
-  press('Bring back the last one');
+  press('Undo');
   expect(screen.getByLabelText('Your reply')).toHaveValue('My own words');
 });
 
@@ -134,10 +165,10 @@ it('keeps the reply when another version fails', async () => {
   paste();
   await reply();
   mocks.invoke.mockResolvedValue({ data: null, error: httpError({ error: 'Busy right now. Try again in a minute.', code: 'busy' }) });
-  press('Make it shorter');
+  press('Shorter');
   expect(await screen.findByRole('alert')).toHaveTextContent('Busy right now. Try again in a minute.');
   expect(screen.getByLabelText('Your reply')).toHaveValue('Tack för att du bodde hos oss!');
-  expect(screen.getByRole('button', { name: 'Make it shorter' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Shorter' })).toBeInTheDocument();
 });
 
 it('offers a new reply once the review or the property is another one', async () => {
