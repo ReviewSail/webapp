@@ -7,8 +7,10 @@ import { assessGoogleReviewUrl } from '../lib/googleReviewUrl';
 import { formatHourInZone } from '../lib/timezones';
 import { PropertyLocationPicker } from '../components/settings/PropertyLocationPicker';
 import { BookingSitesField } from '../components/settings/BookingSitesField';
+import { MapListingsField, useScrollHere } from '../components/settings/MapListingsField';
 import { bookingSitesKey, takesSite, type BookingSite } from '../lib/bookingSites';
-import { useSearchParams } from 'react-router-dom';
+import type { PlaceKind } from '../lib/mapListings';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useReviewSail, type Location } from '../context/ReviewSailContext';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -62,6 +64,8 @@ function savedForm(loc: Location) {
     recoveryEmail: loc.recoveryEmail ?? '',
     whatsappPhone: loc.whatsappPhone ?? '',
     sites: bookingSitesKey(loc.bookingSites),
+    placeKind: loc.placeKind ?? null,
+    mapsDone: loc.mapsDone ?? false,
   };
 }
 
@@ -80,9 +84,10 @@ function secondMessageWindow(hour: number) {
 }
 
 /** One titled group of property settings; its title names the region. */
-function SettingsGroup({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+function SettingsGroup({ title, note, scrollHere = false, children }: { title: string; note: string; scrollHere?: boolean; children: ReactNode }) {
+  const here = useScrollHere<HTMLElement>(scrollHere);
   return (
-    <section aria-label={title} className="border-t border-line p-6 first:border-t-0 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8">
+    <section ref={here} aria-label={title} className="scroll-mt-4 border-t border-line p-6 first:border-t-0 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8">
       <div className="mb-5 md:mb-0">
         <h3 className="text-base font-semibold text-ink">{title}</h3>
         <p className="mt-0.5 text-xs text-ink-muted">{note}</p>
@@ -108,6 +113,7 @@ export default function SettingsPage() {
     sendingLimits,
   } = useReviewSail();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { hash } = useLocation();
   const { toast } = useToast();
 
   const activeTab = searchParams.get('tab') || 'locations';
@@ -136,6 +142,8 @@ export default function SettingsPage() {
   const [recoveryEmail, setRecoveryEmail] = useState(activeLoc?.recoveryEmail ?? '');
   const [whatsappPhone, setWhatsappPhone] = useState(activeLoc?.whatsappPhone ?? '');
   const [sites, setSites] = useState<BookingSite[] | null>(activeLoc?.bookingSites ?? null);
+  const [placeKind, setPlaceKind] = useState<PlaceKind | null>(activeLoc?.placeKind ?? null);
+  const [mapsDone, setMapsDone] = useState(activeLoc?.mapsDone ?? false);
 
   // Assessed live so the manager sees where guests will land before saving.
   const googleAssessment = useMemo(() => assessGoogleReviewUrl(googleUrl), [googleUrl]);
@@ -160,6 +168,8 @@ export default function SettingsPage() {
       setRecoveryEmail(saved.recoveryEmail);
       setWhatsappPhone(saved.whatsappPhone);
       setSites(activeLoc.bookingSites ?? null);
+      setPlaceKind(saved.placeKind);
+      setMapsDone(saved.mapsDone);
     }
   }, [activeLoc]);
   // Another property's messages start closed.
@@ -167,7 +177,7 @@ export default function SettingsPage() {
 
   const form: ReturnType<typeof savedForm> = {
     googleUrl, sendHour, timezone, enableEmail, enableSms, senderName, midstayEnabled,
-    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone, sites: bookingSitesKey(sites),
+    mode, arrival, checkout, midstayDay, recoveryEmail, whatsappPhone, sites: bookingSitesKey(sites), placeKind, mapsDone,
   };
   const saved = activeLoc ? savedForm(activeLoc) : null;
   const unsaved = !!saved && (Object.keys(saved) as (keyof typeof saved)[]).some(k => saved[k] !== form[k]);
@@ -317,6 +327,8 @@ export default function SettingsPage() {
         recoveryEmail,
         whatsappPhone: normalizedWhatsApp || '',
         bookingSites: sites,
+        placeKind,
+        mapsDone,
       });
       toast.success('Settings saved.');
     } catch (err: any) {
@@ -489,6 +501,9 @@ export default function SettingsPage() {
                 </div>
                 <PropertyLocationPicker timezone={timezone} onChange={setTimezone} onPendingChange={setZonePending} />
                 <BookingSitesField sites={sites} onChange={setSites} />
+              </SettingsGroup>
+              <SettingsGroup title="Get found on maps" note="Where guests can find you besides the booking sites." scrollHere={hash === '#maps'}>
+                <MapListingsField kind={placeKind} onKindChange={setPlaceKind} done={mapsDone} onDoneChange={setMapsDone} timezone={timezone} />
               </SettingsGroup>
               <SettingsGroup title="During the stay" note="A short check-in while guests are there, so a problem reaches you before it reaches a review.">
                 <CheckinSettings enabled={midstayEnabled} setEnabled={setMidstayEnabled}

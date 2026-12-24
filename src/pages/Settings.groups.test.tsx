@@ -25,7 +25,7 @@ const group = (name: string) => screen.getByRole('region', { name });
 it('splits the property settings into plain groups, in the order of a stay', () => {
   const headings = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent);
   // The help code comes after them, in a card of its own (Settings.layout.test.tsx).
-  expect(headings).toEqual(['Your property', 'During the stay', 'After checkout', 'How guests reach you', 'Guest help link']);
+  expect(headings).toEqual(['Your property', 'Get found on maps', 'During the stay', 'After checkout', 'How guests reach you', 'Guest help link']);
 });
 
 it('puts each setting in the group you would look for it in', () => {

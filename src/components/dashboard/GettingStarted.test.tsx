@@ -38,3 +38,8 @@ it('ticks it off for a host who doesn’t use Booking.com', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'I don’t use Booking.com' }));
   await waitFor(() => expect(mock.update).toHaveBeenCalledWith('a', { bookingComReady: true }));
 });
+
+it('takes the host from the reminder straight to the maps step in Settings', () => {
+  render(<MemoryRouter><GettingStarted items={[{ key: 'maps', label: 'Get found on maps', done: false }]} location={{ id: 'a', name: 'Harbour Inn', timezone: 'UTC' } as Location} /></MemoryRouter>);
+  expect(screen.getByRole('link', { name: /^Get found on maps/ })).toHaveAttribute('href', '/settings?tab=locations#maps');
+});
