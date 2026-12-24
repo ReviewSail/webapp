@@ -40,6 +40,7 @@ const OVERALL: Record<string, { words: string; effect: string }> = {
   all_texts_month: { words: 'texts in 30 days', effect: ALL_BY_EMAIL },
   all_invites_today: { words: 'team invitations in 24 hours', effect: TOMORROW },
   all_drafts_today: { words: 'reply drafts in 24 hours', effect: TOMORROW },
+  all_trial_drafts_today: { words: 'reply drafts for free trials in 24 hours', effect: 'Hosts on a free trial are told to try again tomorrow. Paying hosts are not affected.' },
   all_notes_today: { words: 'app feedback notes in 24 hours', effect: TOMORROW },
 };
 

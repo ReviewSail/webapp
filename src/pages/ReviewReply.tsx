@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Check, ClipboardPaste, Copy, Sparkles, Star, Undo2 } from 'lucide-react';
 import { supabase } from '../integrations/supabase/client';
 import { useReviewSail } from '../context/ReviewSailContext';
+import { hasPlan } from '../lib/plan';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Button } from '../components/ui/Button';
 
@@ -68,7 +69,9 @@ function Writing() {
 }
 
 export default function ReviewReply() {
-  const { activeLocationId, locations } = useReviewSail();
+  const { activeLocationId, locations, subscriptionStatus, loading } = useReviewSail();
+  // The server decides; this only saves the host from trying. The plan bar above has the button.
+  const needsPlan = !loading && !hasPlan(subscriptionStatus);
   const property = locations.find(location => location.id === activeLocationId);
 
   const [review, setReview] = useState('');
@@ -91,7 +94,7 @@ export default function ReviewReply() {
 
   const write = async (text: string, tone: Tone = 'warm') => {
     const words = text.trim();
-    if (!words || !activeLocationId) return;
+    if (!words || !activeLocationId || needsPlan) return;
     setCopied(false);
     if (ONLY_A_LINK.test(words)) {
       setProblem('That’s a link. Copy the words of the review instead.');
@@ -171,7 +174,7 @@ export default function ReviewReply() {
         <section aria-label="The review" className="space-y-4 rounded-xl border border-line bg-card p-5 sm:p-6">
           <div>
             <label htmlFor="review-text" className="block text-base font-semibold tracking-[-0.01em] text-ink">The guest’s review</label>
-            <textarea id="review-text" ref={box} rows={8} value={review} maxLength={MAX_REVIEW} aria-describedby="review-hint"
+            <textarea id="review-text" ref={box} rows={8} value={review} disabled={needsPlan} maxLength={MAX_REVIEW} aria-describedby="review-hint"
               onPaste={event => {
                 const { value, selectionStart, selectionEnd } = event.currentTarget;
                 // Text added to the middle of a review is not a new review.
@@ -188,7 +191,9 @@ export default function ReviewReply() {
             <p id="review-hint" className="mt-1 text-xs text-ink-muted">You get the reply in the same language as the review.</p>
           </div>
           {!reply && alert}
-          {!review.trim() ? (
+          {needsPlan ? (
+            <p className="text-sm font-medium text-ink">Review replies come with your plan.</p>
+          ) : !review.trim() ? (
             <Button size="lg" icon={ClipboardPaste} type="button" className="max-sm:w-full" onClick={() => void pasteReview()} disabled={!activeLocationId}>Paste the review</Button>
           ) : !writing && !current ? (
             <Button size="lg" icon={Sparkles} type="button" className="max-sm:w-full" onClick={() => void write(review)} disabled={!activeLocationId}>Write a reply</Button>
